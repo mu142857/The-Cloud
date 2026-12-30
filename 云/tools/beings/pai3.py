@@ -54,7 +54,7 @@ def sleeve(s, x, y, R, to=None, w=1.9, sh=None, k=None):
     """短胳膊：上臂圆、过了肘收细、手有拇指。to = 手的位置，不给就照 arm 几号姿势"""
     a, b = s.at(x, y); d = 0 if s.p['ph'] is None else np.sin(s.p['ph']/8*2*np.pi)*1.4; k = s.p['arm'] if k is None else k
     H = to or {0: (a+4.6+d, b+4.4), 1: (a+9.6, b+2.6), 2: (a+11.4, b+3), 3: (a+5.4, b-5), 4: (a+7.4, b+.6)}[k]; e = ((a+H[0])/2+(1.8 if k == 3 else -.6), max(b, H[1])+2.6-(k == 3)*1.4)
-    ARMS.append([(a, b), e, H]); lm(s, f'{a},{b},{w+.3} {(a+e[0])/2},{(b+e[1])/2},{w} {e[0]},{e[1]},{w-.4}', R, 3, sh=sh); lm(s, f'{e[0]},{e[1]},{w-.3} {H[0]},{H[1]},{w-.8}', R[1:], 2, sh=sh)
+    ARMS.append([(a, b), e, H]); s.joint([(a, b, w+.4), (*e, w), (*H, w-.7)], R, sh)
     v(s, f'{H[0]-1.2},{H[1]-1} {H[0]+1},{H[1]-1.8} {H[0]+2.6},{H[1]-.2} {H[0]+1.6},{H[1]+1.6} {H[0]-.8},{H[1]+1.4}', R[1:], 2, light=UP); s.px(int(round(H[0]+.6)), int(round(H[1]-2)), 'a', {'a': R[-1]}); return H
 def shin7(s, hx, hy, X, Y, R, sh=None):
     """短腿：大腿圆，膝盖往前顶一点，小腿收细，脚腕子最细，脚背鼓着"""
@@ -107,7 +107,7 @@ def stonearm(s, x, y, R, sh, to=None):
     """上臂一块小石头，小臂一块长的，手是一把碎石子"""
     a, b = s.at(x, y); d = 0 if s.p['ph'] is None else np.sin(s.p['ph']/8*2*np.pi)*1.6; k = s.p['arm']; H = to or {0: (a+3+d, b+12.4), 1: (a+10, b+5), 2: (a+11.4, b+5.6), 3: (a+8, b-2), 4: (a+8, b+3.4)}[k]
     e = (a+2.4+d*.5, b+6.4) if k == 0 and not to else ((a+H[0])/2+(2 if H[1] < b else -.6), max(b+5, H[1]+2.6)); ARMS.append([(a, b), e, H])
-    lm(s, f'{a},{b},2.7 {(a+e[0])/2},{(b+e[1])/2},3 {e[0]},{e[1]},2', R, 3, sh=sh); lm(s, f'{e[0]},{e[1]},2 {(e[0]+H[0])/2},{(e[1]+H[1])/2},2.6 {H[0]},{H[1]},1.8', R[1:], 3, sh=sh); s.line(None, f'{e[0]-1.6},{e[1]-.6} {e[0]+1.4},{e[1]+.8}', R[0])
+    s.joint([(a-1.6, b-.6, 3.4), (*e, 2.6), (*H, 1.8)], R, sh)
     g = np.array(H)+(np.array(H)-np.array(e))*.18; s.px(int(round(g[0]))-1, int(round(g[1]))-1, '.ba/bba/ab.', {'a': R[4], 'b': R[2]}); return H
 def block(s, hx, hy, X, Y, R, w=3., sh=GAP):
     a, b = s.at(hx, hy); y = 63.4-Y; m = v(s, f'{a-w},{b} {a+w},{b} {X+w*1.1},{(b+y)/2} {X+w*1.5},{y-1.4} {X+w*1.3},{y}! {X-w*1.1},{y}! {X-w*1.2},{y-2.4}', R, 4, light=UP, sh=sh); s.line(m, f'{X-w*.6},{y-3} {X+w*.6},{y-3.4}', R[0]); s.line(m, f'{X+w*.2},{y-2.6} {X+w*.8},{y-2.8}', R[-1])

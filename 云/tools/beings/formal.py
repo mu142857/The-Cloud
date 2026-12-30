@@ -10,7 +10,7 @@ def v(s, pts, R, r=7, bias=0, sh=None, light=LT, clean=5):
     return s.vol(m, R, light=light, round_=r, bias=bias, clean=clean)
 def lm(s, pts, R, r=4, sh=None, bias=0): return v(s, s.limb(pts), R, r, bias, sh, clean=3)
 ARMS = []                                                 # 这一帧画了哪几只胳膊，check() 拿去查有没有伸直斜举
-def arm(s, pts, *a, **k): ARMS.append([q[:2] for q, _ in parse(pts)]); return lm(s, pts, *a, **k)
+def arm(s, pts, R, r=4, sh=None, bias=0): P = [q for q, _ in parse(pts)]; ARMS.append([q[:2] for q in P]); return s.joint(P, R, sh, bias)      # 12-30：关节的画法见 kit.S.joint
 def rot(pts, deg, px, py, dx=0, dy=0):
     a = np.radians(deg); o = []
     for q, c in parse(pts):

@@ -1048,6 +1048,19 @@ func tube(l: Leg, out: PackedVector4Array, thin: float) -> float:
 		out[l.i * P + j] = Vector4(p.x, p.y, maxf(rad(j / (P - 1.0)) * (0.62 if tuck <= -7.0 and mode == "ground" and squat <= 0.0 else 1.0) + (0.0 if l.i == 5 and grab != Vector2.INF else squat) * 1.1 * exp(-pow((j / (P - 1.0) - 0.42) * 5.0, 2.0)), fat if j < P - 2 else thin), -(want + 1.0) if behind else want + 1.0)
 	return long
 
+## 走路抬起来的触手从下摆底下绕出来：离大衣越近压得越低，不翻到大衣旁边去。翻过去的话中间那截画不出来，外头只剩一小团飘着
+func under_hem(l: Leg, out: PackedVector4Array) -> void:
+	var h := hem()
+	var most := maxf(absf(out[l.i * P + P - 1].x - FOOT.x) + 1.0, 9.0) if l.st == REACH else INF      # 正在迈的那条：拐弯最多比尖儿往外多几格。尖儿在大衣底下，拐弯也收在底下，不然外头只看见拐弯，像个球
+	for j in P:
+		var p := out[l.i * P + j]
+		if absf(p.w) < 7.0: continue
+		var far := absf(p.x - FOOT.x) - most + 3.0
+		if far > 0.0: p.x = FOOT.x + signf(p.x - FOOT.x) * (most - 3.0 * exp(-far / 3.0))
+		var low := h - 1.0 + p.z - maxf(absf(p.x - FOOT.x) - 14.0, 0.0) * 0.8
+		p.y = maxf(p.y, minf(low, floor_at(px - FOOT.x + roundf(p.x)) - py + FOOT.y - p.z + 1.0))
+		out[l.i * P + j] = p
+
 ## 爬梯子的一只胳膊：13 个点（大衣那一格里的坐标，脚底在 38, 70），最后一个点后面跟着手在哪
 func arm(h: Hand) -> PackedVector2Array:
 	var hand := Vector2((h.at.x - px) * facing + 38.0, h.at.y - py + 70.0 - roundf(bob + breath))

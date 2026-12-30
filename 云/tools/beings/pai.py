@@ -23,8 +23,7 @@ def bat_arm(s, a, b, c, hip=None, R=HIDE, sh=None, grip=0):
     if hip:
         m = v(s, f'{a[0]-1},{a[1]} {b[0]},{b[1]} {c[0]-1.4},{c[1]+.6} {(c[0]+hip[0])/2+.6},{(c[1]+hip[1])/2+.6} {hip[0]},{hip[1]} {a[0]-1.6},{a[1]+5}', WING, 5, sh=sh)
         s.line(m, f'{b[0]},{b[1]+1.6} {(b[0]+hip[0])/2+1},{(b[1]+hip[1])/2+.4} {hip[0]+1.4},{hip[1]-.6}', WING[0]); s.line(m, f'{b[0]+1.6},{b[1]+1.4} {(b[0]+hip[0])/2+2.6},{(b[1]+hip[1])/2+.8}', WING[3])
-    ARMS.append([a, b, c]); lm(s, f'{b[0]},{b[1]},2.1 {(b[0]*.6+c[0]*.4)},{(b[1]*.6+c[1]*.4)+.4},2 {c[0]},{c[1]},1.3', R, 2, sh=WING[0])
-    lm(s, f'{a[0]},{a[1]},3.4 {(a[0]+b[0])/2},{(a[1]+b[1])/2+.4},2.8 {b[0]},{b[1]},2.4', FUR[:5], 4, sh=WING[0]); dots(s, [(b[0]+.4, b[1]-.6)], FUR[5])
+    ARMS.append([a, b, c]); s.joint([(*a, 3.4), (*b, 2.4), (*c, 1.3)], R, WING[0], R2=FUR)
     x, y = c
     if grip == 0: v(s, f'{x-1.6},{y-1.4} {x+1},{y-2.2} {x+3.4},{y-1} {x+3.6},{y+1.6} {x+.6},{y+2} {x-1.6},{y+1.2}', R, 2); s.line(None, f'{x+1.4},{y+1.4} {x+2},{y+3}', R[2]); s.line(None, f'{x+3.4},{y+.6} {x+4},{y+2.6}', R[3]); dots(s, [(x+4, y+3)], CLAW)
     if grip == 1: v(s, f'{x-2},{y-1.8} {x+1},{y-2.6} {x+3},{y-.6} {x+2},{y+2} {x-1.6},{y+2}', R, 2); s.line(None, f'{x-.4},{y-.4} {x+2},{y-.2}', R[0]); s.line(None, f'{x-.4},{y+1.2} {x+1.6},{y+1.2}', R[0])
@@ -196,8 +195,8 @@ def gang(p=None):
         ex, ey = (49.4, max(54, y+9.6)) if y < 50 else (49, 52); wx, wy = (x-3, y+1.6) if k in (1, 2, 3) else (x+.4, y+2.6) if k == 6 else (x-2, y+2.4)
         if k in (1, 2, 3): ex, ey = 47, (53+y)/2+1.6
         if p.get('el'): ex, ey = p['el']
-        ox, oy = 44+p['so'][0], 53+p['so'][1]; ex += p['so'][0]*.5; ey += p['so'][1]*.5; ARMS.append([(ox, oy), (ex, ey), (wx, wy)]); lm(s, f'{ex},{ey},2.7 {(ex+wx)/2+.8},{(ey+wy)/2+.6},2.5 {wx},{wy},{2.7 if k == 6 else 1.8}', VELH[:4] if k == 6 else VEL[1:], 3, sh=STONE[0])
-        lm(s, f'{ox-.4},{oy},3.4 {(ox-.4+ex)/2},{(oy+ey)/2+.6},3.6 {ex-.4},{ey},3', CLOTH, 3, sh=STONE[0]); s.line(s.a, f'{ex-2.4},{ey-2.4} {ex-.6},{ey} {ex+.4},{ey+2.6}' if k == 0 else f'{ex+1},{ey-3} {ex+2},{ey} {ex+1},{ey+3}', LIN[2])
+        ox, oy = 44+p['so'][0], 53+p['so'][1]; ex += p['so'][0]*.5; ey += p['so'][1]*.5; ox, oy = ox-2.4, oy-2.6; ex -= 2 if not p.get('el') else 0; ey += .8 if k in (1, 2, 3) else -.6; ARMS.append([(ox, oy), (ex, ey), (wx, wy)]); s.joint([(ox, oy, 5.), (ex, ey, 3.2), (wx, wy, 2.7 if k == 6 else 2.3)], VELH[:4] if k == 6 else VEL[1:], STONE[0], bone=.2, R2=CLOTH, upto=.86)      # 12-30：肩从缸口里长出来，不是贴一个球
+        s.line(s.a, f'{ex-2.4},{ey-2.4} {ex-.6},{ey} {ex+.4},{ey+2.6}' if k == 0 else f'{ex+1},{ey-3} {ex+2},{ey} {ex+1},{ey+3}', LIN[2])
         if p.get('el'): lm(s, f'{ex-1},{ey+.2},3.3 {ex+.5},{ey-1.2},3', CLOTH, 3, sh=STONE[0]); s.line(s.a, f'{ex-2.4},{ey-3} {ex+.4},{ey-3.8} {ex+3},{ey-3}', LIN[2])      # 肘：圆的，袖口在肘弯上头
         paw(s, x, y, k); w = np.array([x+1.4 if k == 6 else x-4.5, y+(4 if k == 6 or k == 0 and y < 48 else 2)]).round().astype(int); s.px(w[0]-1, w[1]-2, 'hg/ge/hg/ge/ee', {'h': GREEN[3], 'g': GREEN[2], 'e': GREEN[0]})
     elif k == 4: paw(s, 42, 53, 4)
@@ -227,9 +226,8 @@ def orb(s, x, y, e, R, far=0, white='#bd9f7c', flip=0):
 def limb7(s, a, e, H, R, w=2., sh=None, fingers=3, up=0, knob=None):
     """一条有肉的胳膊（12-25 重画用）：肩头圆，上臂到肘收一点；肘是一个包；小臂先鼓再收到腕子，腕子最细；手掌比腕子宽，指头长短不一"""
     a, e, H = (np.array(q, float) for q in (a, e, H)); m = (a+e)/2; f = lambda t: e+(H-e)*t; g = lambda q, r: f'{q[0]:.2f},{q[1]:.2f},{r:.2f}'; ARMS.append([tuple(a), tuple(e), tuple(H)]); u = (H-e)/max(np.hypot(*(H-e)), .1); n = np.array([-u[1], u[0]])
-    lm(s, ' '.join((g(a, w+.7), g(m, w+.35), g(e, w-.1))), R[:-1], 4, sh=sh); lm(s, ' '.join((g(e, w-.05), g(f(.38), w+.2), g(f(.84), w-.85), g(H, w-.7))), R, 3, sh=R[0])
+    s.joint([(*a, w+.7), (*e, w+.05), (*H, w-.6)], R, sh)
     if knob: lm(s, g(e-u*.2, w+.15)+' '+g(e+u*.5, w), knob, 2)                                  # 木头人的肘是个疙瘩
-    s.line(s.a, f'{e[0]-n[0]*.2-u[0]*.4:.2f},{e[1]-abs(n[1])*w*.6:.2f} {f(.3)[0]:.2f},{f(.3)[1]-w*.75:.2f}', R[-1])
     h = H+u*1.2; v(s, ' '.join(f'{q[0]:.2f},{q[1]:.2f}' for q in (H-u*.6+n*1.3, h+n*1.9, h+u*1.5+n*1.1, h+u*1.7-n*.9, h-n*1.9, H-u*.6-n*1.2)), R[1:], 2, light=UP, sh=R[0])
     for k, (o, l) in enumerate(((-1.5, 2.6), (0, 3.4), (1.5, 2.5))[:fingers]): p = h+u*.9+n*o; q = p+u*l*.62+np.array([0, .5]); s.line(None, f'{p[0]:.2f},{p[1]:.2f} {q[0]:.2f},{q[1]:.2f}', R[-2 if k != 1 else -1])
     return tuple(H)

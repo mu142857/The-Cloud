@@ -97,6 +97,43 @@ class S:
         for lv in range(n): s.rgb[m & (q == lv)] = hexc(ramp[lv])
         if bounce: s.rgb[m & (ny > .42) & (d < 3.2) & (q <= n//2)] = hexc(bounce)
         s.a |= m; return m
+    def joint(s, P, R, sh=None, bias=0., k=None, cap=1, bone=1., fold=1, R2=None, upto=.9):
+        """一条有关节的胳膊或腿（12-30 起代替 limb+vol 画胳膊）。P = [(x, y, 半宽), …]，k = 肘或膝是第几个点（不给就挑弯得最厉害的）。
+        肩：不留圆头，贴着身子的那一头压扁、不镶深边，看着是从身子里长出来的；上臂先鼓后收。
+        肘：外侧顶出一个骨点，亮一格；里侧挤一两道褶，越往外越浅。小臂靠肘三分之一处最粗，腕子最细。
+        明暗：顺着圆柱走，朝光那边亮、背光那边只在下沿压一道最深的，不再一半亮一半黑。"""
+        P = [np.array(q, float)+(s.dx, s.dy, 0) for q in P]; U = lambda a: a/max(np.hypot(*a), .1); N = len(P); n = len(R)
+        turn = lambda i: np.degrees(np.arccos(np.clip(U(P[i][:2]-P[i-1][:2])@U(P[i+1][:2]-P[i][:2]), -1, 1)))
+        if k is None: k = max(range(1, N-1), key=turn)
+        A, E, H = P[0], P[k], P[-1]; w, u = U(E[:2]-A[:2]), U(H[:2]-E[:2]); bend = np.degrees(np.arccos(np.clip(w@u, -1, 1)))
+        o = U(w-u) if bend > 12 else np.array([w[1], -w[0]])*(1 if w[1] > 0 else -1)*-1.     # 肘朝哪边顶
+        c = curve([(q, False) for q in P], False, max(14, int(2.5*max(np.hypot(*(b[:2]-a[:2])) for a, b in zip(P, P[1:]))))); d_ = np.r_[0, np.cumsum(np.hypot(*np.diff(c[:, :2], axis=0).T))]; ie = np.hypot(c[:, 0]-E[0], c[:, 1]-E[1]).argmin()
+        T = np.where(np.arange(len(c)) <= ie, d_/max(d_[ie], .1), 1+(d_-d_[ie])/max(d_[-1]-d_[ie], .1)); r = c[:, 2]-.1
+        g = lambda m, z: np.exp(-((T-m)/z)**2); r = r*(1+.07*g(.35, .25)-.10*g(.86, .12)+.08*g(1.3, .2)-.12*g(1.9, .16)); r = np.maximum(r, .55)
+        Y, X = np.mgrid[0:s.h, 0:s.w]; D = np.hypot(X[..., None]-c[:, 0], Y[..., None]-c[:, 1])-r; i = D.argmin(-1); D = np.take_along_axis(D, i[..., None], -1)[..., 0]
+        m = D <= 0; back = -((X-A[0])*w[0]+(Y-A[1])*w[1])                                     # 肩头往身子里那一侧：按压扁一半的椭圆收
+        if cap: side = (X-A[0])*-w[1]+(Y-A[1])*w[0]; m &= ~((back > 0) & (T[i] < .3) & ((back/.62)**2+side**2 > r[0]**2))
+        dx, dy = (X-c[i, 0])/r[i], (Y-c[i, 1])/r[i]; nz = np.sqrt(np.clip(1-dx*dx-dy*dy, 0, 1)); q = dx*.57-dy*.82
+        if bone and bend > 25:
+            z = np.clip((bend-25)/50, .35, 1)*bone; b = E[:2]+o*(E[2]*.42+.55*z); rb = max(E[2]*.66, .9); mb = np.hypot(X-b[0], Y-b[1]) <= rb; q = np.where(mb & ~m, (X-b[0])/rb*.57-(Y-b[1])/rb*.82, q); nz = np.where(mb & ~m, .5, nz); m = m | mb
+        t = T[i]; v = .27+.47*q+.32*nz+bias+.05*np.exp(-((t-.4)/.3)**2)+.05*np.exp(-((t-1.3)/.3)**2)-.07*np.exp(-((t-1.95)/.12)**2)
+        inn = -((X-E[0])*o[0]+(Y-E[1])*o[1])/max(E[2], .5); v = v-.10*np.clip(inn, 0, 1)*np.exp(-((t-1)/.22)**2)
+        if cap: f = np.clip((.34-t)/.34, 0, 1); v = v*(1-f*.6)+(.52+bias)*f*.6                    # 肩头那段往身子的中间色靠
+        lv = np.clip((v*n).astype(int), 1 if n > 2 else 0, n-1); low = m & (nz < .62) & (q < -.38) & (t > .3); lv[low] = 0
+        if sh: K = (np.roll(m, 1, 0) | np.roll(np.roll(m, 1, 0), -1, 1)) & s.a & ~m & (T[i] > .35); s.rgb[K] = hexc(sh)
+        for j in range(n): s.rgb[m & (lv == j)] = hexc(R[j])
+        if R2 is not None:                                                                     # 上臂另一种料子（袖子、毛）：到肘上头为止，口上压一圈深的
+            e = upto+.05*np.sin(X*2.1+Y*1.3); up = m & (t < e); l2 = np.clip((v*len(R2)).astype(int), 0, len(R2)-1)
+            for j in range(len(R2)): s.rgb[up & (l2 == j)] = hexc(R2[j])
+            s.rgb[m & (t >= e) & (t < e+1.1/max(d_[ie], 1))] = hexc(R[0])
+        s.a |= m; s.jn = m if getattr(s, 'jn', None) is None else s.jn | m; at = lambda a, e: f'{E[0]-s.dx+o[0]*a+e[0]:.2f},{E[1]-s.dy+o[1]*a+e[1]:.2f}'; rr = E[2]
+        if bone and bend > 25:
+            x, y = np.round(E[:2]+o*(rr*.62+.3*z)+(.25, -.35)).astype(int)
+            if 0 <= x < s.w and 0 <= y < s.h and m[y, x]: s.rgb[y, x] = hexc(R[min(lv[y, x]+1, n-1)])
+        if fold and bend > 30:
+            a_ = U(u-w); s.line(m, f'{at(-rr*1.05, (0, 0))} {at(-rr*.1, a_*0)}', R[0] if n < 5 else R[1])
+            if rr > 2.2 and bend > 55: h_ = u*rr*.75; s.line(m, f'{at(-rr*.95, h_)} {at(-rr*.35, h_*1.1)}', R[1] if n < 5 else R[2])
+        return m
     def px(s, x, y, rows, pal, dx=0, dy=0):
         """一格一格写：空格和 . 不动，- 擦掉"""
         for j, r in enumerate(rows.strip('\n').split('/')):

@@ -169,16 +169,19 @@ def bake(L, side=1):
             z = [np.zeros((68, 80, 4), np.uint8) for _ in (0, 1)]; (x, y), t = q[1], q[2]
             for o, k in zip(z, t): h_, w_ = k.shape[:2]; o[max(0, y):y+h_, x:x+w_] = k[max(0, -y):]
             A.append((z[1], z[0]))
-        else: A.append((isinstance(q, tuple), arr((q[1] if isinstance(q, tuple) else q).tidy())))
+        else: A.append(('肢' if getattr(q, 'jn', None) is not None else isinstance(q, tuple), arr((q[1] if isinstance(q, tuple) else q).tidy())))
     w = np.zeros((68, 80), bool)
     for _, a in A: w |= a[..., 3] > 0
     w = ndi.binary_fill_holes(ndi.binary_closing(np.pad(w, 3), np.ones((3, 3)), 1))[3:-3, 3:-3] | w; raw = np.zeros((68, 80, 4), np.uint8); lt = raw.copy()
     for cloth, a in A:
         if isinstance(cloth, np.ndarray): raw = put(raw, cloth); lt = put(lt, a); continue
-        if cloth:                                                                                       # 布底下的身子落一道影子
+        if isinstance(cloth, str):                                                                        # 胳膊腿压在身上：背光的下沿和左边落一格影子，肩头那边不落
+            c = a[..., 3] > 0; sh = (np.roll(c, 1, 0) | np.roll(np.roll(c, 1, 0), -1, 1)) & ~c
+            for o in (raw, lt): o[sh, :3] = np.round(o[sh, :3]*np.array([.72, .67, .70]))
+        elif cloth:                                                                                       # 布底下的身子落一道影子
             c = a[..., 3] > 0; sh = (np.roll(c, 1, 0) | np.roll(c, 2, 0)) & ~c
             for o in (raw, lt): o[sh, :3] = np.round(o[sh, :3]*np.array([.74, .70, .72]))
-        raw = put(raw, a); lt = put(lt, a if cloth else lit(a, side, w))
+        raw = put(raw, a); lt = put(lt, a if cloth and not isinstance(cloth, str) else lit(a, side, w))
     return raw, lt
 def stack(n):
     """脚边那叠布，n 块。每块都是对折过的：左边是圆的折口，右边露着一层层布边，上头的压得下头的往下陷"""
@@ -234,7 +237,7 @@ def ding(p=None):
         s = ly(); a, q = hand(which); d = np.hypot(q[0]-a[0], q[1]-a[1]); up = q[1] < a[1]-10; hang = p[which] == 'hang'; m = bend(a, q, 13 if hang else max(17, d*(1.16 if p[which] == '罐口' else 1.3)), (-1 if which == 'near' else 1) if up else (1 if which == 'near' else -1) if hang else 1); R = TWIG if which == 'near' else TWIG[:4]
         if not up and not hang and m[1] < min(a[1], q[1])+1.5: m[1] = min(a[1], q[1])+1.5
         A, M, Q = (np.array(z, float) for z in (a, m, q)); u = (Q-M)/max(np.hypot(*(Q-M)), .1); g_ = lambda z, r: f'{z[0]:.2f},{z[1]:.2f},{r}'; R = DRIFT[:5] if which == 'near' else DRIFT[:4]
-        lm(s, ' '.join((g_(A, 3), g_((A+M)/2, 2.5), g_(M, 1.9))), R, 4, sh=WOOD[1]); lm(s, ' '.join((g_(M, 2.3), g_(M+(Q-M)*.36, 2.2), g_(M+(Q-M)*.84, 1.2), g_(Q, 1.3))), R, 3, sh=R[0])                                                    # 浮木胳膊：肩头圆，肘是个树节，小臂先鼓再收，腕子最细
+        s.joint([(*A, 3.3), (*M, 2.3), (*Q, 1.4)], R, WOOD[1], bone=1.4)                                                    # 浮木胳膊：肩头圆，肘是个树节，小臂先鼓再收，腕子最细
         s.line(s.a, f'{M[0]-1.4},{M[1]-1} {M[0]},{M[1]-1.8} {M[0]+1.4},{M[1]-1}', R[-1]); s.px(int(round(M[0])), int(round(M[1])), 'a', {'a': R[0]}); x, y = q; f = 1 if q[0] >= a[0] else -1; v(s, f'{x-1.6},{y+.2} {x-.4},{y-1.8} {x+1.6},{y-1} {x+1.8},{y+1.2} {x},{y+2} {x-1.4},{y+1.6}', R[1:], 2, sh=R[0])      # 巴掌
         for ex, ey in (((-1.6, 3), (.4, 3.8), (2.2, 2.8)) if hang else ((3.4*f, -1.4), (3.8*f, .6), (2*f, 2.4))): lm(s, f'{x+ex*.3},{y+ey*.3},1.1 {x+ex*.7},{y+ey*.65},.9 {x+ex},{y+ey},.6', R[1:] if abs(ey) < 1 or ex == .4 else R[:-1], 2)      # 三根枝梢当手指，中间那根亮
         if which == 'far': lm(s, f'{m[0]},{m[1]},.8 {m[0]+2.4},{m[1]-2.6},1.4 {m[0]+4.4+p["leaf"]*.6},{m[1]-3.2},.6', MOSSY, 2)                                                               # 胳膊弯上冒的一片小叶
@@ -885,13 +888,8 @@ BIAN = [ # 0～3 坐着，尾巴慢慢晃　4 5 往后收　6 7 甩过头顶　8
 # ═════ 弯得圆的胳膊腿：从头到尾一整条，粗细跟着肉走，弯的地方鼓出来，内侧挤出两三道褶
 def flesh(s, P, R, r=5, sh=None, inner=None, limb=0, deep=1., bias=0):
     """P = 一串 (x, y, 粗)，第三个点是肘或膝。inner = 弯的内侧朝哪边（度）：那边压两道褶，外侧鼓出来的地方顺着弯亮一道"""
-    t = ' '.join(f'{a:.2f},{b:.2f},{c:.2f}' for a, b, c in P)
     if limb: ARMS.append([(a, b) for a, b, _ in P])
-    m = lm(s, t, R, r, sh=sh, bias=bias); x, y, w = P[2]
-    if inner is not None:
-        a0 = np.radians(inner); o = np.array([np.cos(a0), np.sin(a0)]); q = np.array([-o[1], o[0]]); at = lambda u, k: f'{x+o[0]*u*w+q[0]*k*w:.2f},{y+o[1]*u*w+q[1]*k*w:.2f}'
-        s.line(m, f'{at(1.1, -.1)} {at(.55, .02)} {at(.02*deep, -.12)}', R[1]); s.line(m, f'{at(1.05, .55)} {at(.6, .5)} {at(.25, .62)}', R[2])
-        s.line(m, f'{at(-.42, -.75)} {at(-.62, -.2)} {at(-.5, .5)}', R[-2])
+    m = s.joint(P, R, sh, bias, k=2, fold=inner is not None)
     return m
 def v0(c): c = hexc(c) if isinstance(c, str) else c; return tuple(int(x) for x in np.array(c)[:3])
 EYE = []                                                       # 每画一格，眼睛在哪；None = 看不见人

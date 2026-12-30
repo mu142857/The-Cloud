@@ -5,6 +5,7 @@ python3 -B soot_sim.py 图.png"""
 import sys
 from lit_sim import *
 from coat_sim import closed
+from caught_sim import G
 ASH = [(52, 40, 42), (72, 56, 54), (98, 78, 70), (134, 112, 98)]
 rng = np.random.default_rng(7); SPOT = rng.random((72, 80))
 def soot(f, much=1., eyes="shut"):
@@ -58,9 +59,12 @@ def cells():
          pose(part, far=up_, low_=1)]
     for i in (4, 5, 6):                                           # 前头的胳膊抬走了，下摆往前补到第 52 格，盖住触手根
         o = L[i][0]
+        coat = (o[..., 3] > 127) & (o[..., 1] > o[..., 0])            # 只认大衣，灰不算
         for y in range(44, 56):
-            xs = np.nonzero(o[y, 30:53, 3] > 127)[0]
-            if len(xs) and xs[-1]+30 < 52: e = xs[-1]+30; o[y, e+1:53] = o[y, e]
+            xs = np.nonzero(coat[y, 30:53])[0]
+            if not len(xs) or xs[-1]+30 >= 52: continue
+            e = xs[-1]+30; end = min(52, e+max(1, rnd((52-e)*(.25+.75*((y-44)/7.)**.7))) if y < 51 else 52)      # 从腰上斜着撑开，不是一块方的；褶跟着往外斜，一条暗一条亮
+            for x in range(e+1, end+1): f = x-46-(y-44)//3; o[y, x] = (*G[0 if x == end or f in (0, 4) else 2 if f in (1, 5) else 1], 255)
     return L+[pose(bare(lambda f: gaze(f, 1)), low_=2, sl=.16, hat=(-.10, -1, 0), far=ear(20), near=(FIST, 27, 48, (24, 45), (26, 47)), hx=2, fill=40),
               pose(bare(closed), low_=3, sl=.18, hat=(-.10, -1, 0), far=ear(21), near=(FIST, 27, 48, (24, 45), (26, 47)), hx=2, fill=40),
               pose(bare(wide), low_=2, sl=.14, hat=(-.14, -1, -1), far=ear(20), near=(FIST, 27, 48, (24, 45), (26, 47)), hx=2, fill=40),

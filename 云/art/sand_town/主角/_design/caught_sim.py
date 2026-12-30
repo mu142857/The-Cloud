@@ -26,11 +26,26 @@ def skirt(o,up,ph,top=43,half=7.,cx=40.,L=11.):
             if t>.93: lit+=.7 if ang>math.radians(80) else -.6
             o[Y,X]=(*G[int(np.clip(rnd(lit),0,5))],255)
     return o
+def elbow(ps):
+    """胳膊弯在哪：(第几段, 弯了多少度, 往哪边弯)。整条都在慢慢弯的，算弯得最急的那一处"""
+    v=[(b[0]-a[0],b[1]-a[1]) for a,b in zip(ps,ps[1:])]; w=[]
+    for (ax,ay),(bx,by) in zip(v,v[1:]): w.append(math.atan2(ax*by-ay*bx,ax*bx+ay*by))
+    s=sum(w); g=[max(q*(1 if s>0 else -1),0)**2 for q in w]; return (sum((k+1)*q for k,q in enumerate(g))/max(sum(g),1e-9),abs(math.degrees(s)),1 if s>0 else -1)
 def tube(o,ps,r0,r1,cols):
-    ys,xs=np.mgrid[:72,:80]; best=np.full((72,80),99.); lv=np.zeros((72,80),int); uu=np.zeros((72,80)); n=len(ps)-1
+    """一只袖子。不是一根粗细一样的管子：上臂鼓、往袖口收；肘外侧顶出一块骨头、受光，里侧布挤着，压一道暗褶、挨着一道亮棱（12-30 接头）"""
+    ys,xs=np.mgrid[:72,:80]; best=np.full((72,80),99.); lv=np.zeros((72,80)); uu=np.zeros((72,80)); sd=np.zeros((72,80)); al=np.zeros((72,80)); n=len(ps)-1
+    ek,turn,sg=elbow(ps); L=[0.]
+    for a,b in zip(ps,ps[1:]): L.append(L[-1]+math.hypot(b[0]-a[0],b[1]-a[1]))
+    ei=min(int(ek),n-1); el=L[ei]+(L[ei+1]-L[ei])*(ek-ei); bend=min(max((turn-35)/50,0),1)*(1 if min(el,L[-1]-el)>4 else 0)      # 弯得不多的不加
     for k in range(n):
-        a,b=np.array(ps[k]),np.array(ps[k+1]); d=b-a; t=np.clip(((xs-a[0])*d[0]+(ys-a[1])*d[1])/max(d@d,1e-6),0,1); wx=xs-a[0]-d[0]*t; wy=ys-a[1]-d[1]*t; m=np.hypot(wx,wy); u=(k+t)/n; r=r0+(r1-r0)*u; z=m<best; best[z]=m[z]; uu[z]=u[z]; lv[z]=np.clip(np.floor((wx*-.55+wy*-.8)/r*1.7+1.9),0,3).astype(int)[z]
-    m=best<=r0+(r1-r0)*uu
+        a,b=np.array(ps[k]),np.array(ps[k+1]); d=b-a; q=np.hypot(*d); t=np.clip(((xs-a[0])*d[0]+(ys-a[1])*d[1])/max(d@d,1e-6),0,1); wx=xs-a[0]-d[0]*t; wy=ys-a[1]-d[1]*t; m=np.hypot(wx,wy); u=(k+t)/n; s=L[k]+q*t-el; side=np.sign(d[0]*wy-d[1]*wx)*sg      # side：1 弯里，-1 弯外
+        r=r0+(r1-r0)*u+.35*np.exp(-((s+max(el,6)*.5)/4)**2)*(r0>2.4)+bend*np.where(side<0,.55,0)*np.exp(-(s/2.2)**2)-.25*bend*np.exp(-((s-5)/2.5)**2)
+        m=m-r; z=m<best; best[z]=m[z]; uu[z]=u[z]; al[z]=s[z]; sd[z]=(side*np.hypot(wx,wy)/r)[z]; lv[z]=((wx*-.55+wy*-.8)/r*1.7+1.9)[z]
+    m=best<=0; lv=np.clip(np.floor(lv),0,3).astype(int)
+    if bend>.25:
+        c=al-(sd-.3)*1.6; f=(sd>-.15)&(np.abs(c)<.62); g=(sd>.1)&(np.abs(c-1.3)<.62); lv=np.where(g,np.minimum(lv+1,3),lv); lv=np.where(f,np.maximum(lv-1,0),lv)
+        if bend>.7: f=(sd>.35)&(np.abs(al+2.6+(sd-.3)*1.2)<.55); lv=np.where(f,np.maximum(lv-1,0),lv)
+        h=(sd<-.35)&(np.abs(al)<1.5); lv=np.where(h,np.minimum(lv+1,3),lv)
     for y,x in np.argwhere(m): o[y,x]=(*cols[lv[y,x]],255)
     c=m&(uu>=.9)
     for y,x in np.argwhere(c): o[y,x]=(*M.CUFF[0 if lv[y,x]>1 else 1],255)

@@ -67,7 +67,7 @@ void fragment() {
 			if (!wood) c = vec4(paint(at_b.xy, at_b.z, q, p.y, p.x) * 0.74, 1.0);
 		}
 		if (near_f <= 1.0) {
-			bool side = (q.z < 0.5 || q.z > 3.5) && abs(p.x - 92.0) > 12.0 && p.y >= hem - 15.0;
+			bool side = ((q.z < 0.5 && at_f.z > 9.0) || q.z > 3.5) && abs(p.x - 92.0) > 12.0 && p.y >= hem - 15.0;      // 根上那几格不画，不然腰边上冒出一两个红点
 			bool ok = p.y >= hem || side || (q.z > 2.5 && q.z < 3.5) || (q.z > 1.5 && at_f.z > q.y * 0.34);
 			if (ok) c = vec4(paint(at_f.xy, at_f.z, q, p.y, p.x), 1.0);
 		}

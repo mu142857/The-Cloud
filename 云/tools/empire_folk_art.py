@@ -121,6 +121,46 @@ def helmet(s, name, p):
     return int(cx),y,side,wide
 
 
+def limb(s, S, E, H, z, far):
+    """一条胳膊：上臂 → 肘 → 护臂 → 腕口 → 拳头，一段套着一段。
+    肘上盖一片带棱的护肘甲，和臂甲同料同色；护臂肘边宽、腕边窄；腕口一圈铁套住手腕；拳头有手背、指节，拇指压在前头。"""
+    S,E,H=(np.array(q,float) for q in (S,E,H))
+    u=(H-E)/max(np.hypot(*(H-E)),1e-6)                     # 小臂的方向
+    w=(E-S)/max(np.hypot(*(E-S)),1e-6)                     # 上臂的方向
+    o=w-u                                                  # 肘朝哪边顶
+    o=o/np.hypot(*o) if np.hypot(*o)>.25 else np.array([-1.,0.])
+    n=np.array([u[1],-u[0]])                               # 小臂的正面：垂着时朝前，平着时朝上
+    if n[0]<0 and abs(n[0])>abs(n[1]) or n[1]>.7: n=-n
+    at=lambda a,b=0.: tuple(H+u*a+n*b)
+    s.tube([S,(S+E)/2+o*.6,E],8,6.4,D.漆,z,.03)
+    L=np.hypot(*(H-E))
+    s.tube([E,E+u*L*.35+o*.5,at(-3)],8,5.6,D.漆,z+6,.07)   # 护臂
+    q=E-o*3.2                                              # 肘弯里侧一道折，只在里侧，不越过甲片
+    s.tube([q,q+o*1.4],1.,.8,D.漆,z+10,-.16,e=0)
+    # 护肘：一片和臂甲同料的铁，中间一道棱，棱头朝外成尖。上缘压在大臂甲底下，下缘盖住小臂
+    b=w+u; b=b/max(np.hypot(*b),1e-6) if np.hypot(*b)>.2 else np.array([-o[1],o[0]])
+    if b@u<0: b=-b
+    P=[(-2.6,-2.6),(1.6,-3.2),(4.4,-.2),(2.2,3.4),(-2.2,3.8),(-3.4,.6)]
+    U,V=(s.X-E[0])*o[0]+(s.Y-E[1])*o[1],(s.X-E[0])*b[0]+(s.Y-E[1])*b[1]
+    def inside(U,V):
+        m=np.ones(s.X.shape,bool)
+        for (u0,v0),(u1,v1) in zip(P,P[1:]+P[:1]): m&=(u1-u0)*(V-v0)-(v1-v0)*(U-u0)>=0
+        return m
+    m=inside(U,V)
+    s.dig(inside(U+.3,V-1.5)&~m&(s.Z>z)&(s.Z<z+15),2.4,-.05)  # 甲片下缘压着小臂，边上陷下去一格
+    s.put(m,z+9.4+.45*np.clip(U,-3,4)-.55*np.abs(V),D.漆,.02)
+    s.tint(m&(V>.5),-.05)                                  # 棱下那一面背光
+    s.tint(m&(V<-2.1),-.07)                                # 压在大臂甲底下的那条边
+    s.tint(m&(V<-.2)&(V>-1.3)&(U>1.4),.13)                 # 棱头上一两格受光
+    s.tube([at(-4,-2.),at(-4,2.)],2.6,None,D.锈铁,z+14,.05)   # 腕口
+    s.tube([at(-2.4,-1.8),at(-2.4,1.8)],1.,None,D.黑洞,z+13,0,e=0) # 腕口里头的暗缝
+    s.stone(*at(.2),3.4,3.3,2.8,D.漆,z+12,.12,2.6,0)       # 手背
+    s.tube([at(1.9,-2.4),at(2.3,0),at(1.9,2.4)],2.2,None,D.漆,z+12.6,.0)   # 四指往里握，只露一排指节
+    s.tube([at(1.,-2.),at(1.,1.4)],.9,None,D.漆,z+16,-.22)  # 手背和指节之间的折
+    s.tube([at(2.2,-.6),at(3.4,-.6)],.8,None,D.漆,z+16,-.22)
+    s.tube([at(-1.2,2.3),at(.8,2.7),at(2.2,1.6)],1.8,1.4,D.漆,z+16,.2)     # 拇指
+
+
 def armored(name, kw):
     base = XUN if 'tent' in kw else {'cha':CHA, 'guan':GUAN}.get(name,XUN)
     p = {**base, **kw}
@@ -151,7 +191,6 @@ def armored(name, kw):
                         [(w,0),(w-1,7),(w-2,tail-b)],8,21-j*4)
         s.tint(m & (s.Y>=tail-2),-.12)
         s.tint(m & (s.Y>=tail-3) & (s.Y<tail-2) & (u>-.15),.14)
-        D.缝(s,m,(u+.06)*w)
     m,u=armor_plate(s,x,by,[(-8,-4),(-16,0),(-18,6),(-12,15),(-10,20)],
                     [(7,-4),(14,-1),(17,6),(14,14),(10,20)],12,28)
     D.缝(s,m,(u-.34)*15)
@@ -175,15 +214,10 @@ def armored(name, kw):
             ARMS.append(((sx-36,63-sy),(hx-36,63-hy),reach))
         else:
             swing=near((p['hb'][0]-base['hb'][0])*.75)
-            hx,hy=(x+19-swing if far else max(6,x-18+swing)),min(60,sy+24)
-            ex,ey=sx+(5 if far else -6),min(56,sy+13)
-        s.tube([(sx,sy),(ex,ey)],7,5,D.漆,z)
-        s.stone(ex,ey,4,4,3,D.锈铁,z+4,-.04,2,0)
-        s.tube([(ex,ey),(hx,hy)],9,6,D.漆,z+6)
-        s.tube([(.4*ex+.6*hx,.4*ey+.6*hy),(.27*ex+.73*hx,.27*ey+.73*hy)],7.8,None,D.锈铁,z+8,.06)
-        s.stone(hx,hy,4.4,3.6,3,D.漆,z+11,.06,3,0)
-        for i in (-2,0,2):
-            s.tube([(hx+i,hy),(hx+i+.7,hy+3)],1.7,None,D.漆,z+14,.05)
+            # 垂着的胳膊：上臂从肩甲底下出来往后斜，肘朝后，小臂往前收，手落在胯边
+            hx,hy=(x+17-swing if far else max(8,x-15+swing)),min(59,sy+24)
+            ex,ey=sx+(1 if far else -4)-swing*.25*(1 if far else -1),min(56,sy+13)
+        limb(s,(sx,sy),(ex,ey),(hx,hy),z,far)
         if not far or not spec:
             m,u=armor_plate(s,sx,sy,[(-3,-6),(-8,-3),(-10,4),(-9,7)],
                             [(4,-6),(8,-2),(8,4),(6,7)],7,z+11)

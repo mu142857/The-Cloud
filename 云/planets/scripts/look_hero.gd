@@ -2211,6 +2211,7 @@ func _show() -> void:
 		elif curl: where = 1.0 if b.curl_e < 0.1 and b.flat < 0.5 else 3.0 if l.far else 2.0
 		elif l.i == 5 and b.grab != Vector2.INF: where = 4.0
 		if curl and (_tub_on and l.i in [3, 5] or l.hold > 0.0 or _props.get(l.i, 1.0) > 1.25): where = 3.0
+		if where == 0.0 and b.mode == "ground": b.under_hem(l, _data)
 		_data[SIZE.x * 2 + l.i] = Vector4(float(l.far), long, where, 0.0 if lash and l.i in [1, 4] else 1.0)
 		var a := Vector2(INF, INF)
 		var z := Vector2(-INF, -INF)
