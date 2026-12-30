@@ -33,8 +33,17 @@ def suit(f, top, hip, sh, wa, m, l, step=0, tie="wine", vest=None, fat=0, coat=T
     f.n([(2.2, top - 13), (2.4, b)], m, l - 2.6)
 
 def arm(f, pts, m, l, w=4, hand="skin", hl=5.5):
-    f.n(pts, m, l, max(2, round(w * f.k))); q = [(x + 1.2, y) for x, y in pts]; f.n(q, m, l - 1.4, max(1, round(w * f.k * .4))); x, y = pts[-1]; f.o(x, y - 1.4, 2.2, 2.2, hand, hl)
-
+    """一条胳膊：大臂粗、从肩里长出来，肘往外顶一个尖，小臂往手腕收细，袖口压一道，手从袖口里伸出来。底下先压一道影，不和胸口糊在一起"""
+    (ax, ay), (bx, by), (cx, cy) = pts; c = f.c; S = lambda q: [(48 + x * f.k, 98 - y * f.k) for x, y in q]; L = lambda x, y: (x * x + y * y) ** .5 or 1
+    def seg(p, q, w0, w1): d = L(q[0] - p[0], q[1] - p[1]); nx, ny = (q[1] - p[1]) / d / 2, -(q[0] - p[0]) / d / 2; return [(p[0] - nx * w0, p[1] - ny * w0), (p[0] + nx * w0, p[1] + ny * w0), (q[0] + nx * w1, q[1] + ny * w1), (q[0] - nx * w1, q[1] - ny * w1)]
+    w = max(w, 4); u, v = L(ax - bx, ay - by), L(cx - bx, cy - by); ox, oy = -(ax - bx) / u - (cx - bx) / v, -(ay - by) / u - (cy - by) / v; o = L(ox, oy); ox, oy = (ox / o, oy / o) if o > .12 else (0, 0); e = (bx + ox * .5, by + oy * .5)
+    A, B = seg((ax, ay + 1), e, w * 1.45, w * 1.1), seg(e, (cx, cy), w * 1.12, w * .74); E = [(bx + ox * w * .58, by + oy * w * .58), (bx + (ax - bx) * .28, by + (ay - by) * .28), (bx + (cx - bx) * .28, by + (cy - by) * .28)]
+    z = c.area(S([(x + 1.5, y - 1.5) for x, y in A])) | c.area(S([(x + 1.3, y - 1.8) for x, y in B])); c.shade(z & (c.m > 0), -1.3)
+    f.p(A, m, l); f.p(B, m, l + .3); f.p(E, m, l + .5)
+    for q, d in ((A, 1.4), (B, 1.2)): n = 1 if q[1][0] + q[2][0] - q[0][0] - q[3][0] + (q[0][1] + q[3][1] - q[1][1] - q[2][1]) > 0 else 0; a, b = (q[1], q[2]) if n else (q[0], q[3]); a2, b2 = (q[0], q[3]) if n else (q[1], q[2]); t = lambda g, h: (g[0] + (h[0] - g[0]) * .36, g[1] + (h[1] - g[1]) * .36); f.p([a, b, t(b, b2), t(a, a2)], m, l - d)      # 背光的那一条
+    if o > .5: f.n([(bx - ox * w * .1, by - oy * w * .1), (bx - ox * w * .5, by - oy * w * .5)], m, l - 2.2)      # 肘弯里一道褶
+    dx, dy = (cx - bx) / v, (cy - by) / v; f.o(cx + dx * 1.3, cy + dy * 1.3, 2.1, 2.1, hand, hl)
+    if (m, hand) != (hand, m): g = seg((cx - dx * .9, cy - dy * .9), (cx + dx * .5, cy + dy * .5), w * .8, w * .8); f.p(g, "cloth" if l < 6.4 else m, 6.8 if l < 6.4 else l - 2)      # 袖口
 def tophat(f, x, y, w=8, h=12, m="cloth", l=2, band="wine", tilt=0):
     f.p([(x - w * .62 + tilt, y + h), (x + w * .62 + tilt, y + h), (x + w * .56, y), (x - w * .56, y)], m, l); f.p([(x - w * .5 + tilt, y + h), (x - w * .16 + tilt, y + h), (x - w * .16, y), (x - w * .46, y)], m, l + 2); f.p([(x + w * .22 + tilt, y + h), (x + w * .62 + tilt, y + h), (x + w * .56, y), (x + w * .22, y)], m, l - 1); f.p([(x - w * .58, y + 3.4), (x + w * .58, y + 3.4), (x + w * .57, y + .6), (x - w * .57, y + .6)], band, 4.5); f.p([(x - w - .5, y + 1), (x + w + .5, y + 1), (x + w * .8, y - 1), (x - w * .8, y - 1)], m, l + .6); f.n([(x - w, y + 1), (x + w * .3, y + 1)], m, l + 3.4); f.n([(x - w * .6 + tilt, y + h), (x + w * .3 + tilt, y + h)], m, l + 3)
 def bowler(f, x, y, w=7, m="cloth", l=2.4):

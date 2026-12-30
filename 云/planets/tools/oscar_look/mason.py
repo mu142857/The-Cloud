@@ -22,7 +22,7 @@ def runs(c, x0, x1, y, n, seed=0, long=(12, 46)):
         for k in range(w): e = int(h * (1 - abs(k - w * .4) / w) * r.uniform(.7, 1)); step(c, c.box(x + k, y, x + k + 1, y + e), -1)
 def damp(c, x0, x1, y, h=12, seed=0):
     """墙脚返潮：一条高低不平的深色"""
-    x0, x1 = round(x0), round(x1); e = np.round(h * (.62 + .38 * soft(rng(seed, 9), x1 - x0 + 1, 23)) / 2) * 2; t = np.full(c.w, 1e9); a, b = max(0, x0), min(c.w, x1); t[a:b] = y - e[a - x0:b - x0]; step(c, (PA.yy >= t) & (PA.yy < y), -1)
+    x0, x1 = round(x0), round(x1); from . import plane; e = (h * .62 + plane.zig(601, h * .4, 5, 12, plane.L.W))[np.clip(np.arange(c.w) + plane.HERE[0], 0, plane.L.W - 1)]; a = c.box(x0, y - h - 4, x1, y); step(c, a & (PA.yy >= y - e), -.6); step(c, a & (PA.yy >= y - e * .5), -.5)
 def deck(c, x0, x1, y, h=26, seed=0, l=4.2, ends=(0, 0), worn=(), low=True):
     """一段平台的前沿：磨圆的石棱、一排长条石、一道金线、挑出来的檐口和底下的影子，几样一样长。
     ends：两头 0 接进墙里，1 自己收住（转角石，檐口跟着转过去）。worn：常有人走的几段，石棱磨得更亮"""
@@ -30,25 +30,26 @@ def deck(c, x0, x1, y, h=26, seed=0, l=4.2, ends=(0, 0), worn=(), low=True):
     c.rect(x0, y, x1, y + 2, "stone", l + 3.2); c.rect(x0, y + 2, x1, y + 3, "stone", l + 1.6); r = rng(seed, 3); x = x0 + 20
     for a, b in worn: c.rect(max(a, x0), y, min(b, x1), y + 1, "stone", l + 4.4)
     while x < x1 - 8: c.rect(x, y, x + 1, y + 3, "stone", l + 1); r.random() < .3 and c.rect(x + 1, y, x + 1 + int(r.integers(2, 5)), y + 1, "stone", l + 1.6); x += int(r.integers(38, 66))      # 石棱上的缝和磕口
-    c.rect(x0, y + h, x1, y + h + 1, "gold", 6.8); c.rect(x0, y + h + 1, x1, y + h + 3, "stone", l + 1); c.rect(x0, y + h + 3, x1, y + h + 10, "stone", l - 1.6); c.rect(x0, y + h + 9, x1, y + h + 10, "stone", l - 2.4)
+    c.rect(x0, y + h, x1, y + h + 1, "gold", 6.8); c.rect(x0, y + h + 1, x1, y + h + 3, "stone", l + 1); 
+    if low: c.rect(x0, y + h + 3, x1, y + h + 10, "stone", l - 1.6); c.rect(x0, y + h + 9, x1, y + h + 10, "stone", l - 2.4)
+    else: from . import plane; plane.belly(c, x0, x1, y + h + 3)
     if low:
         t = y + h + 10; c.rect(x0, t, x1, t + 2, "stone", 7); c.rect(x0, t + 2, x1, t + 6, "stone", 5); c.rect(x0, t + 2, x1, t + 3, "stone", 6.4); c.rect(x0, t + 6, x1, t + 8, "stone", 6); c.rect(x0, t + 8, x1, t + 9, "stone", 3)
-    for s, e, x in ((-1, ends[0], x0), (1, ends[1], x1)):
-        if e: a, b = sorted((x, x - s * 16)); c.rect(a, y + 3, b, y + h, "stone", l + .7); c.rect(a, y + 3, a + 1, y + h, "stone", l + 2.4); c.rect(b - 2, y + 3, b, y + h, "stone", l - 1.6)
+    from . import plane; plane.stub(c, x0, x1, y, h, bool(ends[0]) + 2 * bool(ends[1]))
 def shadow(c, x0, x1, y, h=6):
-    """檐口投在墙上的影子：上头深，下头浅，往右错开两格"""
-    step(c, c.box(x0, y, x1, y + h // 2), -1); step(c, c.box(x0 + 3, y, x1, y + h), -1)
+    """檐口投在墙上的影子，和别处同一种画法"""
+    from . import plane; plane.cast(c, x0, x1, y, h)
 def pier(c, x0, x1, y0, y1, l=4.8, seed=0, foot=True, cap=True):
     """墙垛：左棱亮，右边沉下去，一层层长石短石错着砌；有垛头和两级脚"""
-    ashlar(c, x0, y0, x1, y1, l, "pier", seed, (.4, -.4), busy=.7); c.rect(x0, y0, x0 + 1, y1, "stone", l + 2.4); step(c, c.box(x1 - 5, y0, x1, y1), -1); step(c, c.box(x1 - 2, y0, x1, y1), -1)
+    from . import plane; plane.corner(c, x0, x1, y0, y1, l - 1.4, seed, 1 if plane.SRC[0] > (x0 + x1) / 2 else -1)      # 和别处的墩子同一种画法
     if cap: molding(c, x0, x1, y0, ((2, 7.6, 4), (4, 5, 3), (2, 6.4, 1)), cast=4)
     if foot: damp(c, x0, x1, y1 - 12, 9, seed); [(c.rect(x0 - o, a, x1 + o, b, "stone", 4.8), c.rect(x0 - o, a, x1 + o, a + 1, "stone", 7.4), c.rect(x1 + o - 4, a + 1, x1 + o, b, "stone", 3)) for o, a, b in ((2, y1 - 14, y1 - 8), (5, y1 - 8, y1))]
-def stairs(c, x0, y0, x1, y1, n, F, l=4.5, seed=0, foot=True):
+def stairs(c, x0, y0, x1, y1, n, F, l=4.5, seed=0, foot=True, flush=False):
     """石阶（全城的大石阶和街梯都是它）：低头 (x0, y0)，高头 (x1, y1)，侧墙一直砌到 F。
-    每级：踏面磨亮的棱往外突一格，棱下一道影，踢面退在里头；踏步石底下压一道线，再往下是侧墙"""
+    每级：踏面磨亮的棱往外突一格，棱下一道影，踢面退在里头；踏步石底下压一道线，再往下是侧墙。flush：台阶是从墙上长出来的，侧墙和墙是同一面，不投影子"""
     s = 1 if x1 > x0 else -1; dx, dy = (x1 - x0) / n, (y0 - y1) / n; top = np.full(c.w, 1e9); xs = np.arange(c.w); T = []
     for i in range(n): p, q = sorted((round(x0 + dx * i), round(x0 + dx * (i + 1)))); y = round(y0 - dy * (i + 1)); top[(xs >= p) & (xs < q)] = y; T.append((p, q, y))
-    a = (PA.yy >= top) & (PA.yy < F); c.shade(np.roll(a, (5, 3), (0, 1)) & ~a & (PA.yy < F), -1.2); ashlar(c, min(x0, x1), round(y1), max(x0, x1), F, l - .5, "tread", seed, (.3, -.5), a, .42, True)
+    a = (PA.yy >= top) & (PA.yy < F); flush or c.shade(np.roll(a, (5, 3), (0, 1)) & ~a & (PA.yy < F), -1.2); ashlar(c, min(x0, x1), round(y1), max(x0, x1), F, l - .5, "tread", seed, (.3, -.5), a, .42, True)
     for i, (p, q, y) in enumerate(T):
         k, d = (p - 1, q) if s > 0 else (p, q + 1); h = round(dy); g = min(F, y + h); c.rect(p, y + 2, q, min(F, y + 7), "stone", l + .6); c.rect(p, min(F, y + 7), q, min(F, y + 8), "stone", l - 1.6)      # 踏步石：一整条的端头
         c.rect(k, y, d, y + 1, "stone", l + 3.8); c.rect(k, y + 1, d, y + 2, "stone", l + 2.2); c.rect(p, y + 2, q, y + 3, "stone", l - 1.2)
@@ -78,14 +79,16 @@ def iron(c, x0, y0, x1, y1, n, l=4.2, hold=None):
     """铁梯：一块侧板斜着上去，踏板一片片搁在板上头，踢面是空的。低头一块铸铁脚，高头一块钉在楼沿上的托板。hold：[(在哪, 撑到哪层)] 中间的细铁柱"""
     s = 1 if x1 > x0 else -1; dx, dy = (x1 - x0) / n, (y0 - y1) / n; f = pitch(x0, y0, x1, y1); a, b = sorted((x0, x1))
     for x, F in hold or (): t = math.floor(f(x)) + 16; c.rect(x - 2, t, x + 3, F, "stone", l); c.rect(x - 2, t, x - 1, F, "stone", l + 2.6); c.rect(x + 1, t, x + 3, F, "stone", l - 1.6); c.rect(x - 6, F - 4, x + 7, F, "stone", l + .4); c.rect(x - 6, F - 4, x + 7, F - 3, "stone", l + 3); c.rect(x - 5, t, x + 6, t + 4, "copper", 5); c.rect(x - 5, t, x + 6, t + 1, "copper", 7.4)
-    for d, h, m, v in ((4, 14, "stone", l), (4, 1, "stone", l + 3), (5, 1, "stone", l + 1.4), (15, 1, "stone", l - 1.6), (16, 1, "copper", 7), (17, 1, "copper", 4)): slant(c, f, a, b, d, h, m, v)
-    c.m[round(y0):, :] = np.where(((PA.xx < a) | (PA.xx >= b))[round(y0):, :], c.m[round(y0):, :], 0)
+    k = type(c)(c.w, c.h); [slant(k, f, a, b, d, h, m, v) for d, h, m, v in ((4, 14, "stone", l), (4, 1, "stone", l + 3), (5, 1, "stone", l + 1.4), (15, 1, "stone", l - 1.6), (16, 1, "copper", 7), (17, 1, "copper", 4))]
+    k.m[round(y0):] = 0; q = k.m > 0; c.shade(np.roll(q, (5, 3), (0, 1)) & ~q & (PA.yy < y0), -1.2); c.over(k)      # 斜梁落地的那一截切平；影子落在身后的墙上
     for i in range(5, n, 5): x = round(x0 + dx * i); y = math.floor(f(x) + .5); c.rect(x, y + 6, x + 1, y + 15, "stone", l - 1.4); c.rect(x + 1, y + 6, x + 2, y + 15, "stone", l + 1.6)      # 一块块侧板拼起来的缝
     for i in range(n):
         p, q = sorted((round(x0 + dx * i), round(x0 + dx * (i + 1)))); y = round(y0 - dy * (i + 1)); c.rect(p - 1, y, q + 1, y + 1, "stone", 8); c.rect(p - 1, y + 1, q + 1, y + 2, "stone", 5); c.rect(p, y + 2, q, y + 3, "stone", 2.4); u = (p + q) // 2
         c.rect(u, y + 3, u + 2, math.floor(f(u) + .5) + 5, "stone", l + .8)                # 踏板底下的小撑
     p, q = sorted((x0 - s * 4, x0 + s * 16)); c.rect(p, y0 - 5, q, y0, "copper", 4.8); c.rect(p, y0 - 5, q, y0 - 4, "copper", 7.8); c.rect(q - 2, y0 - 4, q, y0, "copper", 3)
-    # 高头：斜梁在楼沿上竖着收口，梯子最后一级和楼面齐平，楼面上不露铜板
+    # 高头：梯子在楼板前头，斜梁顶在一块钉在楼板前沿的窄端板上。端板从最后一级踏板底下到梁底，朝光一道亮边，背光一道暗边，影子落在楼板上；铜底边收在端板脚的铜条上
+    e = x1 - 3 if s > 0 else x1 - 2; t, u = round(y1) + 2, math.floor(f(x1) + .5) + 19; step(c, c.box(e + 5, t + 1, e + 8, u + 2), -1.4); step(c, c.box(e + 1, u, e + 7, u + 2), -1.4)
+    c.rect(e, t, e + 5, u, "stone", l + 1.2); c.rect(e, t, e + 1, u, "stone", l + 3.4); c.rect(e + 4, t, e + 5, u, "stone", l - 2.2); c.rect(e, u - 3, e + 5, u, "copper", 5); c.rect(e, u - 3, e + 5, u - 2, "copper", 7.6)
 def escalator(c, a, b, seed=0):
     """扶梯近的这一面。梯级归 crowd.gd 的 Treads 画，在它后面走。a 低头 b 高头。
     从上往下：黑橡胶扶手带（两头是整圆转回来）→ 玻璃栏板和铜夹子 → 梯级旁的裙板 → 一格格的侧板 → 底下一条灯 → 铜底边；两头各一块踏板接地，低头一扇检修门"""

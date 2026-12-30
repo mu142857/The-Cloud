@@ -1,5 +1,5 @@
 """空墙换成的东西（12-30）：能打通的打通，能开窗的开窗。窗形一处一样，不重复用半圆窗。
-loggia 平梁敞廊 · ribbon 一条扁窗 · blinds 打烊的银行窗 · shutter 半卷的铜门 · store 拍卖行的库房 · loft 金库点钞台的二层 · alcove 圆门停靠的凹间 · sidebay 卡卡币的西窗
+loggia 平梁敞廊 · blinds 打烊的银行窗 · shutter 半卷的铜门 · store 拍卖行的库房 · loft 金库点钞台的二层 · alcove 圆门停靠的凹间 · sidebay 卡卡币的西窗
 先定接头：窗框压着墙，窗台托着窗框；梁压在两头的托石上，托石长在墙垛上，墙垛一直落到地。"""
 import numpy as np
 from .kit import rng, K
@@ -16,16 +16,6 @@ def loggia(c, x0, x1, y0, F, seed, src, rail=22, l=3.4, w=11, low=0):
     else: PA.balustrade(c, x0, x1, F, rail, "stone", 4, 8, 97)
 def pane(c, x0, x1, y0, y1, near, m="amber"):
     a = c.box(x0, y0, x1, y1); d = np.floor((PA.yy - y0) / max(1, y1 - y0) * 4); put(c, a, half(1.4 + near * 4.2 - d * .55 + noise(c, 17, 6, int(x0)) * .4), m); return a
-def ribbon(c, x0, x1, y0, y1, n, mid, seed):
-    """银行门厅上头：高台的侧面开一条扁窗，两扇一组，组和组之间一块牛腿托着高台的边"""
-    W = (x1 - x0) / n; r = rng(seed)
-    for i in range(n):
-        a, b = round(x0 + i * W + 9), round(x0 + (i + 1) * W - 9); k = max(.12, 1 - abs((a + b) / 2 - mid) / 330) * (.35 if r.random() < .22 else 1); q = c.box(a - 3, y0 - 3, b + 3, y1 + 1); put(c, q, half(3 - (PA.yy - y0) * .03)); put(c, q & (PA.yy < y0 - 2), 1.2); pane(c, a, b, y0, y1, k * .62); m = (a + b) // 2
-        put(c, c.box(a, y0, b, y0 + 3), 1); put(c, c.box(m - 1, y0, m + 1, y1), 2.6); [put(c, c.box(v, y0 + 3, v + 1, y1), 1.6, "copper") for v in ((a + m) // 2, (m + b) // 2)]
-        z = c.box(a - 5, y1 + 1, b + 5, y1 + 4); put(c, z, half(4.2 - (PA.yy - y1) * .5)); put(c, z & (PA.yy < y1 + 2), 6.2)
-    for i in range(n + 1):
-        x = round(x0 + i * W); s = 1 if mid > x else -1
-        for j, (o, p, q) in enumerate(((5, y0 - 6, y0 + 4), (4, y0 + 4, y0 + 13), (3, y0 + 13, y1 + 1))): z = c.box(x - o, p, x + o, q); put(c, z, half(4.6 - j * .5 + np.where((PA.xx - x) * s > 0, .4, -.5))); put(c, z & (PA.yy < p + 1), 6.4 - j * .5); put(c, z & (PA.yy >= q - 1), 1.6)
 def blinds(c, x0, x1, y0, y1, seed, down=.62):
     """打烊了的银行窗：同一种铜框，里头帘子放下大半，只剩底下一截灯"""
     PA.frame(c, x0 - 4, y0 - 4, x1 + 4, y1, 4, "copper", 4.6); a = pane(c, x0, x1, y0, y1, .95); goods.counter(c, x0, x1, y1, 20); e = round(y0 + (y1 - 22 - y0) * down); n = 3; w = (x1 - x0) / n

@@ -67,7 +67,7 @@ def head(c, x0, V, F, s, D, th=13, bands=()):
     """门亭和它底下的墙垛。x0 门亭左边；V 平台；F 墙垛落在哪层；s = 1 桥在右边、-1 在左边；D 每一列的桥面；th 平台前沿多厚，和接着的那块一样"""
     yy, xx = PA.yy, PA.xx; x1 = x0 + HEAD; j = x1 if s > 0 else x0; a, b = (x0 + 4, x1 - 20) if s > 0 else (x0 + 20, x1); m = (x0 + x1) // 2
     # 墙垛：从楼面一直到平台底下
-    wall(c, a, V + 20, b, F, 4.6, 32, 20, x0, (.7, -.5), .12); c.rect(a, V + 20, a + 2, F, "stone", 7.4); c.shade(c.box(b - 6, V + 20, b, F), -1.3)
+    from . import plane; plane.corner(c, a, b, V + 20, F, 3.4, 740 + s, s)      # 12-30：和别处的墩子同一种画法
     # 托台：伸出去接桥，上头一只支座
     e = j + s * 12; f = b if s > 0 else a; y = V + 41; w = abs(e - f)
     for t0, t1, u0, u1 in ((5, 13, .84, .84), (13, 25, .58, .58), (25, 40, .32, .32)):      # 一层层收进去的牛腿石，每层下沿凹一道弧

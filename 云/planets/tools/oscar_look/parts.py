@@ -37,7 +37,10 @@ def molding(c, x0, x1, y, rows, m="stone", ends=0, cast=6):
     t = y
     for h, l, o in rows:
         c.rect(x0 - o, t, x1 + o, t + h, m, l); c.rect(x0 - o, t, x1 + o, t + 1, m, l + 1.8); h > 2 and c.dim(x0 - o, t + h - 1, x1 + o, t + h, -1.3); t += h
-    if cast: c.shade(c.area([(x0, t), (x1, t), (x1 + 2, t + cast), (x0 + 4, t + cast)]), -1.7); c.shade(c.box(x0, t, x1, t + max(1, cast // 3)), -.8)
+    if cast:
+        from . import plane
+        if not plane.CITY[0]: c.shade(c.area([(x0, t), (x1, t), (x1 + 2, t + cast), (x0 + 4, t + cast)]), -1.7); c.shade(c.box(x0, t, x1, t + max(1, cast // 3)), -.8); return t
+        plane.cast(c, x0, x1, t, cast)                  # 12-30：檐口的影子也走 plane，边高低不平，跨画布接得上
     return t
 
 def dentil(c, x0, x1, y, m, l, w=4, gap=3, h=4):

@@ -16,7 +16,9 @@ def dusk(c, d=1.2):
     a = c.m == M["stone"]; c.l[a] = 5 + (c.l[a] - 5) * 1.3 - d; b = np.isin(c.m, [M[n] for n in ("wine", "wood", "cloth", "skin")]); c.l[b] -= d * .7; return c
 def layers():
     GR.RAILS.clear()
-    i = {n: im for n, im in BK.draw().items()}; i["塔"] = gold.draw().image(); m = Image.new("RGBA", (L.W, L.H)); mk = lambda f: (PL.SRC.__setitem__(0, L.MID - PL.AT.get(f.__name__, 0)), (lambda t: (rock.image(dusk(t[0])), (t[1], t[2])))(f()))[1]; FX.clear()
+    PL.CITY[0] = False; i = {n: im for n, im in BK.draw().items()}; i["塔"] = gold.draw().image(); PL.CITY[0] = True; m = Image.new("RGBA", (L.W, L.H)); FX.clear()
+    def mk(f):
+        PL.here(f.__name__); c, x, y = f(); assert (x, y) == PL.ORG[f.__name__], f.__name__ + " 的位置和 plane.ORG 对不上"; return rock.image(dusk(c)), (x, y)
     def lay(f, clear=(), hole=()):                                    # clear：这张图里不要的几块；hole：先把已经画好的街面挖空
         n = len(FX); im, at = mk(f); [q.__setitem__(slice(1, 3), [q[1] + at[0], q[2] + at[1]]) for q in FX[n:]]; im = im.copy()
         for x0, y0, x1, y1 in clear: im.paste(Image.new("RGBA", (x1 - x0, y1 - y0)), (x0 - at[0], y0 - at[1]))
@@ -24,15 +26,16 @@ def layers():
         m.alpha_composite(im, at)
     for f in (BR.skyway, EA.vault_hall, EA.service): lay(f)
     lay(GR.street, ((2890, 1236, 2980, 1403),)); lay(EA.offices); lay(EA.gallery); lay(EA.gold_street); lay(EA.viaduct, hole=((3132, 1400, 3240, 1590),)); lay(GR.plaza); lay(WE.roofs); lay(PL.passage, hole=((1786, 1237, 2866, 1380),))
-    lay(GR.arcade, ((0, 1380, 1860, 1402), (0, 1402, 700, 1616), (1764, 1590, 1860, 1616))); lay(PL.under, hole=((0, 1764, 1500, 1860), (1500, 1606, 1806, 1860), (1806, 1650, 2860, 1860), (2860, 1606, 4664, 1860))); lay(PL.dock, hole=((4216, 1366, 4342, 1590), (4342, 1474, 4664, 1590))); lay(PL.gap, hole=((1702, 1402, 1866, 1590),)); lay(WE.hatch); lay(WE.old_street); lay(WE.roofsteps); lay(GR.stair_up); lay(EA.stairs_east, hole=((3140, 1286, 3200, 1350),)); lay(BR.head_w); lay(BR.head_e)
+    lay(GR.arcade, ((0, 1380, 1860, 1402), (0, 1402, 700, 1616), (1764, 1590, 1860, 1616))); lay(PL.under, hole=((0, 1764, 1500, 1860), (1500, 1606, 1806, 1860), (1806, 1650, 2860, 1860), (2866, 1606, 4664, 1860))); lay(PL.under_w); lay(PL.under_e); lay(PL.dock, hole=((4216, 1366, 4330, 1590), (4330, 1366, 4342, 1450), (4330, 1472, 4342, 1590), (4342, 1474, 4664, 1590))); lay(PL.gap, hole=((1702, 1402, 1866, 1590),)); lay(WE.hatch); lay(WE.old_street); lay(WE.roofsteps); lay(GR.kerb); lay(GR.stair_up); lay(EA.stairs_east, hole=((3140, 1286, 3200, 1350),)); lay(BR.head_w); lay(BR.head_e)
     n = len(FX); ha, at = mk(GR.hall); [q.__setitem__(slice(1, 3), [q[1] + at[0], q[2] + at[1]]) for q in FX[n:]]; ha.paste(Image.new("RGBA", (868, 22)), (0, 0)); ha.paste(Image.new("RGBA", (1500 - 952, 22)), (952, 0)); ha.paste(Image.new("RGBA", (84, 3)), (868, 0)); m.paste(Image.new("RGBA", (76, 19)), (868, 1593)); m.alpha_composite(ha, at)
+    PL.caps(m, lambda c: rock.image(dusk(c)))                             # 楼板和线脚的断头，一处一块端头石
     i["main"] = m; n = Image.new("RGBA", (L.W, L.H))
     for f in (rails.mid, rails.east, rails.sky): k = len(FX); c, x, y = f(); [q.__setitem__(slice(1, 3), [q[1] + x, q[2] + y]) for q in FX[k:]]; n.alpha_composite(c.image(), (x, y))
     for x, y0, y1 in ((4600, 1046, 1072), (4600, 1231, 1258), (500, 1251, 1273), (500, 1591, 1621)): q = (x - 31, y0, x + 32, y1); s = m.crop(q); s.alpha_composite(n.crop(q)); n.paste(s, q)      # 电梯井穿过楼板的那一截挡在前面：轿厢、钢索、人都从楼板后头过
     i["露天"] = m; s = LI.Street(m, n); i["main"], i["near"], i["光照"] = s.main, s.near, s; i["水"] = jets.sheet()
     i["fx"] = [list(q) for q in FX if q[0] != "globe" or 0 <= q[1]]; FX.clear()
     for k, f in FR.PIECES.items(): i["前_" + k] = f().image()
-    i["动"] = ST.sheets()
+    PL.CITY[0] = False; i["动"] = ST.sheets(); PL.CITY[0] = True
     return i
 from .cast import STAND, WET
 def wet(o, cx, cy, t):

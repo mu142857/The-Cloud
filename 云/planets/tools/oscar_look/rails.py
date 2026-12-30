@@ -5,11 +5,11 @@ from .parts import *
 from .fx import note
 from . import ground as GR, bridge, mason as MA
 from oscar_mall import layout as L
-def fence(c, x0, x1, y, h=15, gap=46, l=5.4):
+def fence(c, x0, x1, y, h=15, gap=46, l=5.4, first=1):
     """铜栏：一根连着的扶手，下面一根细的，隔一段一根落地的柱"""
     c.rect(x0, y - h, x1, y - h + 3, "copper", l); c.rect(x0, y - h, x1, y - h + 1, "copper", l + 3.4); c.rect(x0, y - h + 2, x1, y - h + 3, "copper", l - 2.4); c.rect(x0, y - h // 2, x1, y - h // 2 + 1, "copper", l - .6)
     n = max(1, round((x1 - x0) / gap))
-    for i in range(n + 1): x = round(x0 + (x1 - x0 - 3) * i / n); c.rect(x, y - h, x + 3, y + 1, "copper", l); c.rect(x, y - h, x + 1, y + 1, "copper", l + 3); c.rect(x - 1, y - 2, x + 4, y + 1, "copper", l + .8)
+    for i in range(1 - first, n + 1): x = round(x0 + (x1 - x0 - 3) * i / n); c.rect(x, y - h, x + 3, y + 1, "copper", l); c.rect(x, y - h, x + 1, y + 1, "copper", l + 3); c.rect(x - 1, y - 2, x + 4, y + 1, "copper", l + .8)
 def escal(c, a, b, top):
     """扶梯近的这块护板：磨光石的斜身子、铜边、玻璃栏板上几道斜光、深色扶手。梯级归 life 画，在它后面"""
     (x0, y0), (x1, y1) = L.N[a], L.N[b]; s = 1 if x1 > x0 else -1; f = lambda x: y0 + (y1 - y0) * (x - x0) / (x1 - x0)
@@ -37,17 +37,14 @@ def topbar(c, x0, x1, y, h=19, post=43):
     c.rect(x0, y - h, x1, y - h + 3, "copper", 5.4); c.rect(x0, y - h, x1, y - h + 1, "copper", 9); c.rect(x0, y - h + 2, x1, y - h + 3, "copper", 2.6); c.rect(x0, y - 7, x1, y - 6, "copper", 5)
 def mid():
     """地铁口到金楼这一段"""
-    ox, oy = 180, 1020; c = room(2620, 760); X = lambda n: (L.N[n][0] - ox, L.N[n][1] - oy)
-    GR.handrail(c, *[v + d for v, d in zip(X("厅东"), (4, 4))], *[v + d for v, d in zip(X("拱廊西"), (-2, 4))], 22, 6, 5)
-    GR.handrail(c, *[v + d for v, d in zip(X("上街梯脚"), (2, 3))], *[v + d for v, d in zip(X("上街梯口"), (-2, 3))], 22, 6, 5)
-    GR.handrail(c, *[v + d for v, d in zip(X("消防梯脚"), (-3, 3))], *[v + d for v, d in zip(X("消防折"), (2, 3))], 22, 4, 5); GR.handrail(c, *[v + d for v, d in zip(X("消防折"), (2, 3))], *[v + d for v, d in zip(X("外廊西"), (-2, 3))], 22, 5, 5)
-    GR.handrail(c, *[v + d for v, d in zip(X("矮顶阶"), (2, 3))], *[v + d for v, d in zip(X("店顶西"), (-2, 3))], 22, 4, 5)
+    ox, oy = 180, 980; c = room(2620, 800); X = lambda n: (L.N[n][0] - ox, L.N[n][1] - oy)
+    for a, b, n in (("厅东", "拱廊西", 18), ("上街梯脚", "上街梯口", 21), ("消防梯脚", "消防折", 10), ("消防折", "外廊西", 12), ("矮顶阶", "店顶西", 9)): GR.handrail(c, *X(a), *X(b), n)
     MA.rail(c, *X("高台西脚"), *X("高台西"), 15)
-    fence(c, 1090 - ox, 1172 - ox, 1380 - oy + 3); fence(c, 716 - ox, 1234 - ox, 1170 - oy + 2); fence(c, 862 - ox, 934 - ox, 1590 - oy + 3)
-    for a, b, y in GR.RAILS: topbar(c, a - ox, b - ox, y - oy)
+    fence(c, 1090 - ox, 1156 - ox, 1380 - oy + 3); fence(c, 716 - ox, 1164 - ox, 1170 - oy + 2, first=0); fence(c, 812 - ox, 866 - ox, 1590 - oy + 3)
+    for a, b, y in GR.RAILS: topbar(c, a - ox + (12 if a == 700 else 0), b - ox, y - oy)
     lifthead(c, 500 - ox, 1621 - oy, 1674 - oy)
     N = dict(L.N); L.N = {k: (v[0] - ox, v[1] - oy) for k, v in N.items()}
-    try: escal(c, "扶梯西脚", "扶梯西口", 0)
+    try: MA.escalator(c, L.N["扶梯西脚"], L.N["扶梯西口"])
     finally: L.N = N
     return c, ox, oy
 def shift(f, ox, oy):
@@ -57,13 +54,13 @@ def shift(f, ox, oy):
     finally: L.N = N
 def east():
     """广场东到会员厅"""
-    ox, oy = 2760, 940; c = room(2040, 700); X = lambda n: (L.N[n][0] - ox, L.N[n][1] - oy); h = lambda a, b, d=22, n=5: GR.handrail(c, X(a)[0], X(a)[1] + 3, X(b)[0], X(b)[1] + 3, d, n, 5)
-    MA.rail(c, *X("高台东脚"), *X("高台东"), 15); MA.rail(c, *X("金街梯脚"), *X("金街梯头"), 16); h("会员街西", "金街东"); h("办公廊西", "金廊东", 22, 3); h("卸货东", "卸货梯口", 22, 6); MA.escalator(c, X("扶梯东脚"), X("扶梯东口"))
+    ox, oy = 2760, 940; c = room(2040, 700); X = lambda n: (L.N[n][0] - ox, L.N[n][1] - oy); h = lambda a, b, n: GR.handrail(c, *X(a), *X(b), n)
+    MA.rail(c, *X("高台东脚"), *X("高台东"), 15); MA.rail(c, *X("金街梯脚"), *X("金街梯头"), 16); h("会员街西", "金街东", 11); h("办公廊西", "金廊东", 7); h("卸货东", "卸货梯口", 15); MA.escalator(c, X("扶梯东脚"), X("扶梯东口"))
     fence(c, 3330 - ox, 3428 - ox, 1170 - oy + 2); fence(c, 3470 - ox, 4180 - ox, 1170 - oy + 2, 15, 60); [lifthead(c, 4600 - ox, t - oy, b - oy) for t, b in ((1258, 1374), (1072, 1154))]
     return c, ox, oy
 def sky():
     """天桥靠我们这边的扶手，跟着桥面起伏；金檐到楼顶、天台那几段梯子的扶手"""
     c, ox, oy = bridge.rail()
     MA.rail(c, *[L.N["金梯脚"][i] - (ox, oy)[i] for i in (0, 1)], *[L.N["金梯头"][i] - (ox, oy)[i] for i in (0, 1)], 25, every=4)
-    for a, b, n in (("外梯脚", "楼顶东", 7),): p, q = L.N[a], L.N[b]; GR.handrail(c, p[0] - ox, p[1] + 3 - oy, q[0] - ox, q[1] + 3 - oy, 22, n, 5)
+    p, q = L.N["外梯脚"], L.N["楼顶东"]; GR.handrail(c, p[0] - ox, p[1] - oy, q[0] - ox, q[1] - oy, 26)
     return c, ox, oy

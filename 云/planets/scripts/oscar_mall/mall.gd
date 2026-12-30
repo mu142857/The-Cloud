@@ -45,6 +45,7 @@ const NAMES := {
 	"mall_diner": ["餐厅", "Restaurant", "Restaurant"],
 	"mall_auction": ["拍卖行", "Auction House", "Hôtel des ventes"],
 	"mall_vault": ["金库", "The Vault", "La chambre forte"],
+	"mall_deposit": ["夜间存款", "Night Deposit", "Dépôt de nuit"],
 	"mall_canteen": ["员工食堂", "Staff Canteen", "Cantine du personnel"],
 	"mall_backdoor": ["后门", "Back Door", "Porte de service"],
 	"mall_soap": ["大奥斯卡洗澡水", "Big Oscar’s Bathwater", "L’eau du bain du Grand Oscar"],

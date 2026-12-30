@@ -1,8 +1,8 @@
 """全城连接处总清单：画图的时候把每块平台、每根柱子、每段栏杆檐口、每盏灯的脚登记下来，再加上路线图里的楼梯、梯子、电梯，一处不漏地列出来。
-用法：python oscar_mall_joints.py 出到哪个文件夹 → 清单.json、总览_*.png（每格 72×54，放大 4 倍，右上角是编号）
+用法：python oscar_mall_joints.py 出到哪个文件夹 [拿哪张全城图当底，不写就拿已经导出到游戏里的拼] → 清单.json、总览_*.png（每格 72×54，放大 4 倍，右上角是编号）
 能自动看的先看：脚底下有没有东西、柱头有没有顶着东西、平台底下空着多长。别的要人一格一格看。"""
 import sys, json, math, inspect; from pathlib import Path; sys.path[:0] = [str(Path(__file__).parent)]; import numpy as np; from PIL import Image, ImageDraw, ImageFont
-from oscar_look import stage as ST, ground as GR, east as EA, west as WE, bridge as BR, rails as RA, mason as MA, parts as PA, fore as FR
+from oscar_look import stage as ST, ground as GR, east as EA, west as WE, bridge as BR, rails as RA, mason as MA, parts as PA, plane as PL, fore as FR
 from oscar_mall import layout as L
 MODS = (GR, EA, WE, BR, RA, MA, PA); LOG = []; CUR = []; DEEP = [0]; EDGES = []
 END = {"slab": 3, "deck": 3, "molding": 3, "balustrade": 3, "fence": 3, "topbar": 3}; POST = ("column", "pilaster", "pier"); FEET = ("lamppost", "urn", "cypress", "topiary", "kiosk", "ticker", "bench", "table", "telescope", "lounger", "bronze_bull"); DOOR = ("shopbox", "door2", "room_door", "cage"); RAIL = ("rail", "handrail")
@@ -21,9 +21,9 @@ def scene(m, name):
     f = getattr(m, name)
     def w():
         CUR.clear(); c, ox, oy = f(); a = c.m > 0; LOG.extend((n, d, ox, oy, name) for n, d in CUR); m is not RA and EDGES.append((name, ox, oy, a)); return c, ox, oy
-    setattr(m, name, w)
+    w.__name__ = name; setattr(m, name, w)
 def collect():
-    for m, ns in ((BR, ("skyway", "head_w", "head_e")), (EA, ("vault_hall", "service", "offices", "gallery", "gold_street", "viaduct", "stairs_east")), (GR, ("street", "plaza", "arcade", "stair_up", "hall")), (WE, ("roofs", "hatch", "old_street", "roofsteps")), (RA, ("mid", "east", "sky"))): [scene(m, n) for n in ns]
+    for m, ns in ((BR, ("skyway", "head_w", "head_e")), (EA, ("vault_hall", "service", "offices", "gallery", "gold_street", "viaduct", "stairs_east")), (GR, ("street", "plaza", "arcade", "stair_up", "hall", "kerb")), (WE, ("roofs", "hatch", "old_street", "roofsteps")), (PL, ("under", "under_w", "under_e", "dock", "passage", "gap")), (RA, ("mid", "east", "sky"))): [scene(m, n) for n in ns]
     [hook(n) for n in (*END, *POST, *FEET, *DOOR, *RAIL) if any(hasattr(m, n) for m in MODS)]
     i = ST.layers(); main = np.array(i["main"])[..., 3] > 0; Q = []
     def add(kind, x, y, what, note="", src=""):
@@ -64,4 +64,4 @@ def sheets(Q, out, img, cols=6, rows=5, w=72, h=54, k=4):
         o.save(out / f"总览_{p // (cols * rows) + 1:02d}.png")
 if __name__ == "__main__":
     import oscar_mall_long as LG
-    out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True); Q = collect(); (out / "清单.json").write_text(json.dumps(Q, ensure_ascii=False, indent=0)); sheets(Q, out, LG.city()); from collections import Counter; print(len(Q), sorted(Counter(q["类"] for q in Q).items())); print("自动看出来的", sorted(Counter((q["类"], q["自动看"][:5]) for q in Q if "空" in q["自动看"] or "旧" in q["自动看"]).items()))
+    out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True); Q = collect(); (out / "清单.json").write_text(json.dumps(Q, ensure_ascii=False, indent=0)); sheets(Q, out, Image.open(sys.argv[2]).convert("RGB") if len(sys.argv) > 2 else LG.city()); from collections import Counter; print(len(Q), sorted(Counter(q["类"] for q in Q).items())); print("自动看出来的", sorted(Counter((q["类"], q["自动看"][:5]) for q in Q if "空" in q["自动看"] or "旧" in q["自动看"]).items()))
