@@ -11,6 +11,7 @@ extends Node2D
 
 const DATA := "res://planets/data/jar_cart.json"
 const KIT := "res://planets/art/newlook/cart/"
+const PIXEL_TURN := preload("res://planets/scripts/pixel_turn.gd")
 const LOOK := preload("res://planets/scripts/patrol_look.gd")
 const ROLLER := "sand_gunshu"
 const GOOSE := "sand_goose"
@@ -344,7 +345,7 @@ func _draw_back() -> void:
 		return
 	var jar: Texture2D = load(STAND_IN)
 	_back.draw_texture(jar, f - Vector2(roundf(jar.get_width() / 2.0), jar.get_height()))
-	for s: float in [-1.0, 1.0]: _back.draw_line(f + Vector2(s * 13.0, 0), f + Vector2(s * 20.0 - 30.0 * lean, -74), Color("4a2c22"), 2.0)
+	for s: float in [-1.0, 1.0]: PIXEL_TURN.bar(_back, f + Vector2(s * 13.0, 0), f + Vector2(s * 20.0 - 30.0 * lean, -74), 2, Color("4a2c22"))
 
 func _draw_front() -> void:
 	if not _kit.is_empty():

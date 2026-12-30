@@ -10,6 +10,7 @@ extends Node2D
 ## 图是 tools/junk_make.py 出的。main.gd 的 load_area() 里建，没有老瘪那块的地图自己走掉。坐标是 sand_ji_x3 里的。
 
 const LOOP := preload("res://planets/art/newlook/junk/活结.png")
+const PIXEL_TURN := preload("res://planets/scripts/pixel_turn.gd")
 const KIT := "res://planets/art/newlook/junk/"
 const BLOCK := "sand_ji_x3"
 const HOUSE := "sand_ji_x3/bie"
@@ -467,8 +468,8 @@ func _draw_loops() -> void:
 				draw_texture_rect_region(LOOP, Rect2(xy - Vector2(5, 2), Vector2(12, 8)), Rect2(stage * 12, 0, 12, 8))
 			else:
 				var loose := 2 + i + roundi(sin(_bell.x * 5.0))
-				draw_line(xy, xy + Vector2(loose, 3), ROPE)
-				draw_line(xy + Vector2(loose, 3), xy + Vector2(loose, 7), Color("d6a16d"))
+				PIXEL_TURN.bar(self, xy + Vector2(loose, 3), xy + Vector2(loose, 7), 1, Color("d6a16d"))
+				PIXEL_TURN.bar(self, xy, xy + Vector2(loose, 3), 1, ROPE)
 			continue
 		draw_texture_rect_region(LOOP, Rect2(xy - Vector2(5, 2), Vector2(12, 8)), Rect2(0, 0, 12, 8))
 	if not lit: return

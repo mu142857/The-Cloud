@@ -754,11 +754,13 @@ func _draw_bell(q: Dictionary) -> void:
 	var k := clampi(roundi(bell / 9.0), -(half / 2), half / 2) + half / 2
 	var top := Vector2(q.cord[0][0], q.cord[0][1])
 	var grip := Vector2(q.grip[0], q.grip[1])
-	_rope(PackedVector2Array([top, Vector2(q.cord[1][0], float(q.cord[1][1]) - roundf(lever * 6.0) - (1.0 if down > 2.0 else 0.0))]), 1)
+	var end: Array = q.ends[_pull(spot.lever)]                   # 杆头这一格在哪，绳就到哪，不另算
+	_rope(PackedVector2Array([top, Vector2(end[0], end[1])]), 1)
 	_still(_back, q.frame)
-	_rope(PackedVector2Array([Vector2(grip.x, top.y), grip + Vector2(0.0, down)]), 1)
+	var hand := grip + Vector2(roundf(bell * 0.03), down)      # 绳头和拉手是同一点：铃晃，绳和拉手一起偏
+	_rope(PackedVector2Array([Vector2(grip.x, top.y), hand]), 1)
 	_cell(_back, "铃", Vector2(q.at[0], q.at[1]) + _at("铃"), k + half * lit)
-	_cell(_back, "拉手", grip + _at("拉手") + Vector2(roundf(bell * 0.03), down), lit)
+	_cell(_back, "拉手", hand + _at("拉手"), lit)
 
 ## 零件是按 x 2650、筐底 2262 画的，挪到现在的地方
 func _basket_move(fy: float) -> Vector2: return Vector2(float(spot.x) - 2650.0 + roundf(x), fy - 2262.0)

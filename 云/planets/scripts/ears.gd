@@ -413,7 +413,7 @@ func _draw_gift(f: Dictionary) -> void:
 	if t < 0.0: return
 	if t < sec:                                                # 管子里一个鼓包，往西挪
 		var x: float = lerpf(float(f.joint) - 12.0, float(f.at[0]), t / sec)
-		var y: float = float(f.roof) + 4.0 + 2.0 * sin(x / 37.0)
+		var y: float = float(f.roof) + 4.0 + 2.0 * sin(x / 37.0) + _shake(0.0)      # 管子抖，鼓包跟着抖
 		draw_rect(Rect2(roundf(x) - 5.0, roundf(y) - 4.0, 10, 8), DARK)
 		draw_rect(Rect2(roundf(x) - 4.0, roundf(y) - 4.0, 8, 1), LIT)
 		return

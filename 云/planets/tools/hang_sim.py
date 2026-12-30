@@ -114,7 +114,7 @@ class Bridge:
         d = s.d; x0 = s.x0
         if "rail" not in d: s._strip(main, d["deck"], d["deck_top"], s.rows()); return      # 吊床：没有绳也没有扶手，就一条布
         w = d["rail"][2]
-        s._strip(back, d["rail"], d["rail_top"], [rnd(d["rail_c"][i] + s.at(s.q, x0 + i)) for i in range(w)])
+        s._thread(back, d["rail"], d["rail_top"], [rnd(d["rail_c"][i] + s.at(s.q, x0 + i)) for i in range(w)], None, True, d["rail_c"])
         ink, knot = hexc(d["ink"][0]), hexc(d["ink"][1])
         for j, h in enumerate(d["hangers"]):
             i = clamp(rnd(h["x"]) - x0, 0, w - 1); q, p = s.at(s.q, x0 + i), s.at(s.p, h["bx"]); up = rnd(d["rail_c"][i] + q) - rnd(d["rail_c"][i]); f = s.line(h["bx"]); lo = rnd(f + p) - rnd(f); n = len(h["xs"]); m = max(n + lo - up, 2)
@@ -127,17 +127,24 @@ class Bridge:
             kx, ky, kw, kh = h["knot"]; back.rect(kx, ky + up, kw, kh, knot)
         for g in d["wraps"]:                                             # 缠在扶手上的藤、挂着的辣椒、断板
             a, c = (s.q, d["rail_c"]) if g["on"] == "rail" else (s.p, d["rope_c"]); X, Y, w, h = g["cell"]; ys = [rnd(c[g["at"][0] + i - x0] + s.at(a, g["at"][0] + i)) - rnd(c[g["at"][0] + i - x0]) for i in range(w)]; i = 0
-            while i < w:
-                j = i + 1
-                while j < w and ys[j] == ys[i]: j += 1
-                back.cell([X + i, Y, j - i, h], g["at"][0] + i, g["at"][1] + ys[i]); i = j
-        w = d["rope"][2]; s._strip(main, d["rope"], d["rope_top"], [rnd(d["rope_c"][i] + s.at(s.p, x0 + i)) for i in range(w)])
+            s._thread(back, g["cell"], g["at"][1], ys, g["at"][0], True)
+        w = d["rope"][2]; s._thread(main, d["rope"], d["rope_top"], [rnd(d["rope_c"][i] + s.at(s.p, x0 + i)) for i in range(w)], None, True, d["rope_c"])
         ys = s.rows()
-        s._strip(main, d["deck"], d["deck_top"], ys)
+        s._thread(main, d["deck"], d["deck_top"], ys, None, True, d["deck_c"], 1)
         for g, sw in zip(d["dangle"], s.sw):
             for c, (t, n) in enumerate(zip(g["tops"], g["ns"])):
                 x = g["x"] + c; f = s.line(x); dy = rnd(f + s.at(s.p, x)) - rnd(f)
                 for k in range(n): main.px(x + rnd(sw[0] * (k + 1) / n), t + k + dy, ink)
+    def _thread(s, on, cell, top, ys, x0=None, knit=False, flat=None, most=99):
+        """细绳：挨着的两列错开以后断掉的那几格补上。和 hang.gd 的 thread 一样，说明写在那边。"""
+        Bridge._strip(s, on, cell, top, ys, x0); X, Y, w, h = cell; x0 = s.x0 if x0 is None else x0
+        for i in range(1, min(w, len(ys))):
+            if ys[i] is None or ys[i - 1] is None: continue
+            gap = ys[i] - ys[i - 1]
+            if gap == 0 or abs(gap) > most: continue
+            full = knit and (flat is None or rnd(flat[i]) - rnd(flat[i - 1]) != gap); way = 1 if gap > 0 else -1
+            if most == 1 and not full: continue
+            for k in range(ys[i - 1] if full else ys[i - 1] + way, ys[i], way): on.cell([X + i, Y, 1, h], x0 + i, k + top)
     def _strip(s, on, cell, top, ys, x0=None):
         """一列一列放，挨着的几列一样高就并成一块（画得少）。"""
         X, Y, w, h = cell; i = 0; x0 = s.x0 if x0 is None else x0
@@ -177,12 +184,16 @@ class Lean:
         for q, a in zip(d["rungs"], s.s): main.cell(q["cell"], q["at"][0] + s.lean(q["y"]), q["at"][1] + clamp(rnd(a[0]), 0, 1))
 
 
-def rows(on, cell, ax, ay, dx):
+def rows(on, cell, ax, ay, dx, knit=False):
     X, Y, w, h = cell; i = 0
     while i < h:
         j = i + 1
         while j < h and dx[j] == dx[i]: j += 1
-        on.cell([X, Y + i, w, j - i], ax + dx[i], ay + i); i = j
+        on.cell([X, Y + i, w, j - i], ax + dx[i], ay + i)
+        if j < h and dx[j] != dx[i]:                                    # 上下两行错开两格以上：中间那几格补上，和 hang.gd 的 rows 一样
+            way = 1 if dx[j] > dx[i] else -1
+            for k in range(dx[i] if knit else dx[i] + way, dx[j], way): on.cell([X, Y + j, w, 1], ax + k, ay + j)
+        i = j
 
 
 # ================================================================ 绳梯
@@ -276,7 +287,7 @@ class Deck:
         if not on and not s.wait and all(abs(a) < .3 and abs(v) < 4 for a, v in s.s): s.s = [[0., 0.] for _ in s.s]; s.rest = True
     def paint(s, back, main):
         d = s.d; ys = [d["y"] + rnd(s.off(x)) for x in range(d["x0"], d["x1"])]
-        for n, q in s.sit.items(): x, w = q["at"][0], q["cell"][2]; back.cell(q["cell"], x, q["at"][1] + clamp(max(ys[x + 3 - d["x0"]:x + w - 3 - d["x0"]]) - d["y"], -1, 2))
+        for n, q in s.sit.items(): x, w = q["at"][0], q["cell"][2]; back.cell(q["cell"], x, q["at"][1] + max(-1, max(ys[x + 3 - d["x0"]:x + w - 3 - d["x0"]]) - d["y"]))
         Bridge._strip(s, main, d["deck"], d["deck_top"], ys)
         if "cord" in d: q = d["cord"]; main.cell(q["cell"], q["at"][0], q["at"][1] + rnd(s.off(q["x"])))
         for h in s.hangs:
@@ -326,9 +337,14 @@ class Shed:
         if not load and abs(s.v[0]) < .3 and abs(s.v[1]) < 3 and abs(s.h[0]) < .4 and abs(s.h[1]) < 2 and all(abs(a) < .4 and abs(v) < 3 for a, v in s.c): s.v, s.h = [0., 0.], [0., 0.]; s.c = [[0., 0.] for _ in s.c]; s.rest = True
     def paint(s, back, main):
         d = s.d; c, (ax, ay) = d["back"]["cell"], d["back"]["at"]; dy, dx = rnd(s.v[0]), rnd(s.h[0]); k = d["join"] - ay
-        rows(back, [c[0], c[1], c[2], k], ax, ay, [rnd(s.h[0] * clamp((ay + i - d["top"]) / (d["join"] - d["top"]), 0, 1)) for i in range(k)])
-        if dy > 0: back.cell([c[0], c[1] + k - dy, c[2], dy], ax + dx, ay + k)      # 沉下去，绳子露出来一小截
+        ds = [rnd(s.h[0] * clamp((ay + i - d["top"]) / (d["join"] - d["top"]), 0, 1)) for i in range(k)]; at = 0; stones = d["back"].get("stones", [])
+        for x, w, up in stones + [[c[2], 0, 0]]:                         # 压顶的石头整块跟着棚子走，不跟绳子
+            rows(back, [c[0] + at, c[1], x - at, k], ax + at, ay, ds)
+            if dy > 0: back.cell([c[0] + at, c[1] + k - dy, x - at, dy], ax + at + dx, ay + k)      # 沉下去，绳子露出来一小截
+            if w: rows(back, [c[0] + x, c[1], w, k - up], ax + x, ay, ds[:k - up])
+            at = x + w
         back.cell([c[0], c[1] + k, c[2], c[3] - k], ax + dx, ay + k + dy)
+        for x, w, up in stones: back.cell([c[0] + x, c[1] + k - up, w, up], ax + x + dx, ay + k - up + dy)
         for a, g in zip(s.c, d.get("loose", ())): n = g["cell"][3]; rows(back, g["cell"], g["at"][0], g["at"][1] + dy, [rnd(lerp(s.h[0], a[0], min((i + 1) / n * 1.3, 1.))) for i in range(n)])
         for n, on in (("under", back), ("floor", main)):
             if n not in d: continue
@@ -407,7 +423,7 @@ class Dangle:
             u = math.floor(s.clock / .1 + 1e-5) * .1 - (TOWN_X + g["at"][0] + g["cell"][2] / 2) / 95 + 50 - g["late"]; soft = g["kind"] != "摆"; leaf = g["kind"] == "叶"; blow = g.get("blow", g["most"]); wind = wave(u, g["period"]) * blow; low = wave(u - g["period"] * .16, g["period"]) * blow if soft else wind
             for k in range(g["cell"][2 if leaf else 3]):
                 q = clamp((k + g["at"][0 if leaf else 1] - g["hold"]) / g["long"], 0, 1); s.off[i][k] = rnd(lerp(s.a[i][0] + wind, s.tail[i][0] + low, q) * q ** 1.3) if soft else rnd((s.a[i][0] + wind) * (math.sin(math.pi * q) if "pin" in g else q))
-    def paint(s, back, main): [Bridge._strip(s, main, g["cell"], g["at"][1], s.off[i], g["at"][0]) if g["kind"] == "叶" else rows(back if "tie" in s.d else main, g["cell"], *g["at"], s.off[i]) for i, g in enumerate(s.d["bits"])]
+    def paint(s, back, main): [Bridge._thread(s, main, g["cell"], g["at"][1], s.off[i], g["at"][0], True) if g["kind"] == "叶" else rows(back if "tie" in s.d else main, g["cell"], *g["at"], s.off[i], True) for i, g in enumerate(s.d["bits"])]
 
 
 class Rooted:
@@ -425,7 +441,7 @@ class Rooted:
         for i, g in enumerate(s.d["bits"]):
             tall = s.d["foot"] - g["at"][1]; u = math.floor(s.clock / .1 + 1e-5) * .1 - (TOWN_X + g["at"][0] + g["cell"][2] / 2) / 95 + 50
             for k in range(g["cell"][3]): up = clamp(1 - k / tall, 0, 1); y = (g["at"][1] + k - s.hit[i]) / r["wide"]; s.off[i][k] = rnd(wave(u - up * r["late"], g["period"]) * g.get("blow", r["most"]) * up ** 1.4 + (s.a[i][0] + s.shiver[i] * .9 * math.sin(k // 5 * 2.1 + beat * 2.6 + i)) * math.exp(-y * y) * min(up * 12, 1))
-    def paint(s, back, main): [rows(back, g["cell"], *g["at"], s.off[i]) for i, g in enumerate(s.d["bits"])]
+    def paint(s, back, main): [rows(back, g["cell"], *g["at"], s.off[i], True) for i, g in enumerate(s.d["bits"])]
 
 
 MAKE = dict(bough=Bough, shed=Shed, bridge=Bridge, lean=Lean, ropeladder=RopeLadder, deck=Deck, dangle=Dangle, rooted=Rooted)

@@ -631,7 +631,7 @@ func _process(_dt: float) -> void:
 	_rig.queue_redraw()
 
 func _show_top(s: Array[float]) -> bool:
-	at.y = roundf(rope_top(roundf(at.x))) + roundf(5.0 + jolt() + shiver(at.x))
+	at.y = roundf(rope_top(roundf(at.x)) + shiver(roundf(at.x))) + press(at.x)      # 轮子就在画出来的绳子那一行（slider_knot.gd 的 _row），不另取整
 	_rig.modulate.a = rope_there()
 	var on: bool = not s.is_empty() and rope_there() > 0.0
 	_beam.visible = on
@@ -652,7 +652,7 @@ func _under(x: float) -> float:
 func _show_vine(s: Array[float]) -> bool:
 	# 绳子那张前景现在在哪，轮子就压在哪
 	var o: Vector2 = _rope.node.position
-	at.y = o.y + _top(roundf(at.x) - o.x) + roundf(5.0 + jolt())
+	at.y = o.y + _top(roundf(at.x) - o.x) + press(at.x)      # 绳子压低几格，轮子就低几格
 	var there: float = _rope.node.modulate.a if _rope.node.visible else 0.0          # 进了屋前景全淡掉，它跟着淡
 	_rig.modulate.a = there
 	_bend.visible = there >= 1.0

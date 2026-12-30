@@ -19,6 +19,7 @@ const WIND := preload("res://planets/scripts/wind.gd")
 const DATA := "res://planets/data/drinker.json"
 const EARS := preload("res://planets/scripts/ears.gd")
 const RESIDENT := preload("res://planets/scripts/resident.gd")
+const PIXEL_TURN := preload("res://planets/scripts/pixel_turn.gd")
 const MUD_BAG := preload("res://planets/scripts/mud_bag.gd")
 const WEED := "res://planets/art/newlook/areas/sand_qu_x1/props/渠尾的水草堆.png"
 const ROLL := 1.8                      # 水草退到坑底几秒，再几秒沉下去
@@ -255,9 +256,7 @@ func _draw_wad() -> void:
 	var c: Array = _wad_at()
 	var turn: float = roundf(float(c[1]) / (PI / 8.0)) * PI / 8.0          # 一格一格转，和石头一样
 	var half: float = lerpf(9.0, 15.0, absf(sin(turn)))
-	draw_set_transform(Vector2(c[0]).round() - Vector2(0, half), turn)
-	draw_texture(_weed, Vector2(-17, -10))
-	draw_set_transform(Vector2.ZERO)
+	PIXEL_TURN.spin(self, _weed, Rect2(Vector2.ZERO, _weed.get_size()), Vector2(17, 10), Vector2(c[0]).round() - Vector2(0, half), turn)
 
 # ---------------------------------------------------------------- 打瞌睡
 ## 这一口没在吼（ears.gd、law.gd 来问）
@@ -878,9 +877,7 @@ func _draw_stone() -> void:
 		# 网已经不在了，下一口先晃一下才滚动。
 		at.x += roundf(2.0 * sin(beat() * 42.0))
 	turn = roundf(turn / (PI / 8.0)) * PI / 8.0                          # 一格一格转
-	draw_set_transform(at.round() + Vector2(0, -20), turn)
-	draw_texture(_rock, Vector2(-30, -21))
-	draw_set_transform(Vector2.ZERO)
+	PIXEL_TURN.spin(self, _rock, Rect2(Vector2.ZERO, _rock.get_size()), Vector2(30, 21), at.round() + Vector2(0, -20), turn)
 
 ## 管口的滤网。每被吸上去一回就松一扣，歪一点；拧下来的掉在管口边上，抱着飞出来的落在西沿
 func _draw_net(q: Dictionary, i: int) -> void:

@@ -600,12 +600,12 @@ func _put_wide(i: int, tex: Texture2D) -> void:
 		s.add_child(shelf)
 	if w.spec.layer == "前景_伞" and not w.spec.has("with"):
 		# 绳头本来只画到原图顶端。上鼓楼也看得到它一直连到上方。
-		for j in 2:
-			var line := Line2D.new()
-			line.points = PackedVector2Array([Vector2(80 + j,-UMBRELLA_ROPE), Vector2(80 + j,2)])
-			line.width = 1
-			line.default_color = Color("78432e") if j == 0 else Color("381c18")
-			s.add_child(line)
+		# 接上去的就是图里那根绳自己的一节（第 5 到 14 行，三格宽，正好一个花纹），一节节往上摞，接口看不出来。
+		var cord := Node2D.new()
+		cord.use_parent_material = true
+		cord.draw.connect(func() -> void:
+			for y in range(-int(UMBRELLA_ROPE) - 5, 5, 10): cord.draw_texture_rect_region(tex, Rect2(80, y, 3, 10), Rect2(73, 5, 3, 10)))
+		s.add_child(cord)
 	if w.spec.has("hang"): s.blow(area.main.clock, _still())
 	over.add_child(s)
 	var at := over.get_child_count() - 1

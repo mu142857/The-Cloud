@@ -17,6 +17,7 @@ extends Node2D
 ## 写了 run 的不放这里的图，交给凉沟（lianggou.gd 的 run）：摇绞盘开水闸、松开菜筐的刹车。放完它自己记 flag。
 ## 哪条路堵着：那条路写 requires = flag。路在别的块里、不想动它的 walk.json，就在大地图里写 locks: [{a, b, requires}]。
 
+const PIXEL_TURN := preload("res://planets/scripts/pixel_turn.gd")
 const EARS := preload("res://planets/scripts/ears.gd")
 const HEAR := 230.0                  # 堵着的那头，离多近听得见上头的动静
 const NEAR := 900.0                  # 离画面中间多近开始读图
@@ -717,9 +718,12 @@ class Toss extends Node2D:
 	func _rope(a: Vector2, b: Vector2, sag: float) -> void:
 		var n := maxi(int(maxf(absf(b.x - a.x), absf(b.y - a.y))), 1)
 		var flat := absf(b.x - a.x) > absf(b.y - a.y)
+		var last := a.round()
 		for i in n + 1:
 			var u := float(i) / n
 			var q := (a.lerp(b, u) + Vector2(0, 4.0 * sag * u * (1.0 - u))).round()
+			if flat and absf(q.y - last.y) > 2.0: draw_rect(Rect2(q.x, minf(q.y, last.y), 1, absf(q.y - last.y)), DARK)      # 坠得陡，一列落好几格：接住
+			last = q
 			draw_rect(Rect2(q, Vector2(1, 2) if flat else Vector2(2, 1)), DARK)
 			if i % 4 < 2: draw_rect(Rect2(q, Vector2.ONE), PALE)
 
@@ -753,18 +757,18 @@ class WellVane extends Node2D:
 		draw_rect(Rect2(-7,-2,11,2), Color("925339"))
 		draw_rect(Rect2(-7,-3,9,1), Color("dc9960"))
 		var at := Vector2(-6, 0)
+		var pts: Array[Vector2] = [at]                      # 一节接一节，下一节从上一节的末端起
 		for i in 12:
 			var tilt := 0.12 + wind * 2.15 + (0.14 + wind * 0.34) * sin(t * (3 + wind * 12) - i * 0.65)
-			var end := at + Vector2(-sin(tilt), cos(tilt)) * 2.6
-			var col := Color("c34224") if i < 7 or i > 8 else Color("ffe6a0")
-			draw_line(at.round(), end.round(), ink, 6)
-			draw_line(at.round(), end.round(), col, 4)
-			draw_line(at.round() - Vector2.RIGHT, end.round() - Vector2.RIGHT, Color("ff9951"))
-			at = end
+			at += Vector2(-sin(tilt), cos(tilt)) * 2.6
+			pts.append(at)
+		for i in 12: PIXEL_TURN.bar(self, pts[i], pts[i + 1], 6, ink)
+		for i in 12: PIXEL_TURN.bar(self, pts[i], pts[i + 1], 4, Color("c34224") if i < 7 or i > 8 else Color("ffe6a0"))
+		for i in 12: PIXEL_TURN.bar(self, pts[i] - Vector2.RIGHT, pts[i + 1] - Vector2.RIGHT, 1, Color("ff9951"))
 		draw_rect(Rect2(-7,-4,3,6), brass)
 		var swing := roundf(sin(t * 18.0) * (3 if shake else wind * 2))
 		var bell := Vector2(swing, 9)
-		draw_line(Vector2.ZERO, bell, ink, 2)
+		PIXEL_TURN.bar(self, Vector2.ZERO, bell, 2, ink)
 		draw_rect(Rect2(bell - Vector2(3,3), Vector2(6,6)), ink)
 		draw_rect(Rect2(bell - Vector2(2,2), Vector2(4,4)), Color("ae642c"))
 		draw_rect(Rect2(bell - Vector2(2,2), Vector2(2,3)), brass)

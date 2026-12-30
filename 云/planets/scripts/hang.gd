@@ -7,6 +7,7 @@ extends Node2D
 ##   停着的时候不算也不重画，画出来和原画一个像素不差。镜头外的直接算停。
 
 const RULES := "res://planets/data/hang.json"
+const PIXEL_TURN := preload("res://planets/scripts/pixel_turn.gd")
 const EDGE := 48.0                   # 镜头外多远还算在跟前
 const REACH := 40.0                  # 离地多高以内，她还跟着桥面往下挪（按高度慢慢收，起跳落地才不闪）
 const DUST: Array[Color] = [Color8(196, 176, 128), Color8(150, 130, 88), Color8(112, 94, 60)]
@@ -336,12 +337,15 @@ func part(cx: float, cy: float, w: float, h: float, x: float, y: float, c := Col
 	draw_texture_rect_region(tex, Rect2(x, y, w, h), Rect2(cx, cy, w, h), c)
 
 ## 一张竖图一行行往旁边偏 dx 放，挨着的几行偏得一样就并成一块（画得少）
-func rows(c: Array, x: float, y: float, dx: PackedInt32Array, tone := Color.WHITE, on: Node2D = self, source: Texture2D = null) -> void:
+func rows(c: Array, x: float, y: float, dx: PackedInt32Array, tone := Color.WHITE, on: Node2D = self, source: Texture2D = null, knit := false) -> void:
 	var i := 0
 	while i < dx.size():
 		var j := i + 1
 		while j < dx.size() and dx[j] == dx[i]: j += 1
 		on.draw_texture_rect_region(source if source else tex, Rect2(x + dx[i], y + i, c[2], j - i), Rect2(c[0], float(c[1]) + i, c[2], j - i), tone)
+		if j < dx.size():                    # 上下两行错开两格以上，一格宽的绳就断了：中间那几格补上。knit：错一格也补，斜着画的细尖角才不掉
+			var way := signi(dx[j] - dx[i])
+			for k in range(dx[i] if knit else dx[i] + way, dx[j], way): on.draw_texture_rect_region(source if source else tex, Rect2(x + k, y + j, c[2], 1), Rect2(c[0], float(c[1]) + j, c[2], 1), tone)
 		i = j
 
 ## 一张横图一列列放，第 i 列画在 ys[i] + top 那一行；GAP 是缝，不画
@@ -353,6 +357,18 @@ func strip(c: Array, top: int, x: float, ys: PackedInt32Array) -> void:
 		while j < ys.size() and ys[j] == ys[i]: j += 1
 		if ys[i] != GAP: part(float(c[0]) + i, c[1], j - i, c[3], x + i, ys[i] + top)
 		i = j
+
+## 细绳用这个：桥斜得厉害、又给踩陡了的时候，挨着的两列差两格以上，绳子就断成一截一截。差出来的几格补上。
+## knit：错一格也补，斜着画的线头才不掉。flat = 没人踩的时候每列多高：和那时候错得一样就不补，静止的样子一点不变。most：错得比这多的不补（板跳起来是真的分开了）
+func thread(c: Array, top: int, x: float, ys: PackedInt32Array, knit := false, flat: Array = [], most := 99) -> void:
+	strip(c, top, x, ys)
+	for i in range(1, ys.size()):
+		if ys[i] == GAP or ys[i - 1] == GAP: continue
+		var gap := ys[i] - ys[i - 1]
+		if gap == 0 or absi(gap) > most: continue
+		var full := knit and (flat.is_empty() or roundi(float(flat[i])) - roundi(float(flat[i - 1])) != gap)
+		if most == 1 and not full: continue
+		for k in range(ys[i - 1] if full else ys[i - 1] + signi(gap), ys[i], signi(gap)): part(float(c[0]) + i, c[1], 1, c[3], x + i, k + top)
 
 # ================================================================
 class Thing:
@@ -607,11 +623,11 @@ class Bridge extends Thing:
 		var ys := PackedInt32Array()
 		ys.resize(int(g.cell[2]))
 		for i in ys.size(): ys[i] = roundi(float(c[from + i]) + at(a, x0 + from + i)) - roundi(float(c[from + i])) if seen(x0 + from + i) else GAP
-		host.strip(g.cell, int(g.at[1]), g.at[0], ys)
+		host.thread(g.cell, int(g.at[1]), g.at[0], ys, true)
 	func paint_back() -> void:
 		if bare: return
 		var w := int(d.rail[2])
-		host.strip(d.rail, int(d.rail_top), x0, _bent(d.rail_c, q, w))
+		host.thread(d.rail, int(d.rail_top), x0, _bent(d.rail_c, q, w), true, d.rail_c)
 		for j: int in d.hangers.size():
 			var g: Dictionary = d.hangers[j]
 			if not seen(g.x): continue
@@ -635,8 +651,8 @@ class Bridge extends Thing:
 			host.draw_rect(Rect2(g.knot[0], float(g.knot[1]) + up, g.knot[2], g.knot[3]), knot)
 		for g: Dictionary in d.wraps: _wrap(g)
 	func paint() -> void:
-		if not bare: host.strip(d.rope, int(d.rope_top), x0, _bent(d.rope_c, p, int(d.rope[2])))
-		host.strip(d.deck, int(d.deck_top), x0, _rows)
+		if not bare: host.thread(d.rope, int(d.rope_top), x0, _bent(d.rope_c, p, int(d.rope[2])), true, d.rope_c)
+		host.thread(d.deck, int(d.deck_top), x0, _rows, true, d.deck_c, 1)
 		for i in sw.size():
 			var g: Dictionary = d.dangle[i]
 			if not seen(g.x): continue
@@ -724,10 +740,17 @@ class Shed extends Thing:
 		var dx := PackedInt32Array()
 		dx.resize(k)
 		for i in k: dx[i] = roundi(h.x * clampf((y + i - float(d.top)) / (float(d.join) - float(d.top)), 0.0, 1.0))
-		host.rows([b[0], b[1], b[2], k], x, y, dx)
 		var to := Vector2i(roundi(h.x), roundi(v.x))
-		if to.y > 0: host.part(b[0], float(b[1]) + k - to.y, b[2], to.y, x + to.x, y + k)      # 沉下去，绳子露出来一小截
+		var stones: Array = d.back.get("stones", [])      # 压在棚顶上的石头 [哪列, 多宽, 高出接缝几行]：整块跟着棚子走，不跟绳子，不然一沉就断成两半
+		var from := 0
+		for q: Array in stones + [[int(b[2]), 0, 0]]:
+			host.rows([float(b[0]) + from, b[1], int(q[0]) - from, k], x + from, y, dx)
+			if to.y > 0: host.part(float(b[0]) + from, float(b[1]) + k - to.y, int(q[0]) - from, to.y, x + from + to.x, y + k)      # 沉下去，绳子露出来一小截
+			if int(q[1]) == 0: break
+			host.rows([float(b[0]) + float(q[0]), b[1], q[1], k - int(q[2])], x + float(q[0]), y, dx.slice(0, k - int(q[2])))
+			from = int(q[0]) + int(q[1])
 		if float(b[3]) > k: host.part(b[0], float(b[1]) + k, b[2], float(b[3]) - k, x + to.x, y + k + to.y)
+		for q: Array in stones: host.part(float(b[0]) + float(q[0]), float(b[1]) + k - float(q[2]), q[1], q[2], x + float(q[0]) + to.x, y + k - float(q[2]) + to.y)
 		for i in c.size():
 			var g: Dictionary = d.loose[i]
 			var n := int(g.cell[3])
@@ -1014,9 +1037,9 @@ class Deck extends Thing:
 				var end := Vector2(x0 + 36 if side < 0 else int(d.x1) - 29, d.y + 5)
 				host.draw_rect(Rect2(base - Vector2(6,4), Vector2(12,9)), Color("361b1a"))
 				host.draw_rect(Rect2(base - Vector2(6,5), Vector2(12,2)), Color("976346"))
-				host.draw_line(base, end, Color("382020"), 6)
+				PIXEL_TURN.bar(host, base, end, 7, Color("382020"))
 				host.draw_rect(Rect2(base - Vector2.ONE, Vector2(2,2)), Color("d69b67"))
-				host.draw_line(base - Vector2(0,2), end - Vector2(0,2), Color("855339"), 1)
+				PIXEL_TURN.bar(host, base - Vector2(0,2), end - Vector2(0,2), 1, Color("855339"))
 				host.draw_rect(Rect2(end - Vector2(8,2), Vector2(16,5)), Color("502820"))
 				host.draw_rect(Rect2(end, Vector2(2,2)), Color("c8925a"))
 		_ys.resize(int(d.x1) - x0)
@@ -1033,7 +1056,7 @@ class Deck extends Thing:
 			var from := int(g.at[0]) + 3 - x0
 			var low := -1
 			for i in range(from, from + int(g.cell[2]) - 6): low = maxi(low, _ys[i] - int(d.y))
-			host.cell(g.cell, g.at[0], float(g.at[1]) + mini(low, 2))
+			host.cell(g.cell, g.at[0], float(g.at[1]) + low)      # 板沉多少它就沉多少，不另外封顶，不然会悬在板上头
 		for h in hangs: h.paint(host)
 	func paint() -> void:
 		host.strip(d.deck, int(d.deck_top), int(d.x0), _ys)
@@ -1338,8 +1361,8 @@ class Dangle extends Thing:
 				host.rows([bunch * 32, 0, bit.cell[2], bit.cell[3]], bit.at[0], bit.at[1] + seat, off[i], Color.WHITE, host, grapes)
 				bunch += 1
 				continue
-			if d.bits[i].kind == "叶": host.strip(d.bits[i].cell, int(d.bits[i].at[1]), d.bits[i].at[0], off[i])
-			else: host.rows(d.bits[i].cell, d.bits[i].at[0], d.bits[i].at[1] + seat, off[i])
+			if d.bits[i].kind == "叶": host.thread(d.bits[i].cell, int(d.bits[i].at[1]), d.bits[i].at[0], off[i], true)
+			else: host.rows(d.bits[i].cell, d.bits[i].at[0], d.bits[i].at[1] + seat, off[i], Color.WHITE, host, null, true)
 			if d.bits[i].has("lamp") and d.bits[i].lamp.has("fire"): _fire(i, host, Color.WHITE)
 	func paint_lit(on_: Node2D) -> void:
 		for i in a.size(): if d.bits[i].has("lamp"): _glow(i, on_)
@@ -1421,7 +1444,7 @@ class Rooted extends Thing:
 		return moved
 	func paint() -> void:
 		if d.has("prop") and not _stands(): return
-		for i in a.size(): host.rows(d.bits[i].cell, d.bits[i].at[0], d.bits[i].at[1], off[i])
+		for i in a.size(): host.rows(d.bits[i].cell, d.bits[i].at[0], d.bits[i].at[1], off[i], Color.WHITE, host, null, true)
 	## d.prop = 它本来是镇上的一件小物件（能变成它）：摆着的那张藏起来，由这里画。给拿走了、挪开了、图还没读进来，这里就不画
 	var _there := false
 	func _stands() -> bool:
@@ -1496,7 +1519,7 @@ class Hang:
 	func paint_lit(on: Node2D, tex: Texture2D) -> void:
 		if not g.has("lit"): return
 		var c: Array = g.lit
-		for k in int(c[3]): on.draw_texture_rect_region(tex, Rect2(float(g.at[0]) + _dx(k), float(g.at[1]) + k, c[2], 1.0), Rect2(c[0], float(c[1]) + k, c[2], 1.0))
+		for k in int(c[3]): on.draw_texture_rect_region(tex, Rect2(float(g.at[0]) + _dx(k), float(g.at[1]) + sink + k, c[2], 1.0), Rect2(c[0], float(c[1]) + k, c[2], 1.0))
 	func _dx(k: int) -> int: return roundi(a.x * minf((k + float(g.at[1]) - y) / long, 1.0))
 	func paint(host: Node2D) -> void:
 		var dx := PackedInt32Array()

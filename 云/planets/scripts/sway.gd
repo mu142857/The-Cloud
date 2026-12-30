@@ -17,6 +17,7 @@ const HALF := 9.0                    # 她的身子半宽、多高，和 touch.g
 const TALL := 40.0
 const ROOF := 40.0                   # 落在它头顶多高以内算震到它
 const WIDE := 60.0                   # 落脚的地方离它多远以内算
+const KNIT := "res://planets/data/sway_knit.json"      # 哪几行一错开就断（斜着画的细绳只靠一个角碰着），tools/sway_knit.py 出的
 const REST := 0.15                   # 荡到不足这么多像素就算停了
 var _me: Node2D                      # player。最前面那层的不认她（没有 _me），那层的归 stream.gd 的 kick
 var _clock := -1.0
@@ -25,6 +26,9 @@ var _near := false
 var _pull: Array[Vector2] = []       # 每件现在被带歪几像素、多快
 var _on: Array[bool] = []            # 她正碰着这一件
 var _tick := -1
+var _weak := {}                      # 这张图里：第几件 → 哪几行要补
+var _asked := false
+static var _knits := {}
 var _off: Array[PackedInt32Array] = []      # 每件每行往右挪几格；兜着的布：每一段往下鼓几格；杠：每列往下几格；拴在杠上的多一个，整件往下几格
 
 ## 风推到几成，-1～1 上下，scripts/wind.gd 算，和草、沙、她的大衣是同一阵。u = 秒 - x/95 + 50 - 这一件晚多少
@@ -139,11 +143,24 @@ func _shift(b: Dictionary, t: float, still: float, shove := 0.0, pull := 0.0) ->
 	for j in int(c[3]):
 		var w := clampf((float(b.hold) - j if grass else j - float(b.hold)) / long, 0.0, 1.0)
 		out.append(floori(base + (most * _at(nodes, w) + push) * (pow(w, 1.3) if soft else pow(w, 1.7) if grass else sin(PI * w) if b.kind == "弦" else w) + 0.5))      # 弦：绷着的线，两头不动，当中鼓
-	if not q.is_empty(): out.append(floori(tip * (float(q[3]) - float(q[0])) + 0.5))      # 最后多一个：整件往下几格
+	if not q.is_empty(): out.append(floori(tip * (float(q[3]) + 0.5 - float(q[0])) + 0.5))      # 最后多一个：整件往下几格。和杠上拴着的那一列是同一个数
+	return out
+
+## 这张图里哪几件、哪几行一错开就断：第几件 → {行: true}。vines.gd 也用
+static func weak_rows(path: String) -> Dictionary:
+	if _knits.is_empty(): _knits = JSON.parse_string(FileAccess.get_file_as_string(KNIT))
+	var book: Dictionary = _knits.get(path, {})
+	var out := {}
+	for n: String in book:
+		out[int(n)] = {}
+		for j in book[n]: out[int(n)][int(j)] = true
 	return out
 
 func _draw() -> void:
 	if texture == null: return
+	if not _asked:
+		_asked = true
+		_weak = weak_rows(texture.resource_path)
 	for n in _off.size():
 		if n < mask.size() and not mask[n]: continue
 		var b: Dictionary = spec.bits[n]
@@ -172,9 +189,12 @@ func _draw() -> void:
 				i = j
 			continue
 		var rows := int(b.cell[3])
+		var weak: Dictionary = _weak.get(n, {})
 		if off.size() > rows: at.y += off[rows]
 		while i < rows:
 			var j := i + 1
 			while j < rows and off[j] == off[i]: j += 1
+			if j < rows and weak.has(j - 1):        # 下一行和这一行错开了会断：下一行先在这一行的位置上多画一道，接住
+				for k in range(off[i], off[j], signi(off[j] - off[i])): draw_texture_rect_region(texture, Rect2(at + Vector2(k, j), Vector2(b.cell[2], 1)), Rect2(c + Vector2(0, j), Vector2(b.cell[2], 1)))
 			draw_texture_rect_region(texture, Rect2(at + Vector2(off[i], i), Vector2(b.cell[2], j - i)), Rect2(c + Vector2(0, i), Vector2(b.cell[2], j - i)))
 			i = j

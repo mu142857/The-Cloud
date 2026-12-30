@@ -23,6 +23,7 @@ class Vine:
 	var x := PackedFloat32Array()        # 每一节荡开几像素，第 0 节是根，不动
 	var v := PackedFloat32Array()
 	var off := PackedInt32Array()        # 每一行往右挪几格
+	var weak := {}                       # 哪几行和下一行一错开就断（sway.gd 的 weak_rows）
 	var rest := true
 	var busy := false
 	var seen := false
@@ -64,9 +65,12 @@ func _ready() -> void:
 		if before: gou.root.move_child(n, before.get_index())
 		_layers[k] = {"at": area.v(q.at), "speed": speed, "canvas": n, "look": look, "vines": []}
 		n.draw.connect(_draw_layer.bind(_layers[k]))
-	for d: Dictionary in book.vines:
+	var weak := SWAY.weak_rows(KIT + ".png")
+	for i: int in book.vines.size():
+		var d: Dictionary = book.vines[i]
 		var g := Vine.new()
 		g.d = d
+		g.weak = weak.get(i, {})
 		g.x.resize(d.mid.size())
 		g.v.resize(d.mid.size())
 		g.off.resize(int(d.cell[3]))
@@ -187,5 +191,7 @@ func _draw_layer(l: Dictionary) -> void:
 		while r < g.off.size():
 			var e := r + 1
 			while e < g.off.size() and g.off[e] == g.off[r]: e += 1
+			if e < g.off.size() and g.weak.has(e - 1):      # 细枝只靠一个角连着，错开就断：下一行在这一行的位置上多画一道，接住
+				for k in range(g.off[r], g.off[e], signi(g.off[e] - g.off[r])): l.canvas.draw_texture_rect_region(_tex, Rect2(float(g.d.at[0]) + k, float(g.d.at[1]) + e, c[2], 1), Rect2(c[0], c[1] + e, c[2], 1), Color(1, 1, 1, g.alpha))
 			l.canvas.draw_texture_rect_region(_tex, Rect2(float(g.d.at[0]) + g.off[r], float(g.d.at[1]) + r, c[2], e - r), Rect2(c[0], c[1] + r, c[2], e - r), Color(1, 1, 1, g.alpha))
 			r = e

@@ -20,6 +20,7 @@ const KIT := "res://planets/art/newlook/big_ear/"
 const MS := 0.1
 const WATER: Array[Color] = [Color8(96, 140, 118), Color8(150, 184, 140), Color8(226, 232, 178)]
 const DUST: Array[Color] = [Color8(150, 128, 92), Color8(190, 168, 120)]
+const PIXEL_DRAW := preload("res://planets/scripts/pixel_draw.gd")
 const STOPPER := preload("res://planets/art/newlook/big_ear/水塞.png")
 const PULL := 0.42                       # 触手够到木塞才出水
 const BELL := "res://planets/art/newlook/junk/铜铃.png"
@@ -822,7 +823,10 @@ func _draw_vat() -> void:
 		plug += Vector2(5.0*smoothstep(0.0,0.12,swing) + 8.0*sin(swing*18.0)*exp(-5.5*swing),
 			-6.0*smoothstep(0.0,0.14,swing) - 3.0*sin(swing*16.0)*exp(-4.0*swing)).round()
 	draw_texture_rect_region(STOPPER,Rect2(hole-Vector2(5,7),Vector2(16,14)),Rect2(0,0,16,14))
-	draw_line(hole+Vector2(3,-12),plug+Vector2(3,0),CORD[0])
+	draw_rect(Rect2(hole+Vector2(1,-15),Vector2(5,4)),Color("2b1a13"))      # 缸上的小泥耳，绳就拴在它上头
+	draw_rect(Rect2(hole+Vector2(2,-14),Vector2(3,2)),Color("8a5230"))
+	draw_rect(Rect2(hole+Vector2(2,-14),Vector2(2,1)),Color("c08040"))
+	PIXEL_DRAW.line(self,hole+Vector2(3,-12),plug+Vector2(3,0),1,CORD[0])
 	draw_texture_rect_region(STOPPER,Rect2(plug-Vector2(5,7),Vector2(16,14)),Rect2(16,0,16,14))
 	if float(_vat.spill) > 0.0 and u>=0.0:
 		var k: float = float(_vat.spill) / (float(v.spill)-PULL)
@@ -832,11 +836,11 @@ func _draw_vat() -> void:
 			draw_rect(Rect2(x + 11.0 + roundf(j * (0.4 + 0.8 * k)), roundf(y), 2, 1 if k < 0.4 else 2), WATER[2 if (j + int(main.clock * 20.0)) % 5 == 0 else 1])
 		draw_rect(Rect2(x + 12.0, float(v.y) - 1.0, roundf(8.0 + 22.0 * minf((1.0 - k) * 2.0, 1.0)), 1), WATER[1])
 
-## 绳子从崖沿垂到 y，底下偏出去 off
+## 绳子从崖沿垂到 y，底下偏出去 off。最后一格正好偏 off，铃就挂在那一列
 func _draw_cord(y: float, off: float) -> void:
 	var top: float = float(all.bell.top)
 	var n: int = int(y - top)
-	for j: int in n: draw_rect(Rect2(float(all.bell.x) + roundf(off * pow(float(j) / n, 1.4)), top + j, 1, 1), CORD[0 if j % 4 == 0 else 1])
+	for j: int in n: draw_rect(Rect2(float(all.bell.x) + roundf(off * pow(float(j) / maxi(n - 1, 1), 1.4)), top + j, 1, 1), CORD[0 if j % 4 == 0 else 1])
 
 func _draw_bell(y: float) -> void:
 	var off: float = clampf(_swing.x, -5.0, 5.0)

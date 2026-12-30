@@ -89,9 +89,9 @@ def draw(P, L, s):
 
 def bell(P, q, s):
     """铃和拉手。拉手的绳绕过短木，另一头拴在弯杆上：往下一拉，弯杆抬起来，闸就松了。"""
-    (gx, gy), dn = q["grip"], rnd(s["tug"]); (a, b) = q["cord"]; half = PARTS["铃"]["cells"] // 2; k = int(H.clamp(rnd(s["bell"] / 9), -(half // 2), half // 2)) + half // 2
-    Rope.draw(P, [a, (b[0], b[1] - rnd(s["lever"] * 6) - (dn > 2))], 1); put(P, q["frame"]); Rope.draw(P, [(gx, a[1]), (gx, gy + dn)], 1)
-    P.img(cell("铃", k + half * s["lit"]), q["at"][0] + PARTS["铃"]["at"][0], q["at"][1] + PARTS["铃"]["at"][1]); P.img(cell("拉手", s["lit"]), gx + PARTS["拉手"]["at"][0] + rnd(s["bell"] * .03), gy + dn + PARTS["拉手"]["at"][1])
+    (gx, gy), dn = q["grip"], rnd(s["tug"]); a = q["cord"][0]; half = PARTS["铃"]["cells"] // 2; k = int(H.clamp(rnd(s["bell"] / 9), -(half // 2), half // 2)) + half // 2
+    Rope.draw(P, [a, q["ends"][rnd(s["lever"] * (PARTS["刹车"]["cells"] - 1))]], 1); put(P, q["frame"]); hx = gx + rnd(s["bell"] * .03); Rope.draw(P, [(gx, a[1]), (hx, gy + dn)], 1)
+    P.img(cell("铃", k + half * s["lit"]), q["at"][0] + PARTS["铃"]["at"][0], q["at"][1] + PARTS["铃"]["at"][1]); P.img(cell("拉手", s["lit"]), hx + PARTS["拉手"]["at"][0], gy + dn + PARTS["拉手"]["at"][1])
 
 
 def jar(P, q, s):

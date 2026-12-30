@@ -1,5 +1,7 @@
 extends Node2D
 ## 只画搜查单位。地面、前景、视差、居民和风都是原地图自己的。
+const PIXEL_TURN := preload("res://planets/scripts/pixel_turn.gd")
+const PIXEL_DRAW := preload("res://planets/scripts/pixel_draw.gd")
 const PATROL := preload("res://planets/scripts/wilds/patrol.gd")
 const ROUTE := preload("res://planets/scripts/wilds/route.gd")
 const PIXEL := preload("res://planets/scripts/steal_text.gd")
@@ -160,7 +162,7 @@ func _draw() -> void:
 	var c := Color("ffb452").lerp(Color("ff4822"),1.0 if crouch or sniff else h.lock)
 	if crouch or sniff:
 		var lens := Vector2(-43,-16 if sniff else -20)
-		for r in [11,7,4]: draw_circle(lens,r,Color(c,0.16+0.08*sin(h.time*22)))
+		for r in [11,7,4]: PIXEL_DRAW.disc(self,lens,r,Color(c,0.16+0.08*sin(h.time*22)))
 		draw_rect(Rect2(lens-Vector2(2,1),Vector2(4,2)),PAPER)
 	for i in 24:
 		var a := fposmod(h.time*1.7+i*0.618,1.0)
@@ -187,10 +189,17 @@ func _crab(eye: Dictionary,t: float) -> void:
 	var at := Vector2(x,y).round()
 	# 桥下会整体压暗，保留釉面上一点反光，避免它和台阶黏成一块。
 	var shade := Color.WHITE.lerp(Color(1.35,1.55,1.60),smoothstep(15,73,y-route.floor_at(x)))
-	draw_set_transform(at,atan(slope))
-	draw_rect(Rect2(-11,0,22,2),Color(INK,0.60))
-	draw_texture_rect_region(CRAB,Rect2(-17,-23,34,24),Rect2((frame%4)*34,floori(frame/4.0)*24,34,24),shade)
-	draw_set_transform(Vector2.ZERO)
+	# 趴在斜坡上：一列一列上下错开，不转，转了边是光滑的。
+	var from := 0
+	while from<34:
+		var down := roundi((from-16.5)*slope)
+		var to := from+1
+		while to<34 and roundi((to-16.5)*slope)==down: to += 1
+		var a := maxi(from,6)
+		var b := mini(to,28)
+		if b>a: draw_rect(Rect2(at.x-17+a,at.y+down,b-a,2),Color(INK,0.60))
+		draw_texture_rect_region(CRAB,Rect2(at.x-17+from,at.y-23+down,to-from,24),Rect2((frame%4)*34+from,floori(frame/4.0)*24,to-from,24),shade)
+		from = to
 
 func _lid_label() -> Rect2:
 	var width := ceilf(PIXEL.font().get_string_size(main.line("flick"),HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)+12
@@ -242,7 +251,7 @@ func _lid() -> void:
 				for j in 8:
 					var a := (j+1)*0.14
 					var next := at+Vector2(radius*side*cos(a),-radius*sin(a)).round()
-					overhead.draw_line(prev,next,Color(PAPER,(1-t)*0.94))
+					PIXEL_TURN.bar(overhead,prev,next,1,Color(PAPER,(1-t)*0.94),1 if j>0 else 0)      # 接头那一格上一段画过了
 					prev = next
 	overhead.draw_rect(Rect2(foot-Vector2(8,1),Vector2(16,2)),Color(INK,0.52-height/105))
 	if age < 0.26 and main.hero.disguised():

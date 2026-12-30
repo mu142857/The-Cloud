@@ -731,7 +731,7 @@ func _gust() -> float:
 
 ## 一根线，一格挨着一格。松的时候往下坠，两头不动
 static func _thread(on: Node2D, a: Vector2, b: Vector2, sag: float, keep := Callable()) -> void:
-	var n := int(maxf(absf(b.x - a.x), absf(b.y - a.y)) * 1.15) + 2
+	var n := int(maxf(absf(b.x - a.x), absf(b.y - a.y)) + 4.0 * absf(sag)) + 2      # 坠得深、两头又近的时候多走几格，中间不断
 	var last := Vector2.INF
 	for i: int in n + 1:
 		var u := float(i) / n

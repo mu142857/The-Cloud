@@ -223,9 +223,13 @@ def pose(sheet, size, q, clock=None, x=0, flat=None, shove=0.):
         if b["kind"] == "杠":
             for i in range(w): lay(im[:, i:i + 1], X + i, Y + math.floor(tip * (X + i + .5 - q_[0]) + .5))
             continue
-        if q_: Y += math.floor(tip * (q_[3] - q_[0]) + .5)
+        if q_: Y += math.floor(tip * (q_[3] + .5 - q_[0]) + .5)
+        weak = set(__import__("sway_knit").weak(im[..., 3] > 127)); was = None      # 一错开就断的那几行，和 sway.gd 一样补上
         for j in range(h):
-            u = min(max((b["hold"] - j if grass else j - b["hold"]) / max(b["long"], 1), 0), 1); i = min(int(u * 6), 5); f = node[i] + (node[i + 1] - node[i]) * (u * 6 - i); d = math.floor(base + (b["most"] * f + b.get("kick", 0) * shove) * (u ** 1.3 if soft else u ** 1.7 if grass else math.sin(math.pi * u) if b["kind"] == "弦" else u) + .5); lay(im[j:j + 1], X + d, Y + j)
+            u = min(max((b["hold"] - j if grass else j - b["hold"]) / max(b["long"], 1), 0), 1); i = min(int(u * 6), 5); f = node[i] + (node[i + 1] - node[i]) * (u * 6 - i); d = math.floor(base + (b["most"] * f + b.get("kick", 0) * shove) * (u ** 1.3 if soft else u ** 1.7 if grass else math.sin(math.pi * u) if b["kind"] == "弦" else u) + .5)
+            if was is not None and was != d and j - 1 in weak:
+                for k in range(was, d, 1 if d > was else -1): lay(im[j:j + 1], X + k, Y + j)
+            lay(im[j:j + 1], X + d, Y + j); was = d
     return Image.fromarray(out[:size[1]])
 
 

@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from swing import wave
+from sway_knit import weak
 
 ROOT = Path(__file__).resolve().parents[1]; SRC = ROOT / "../art/sand_town/凉沟/踩上去会动"
 G, DAMP, DRAG, TALL, HALF, PERIOD, LAG, MOVES, TOWN_X = 1500., 1.5, 3.2, 36., 8., 3.6, .9, 3., 5440      # 往下坠的劲、每秒停掉几成、她带着叶子走的劲、她的个头和半宽、风的来回、梢比根晚几秒、荡出几像素算「明显在动」
@@ -55,7 +56,12 @@ class Vines:
         for g in s.all:
             if g.d["layer"] != name: continue
             u, v, w, h = g.d["cell"]; one = np.zeros((h, w + 60, 4), np.uint8); src = s.pic[v:v + h, u:u + w]
-            for r in range(h): k = 30 + g.off[r]; one[r, k:k + w] = src[r]
+            soft = g.soft = getattr(g, "soft", None) or {*weak(src[..., 3] > 127), -1}
+            for r in range(h):
+                k = 30 + g.off[r]
+                if r and r - 1 in soft and g.off[r] != g.off[r - 1]:                  # 细枝错开就断，和 vines.gd 一样接住
+                    for z in range(30 + g.off[r - 1], k, 1 if g.off[r] > g.off[r - 1] else -1): m = src[r, :, 3] > 0; one[r, z:z + w][m] = src[r][m]
+                m = src[r, :, 3] > 0; one[r, k:k + w][m] = src[r][m]
             put(one, ox + g.d["at"][0] - 30, oy + g.d["at"][1])
 
 

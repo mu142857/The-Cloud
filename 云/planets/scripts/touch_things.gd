@@ -614,6 +614,10 @@ class Rope extends Thing:
 	func off(at: float) -> float:
 		var u := clampf((at - x) / gap, 0.0, n - 0.001)
 		return lerpf(p[int(u)], p[int(u) + 1], u - int(u))
+	## 画出来的绳子在 at 处哪一行。挂在绳上的布也按这个往下挪，不另算
+	func row(at: float) -> float:
+		var u := clampf((at - x) / gap, 0.0, n - 0.001)
+		return roundf(rest_y(at) + lerpf(drawn[int(u)], drawn[int(u) + 1], u - int(u)))
 	func step(dt: float) -> bool:
 		var me: Dictionary = host.me
 		var top: float = me.y - 30.0          # 触手够得到的高度
@@ -643,10 +647,10 @@ class Rope extends Thing:
 		var was := roundf(rest_y(x))
 		var at := x + 1.0
 		while at <= x1 + 1.0:                 # 一段一段同一高度的横线
-			var u := clampf((at - x) / gap, 0.0, n - 0.001)
-			var yy := roundf(rest_y(at) + lerpf(drawn[int(u)], drawn[int(u) + 1], u - int(u)))
+			var yy := row(at)
 			if yy != was or at > x1:
-				host.dot(on, Rect2(from, minf(was, yy), at - from, maxf(1.0, absf(yy - was))) if absf(yy - was) > 1.0 and at - from <= 1.0 else Rect2(from, was, at - from, 1), ink)
+				host.dot(on, Rect2(from, was, at - from, 1), ink)
+				if absf(yy - was) > 1.0 and at <= x1: host.dot(on, Rect2(at - 1.0, minf(was, yy) + 1.0, 1, absf(yy - was) - 1.0), ink)      # 扒得很陡的时候一列落两格以上，补上不断
 				from = at
 				was = yy
 			at += 1.0
@@ -703,7 +707,7 @@ class Cloth extends Thing:
 			if k != lv[i]:
 				lv[i] = k
 				moved = true
-		var down := roundi(rope.off(x)) if rope else 0
+		var down := int(rope.row(x) - roundf(rope.rest_y(x))) if rope else 0
 		if down != drop:
 			drop = down
 			moved = true
@@ -727,6 +731,8 @@ class Cloth extends Thing:
 		for i in range(1, a.size() + 1):                    # 错得一样多的几条并成一条画
 			if i < a.size() and lv[i] == lv[i0]: continue
 			host.blit(on, Rect2(c[0], c[1] + i0 * ROW, c[2], minf(i * ROW, c[3]) - i0 * ROW), at + Vector2(lv[i0], i0 * ROW), flip)
+			if ROW == 1 and i < a.size():                   # 细绳串着的：上下两行错开就断，下一行在这一行的位置上多画一道，接住
+				for k in range(lv[i0], lv[i], signi(lv[i] - lv[i0])): host.blit(on, Rect2(c[0], c[1] + i, c[2], 1), at + Vector2(k, i), flip)
 			i0 = i
 
 # ================================================================ 会沉的木板、棚顶

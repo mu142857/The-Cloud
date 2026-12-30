@@ -99,7 +99,7 @@ def 做棚(后, 前, T):
     l = 层('c', 1, 1, *全); 底下(l); u = l.a[..., 3] > 0; ug, uat = 剪(l.a, u); 后[u & (Y > 1256)] = 0
     for c in range(1750 - 全[0], 1800 - 全[0]):                                              # 晾衣杆那四根长绳，头上往板后头接一截
         if 前排_[1263, c, 3]: 前排_[1254:1263, c] = 前排_[1263, c]
-    return dict(type='shed', name='茶棚', x0=1740, x1=1950, y=1250, top=850, join=1150, back=dict(cell=T.放(g), at=at), floor=dict(cell=T.放(fg), at=fat), under=dict(cell=T.放(ug), at=uat), loose=散, riders=['茶棚的长凳', '茶棚的大茶罐', '茶棚的碗柜'], glows=['灯_茶灶', '炉火_茶棚', '热气_茶壶'])
+    return dict(type='shed', name='茶棚', x0=1740, x1=1950, y=1250, top=850, join=1150, back=dict(cell=T.放(g), at=at, stones=[[57, 11, 8], [117, 11, 8], [174, 9, 8]]), floor=dict(cell=T.放(fg), at=fat), under=dict(cell=T.放(ug), at=uat), loose=散, riders=['茶棚的长凳', '茶棚的大茶罐', '茶棚的碗柜'], glows=['灯_茶灶', '炉火_茶棚', '热气_茶壶'])
 热气会动 = True      # 茶壶的热气换成会动的了（lianggou_make.py 的 READY），棚子上画死的那缕不要
 def 豆架(T, 切=(54, 105), 叠=3):
     """沟底那面豆架（沟底轮廓.py 画的整张小图，走一遍/豆架.png）：切成三丛，切口在只剩横绳的地方，两边各多留 叠 格。原图不改，lianggou_make.py 看见这里有就不再当死图放。"""

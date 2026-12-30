@@ -242,7 +242,10 @@ func _draw_swirl(q: Dictionary) -> void:
 	var w := maxf(roundf(s.x * (0.45 + 0.55 * absf(cos(a)))), 4.0)      # 转到两头是冲着人的，短一截
 	var way := 1.0 if cos(a) >= 0.0 else -1.0                             # 靠岸这边往右漂，外头那边往左
 	var dry := s.y - 2.0
-	draw_texture_rect_region(one, Rect2(at - Vector2(roundf(w / 2.0), dry), Vector2(w * way, dry)), Rect2(0, 0, s.x, dry), WET)
-	draw_texture_rect_region(one, Rect2(at - Vector2(roundf(w / 2.0), 0), Vector2(w * way, 2)), Rect2(0, dry, s.x, 2), UNDER)
+	for i in int(w):                                                      # 短一截是抽掉几列，不是把图压扁，压扁了像素就不齐
+		var from := floorf((i + 0.5) * s.x / w)
+		if way < 0.0: from = s.x - 1.0 - from
+		draw_texture_rect_region(one, Rect2(at + Vector2(i - roundf(w / 2.0), -dry), Vector2(1, dry)), Rect2(from, 0, 1, dry), WET)
+		draw_texture_rect_region(one, Rect2(at + Vector2(i - roundf(w / 2.0), 0), Vector2(1, 2)), Rect2(from, dry, 1, 2), UNDER)
 	draw_rect(Rect2(at - Vector2(roundf(w / 2.0) + 2.0, 0), Vector2(2, 1)), RIPPLE)
 	draw_rect(Rect2(at + Vector2(roundf(w / 2.0), 0), Vector2(2, 1)), RIPPLE)

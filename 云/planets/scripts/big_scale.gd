@@ -17,6 +17,7 @@ const DATA := "res://planets/data/drone.json"
 const HUES := "res://planets/data/drone_look.json"
 const JAR := "res://planets/art/newlook/areas/sand_ganji/props/掉在路上的罐.png"
 const KIT := "res://planets/art/newlook/scale/"
+const PIXEL_TURN := preload("res://planets/scripts/pixel_turn.gd")
 const UI_TEXT := preload("res://planets/scripts/steal_text.gd")
 const NEAR := 460.0                    # 她离这么近才演「倒下来」
 const QUEUE := ["两袋它都晃。", "Two sacks and it wobbles.", "Deux sacs, et elle vacille."]
@@ -694,16 +695,15 @@ func _draw_slid() -> void:
 		var over: float = smoothstep(edge - 4.0, edge + 8.0, x)                      # 出了盘沿才往下掉
 		var y: float = lerpf(top - float(q[2]), 399.0, over * over) - 5.0 * absf(sin(clampf((x - edge - 8.0) / 22.0, 0.0, 1.0) * PI))
 		var k: float = (1.0 - pow(1.0 - minf(floorf(t * 10.0) / 11.0, 1.0), 2.4)) * TAU     # 位置是平滑的，样子十分之一秒一换
-		draw_set_transform(Vector2(roundf(x - 1.0), roundf(y - 9.0)), k)
-		_sack(Vector2(1, 9), 1)
-	draw_set_transform(Vector2.ZERO)
+		var cell := Vector2(_kit["袋_一"]["格"][0], _kit["袋_一"]["格"][1])
+		PIXEL_TURN.spin(self, _pics["袋_一"], Rect2(Vector2(cell.x, 0), cell), Vector2(13, 14), Vector2(roundf(x - 1.0), roundf(y - 9.0)), k)
 
 ## 松闸的时候扔开的那一袋：攥在手里的往西抡出去；搁在盘上的，盘子一跳，从前沿滚下来（画在盘子前面）。落地歪一下，一直在那儿，等它倒下来压住
 func _draw_flung(front: bool) -> void:
 	if state < REACT or _held[0] < 1 or front == bool(_held_arm[2]): return
 	var k: float = clampf((floorf(_st * 10.0) / 10.0 - 0.4) / 0.5, 0.0, 1.0) if state == REACT else 1.0
 	var to: Vector2 = Vector2(6052, 399) if front else EDGE + Vector2(-26, 0)
-	var from: Vector2 = Vector2(float(spec.pan.x) + 14.0, float(spec.pan.y) + lift + _sag()) if front else _held[1]
+	var from: Vector2 = Vector2(float(spec.pan.x) + 14.0, float(spec.pan.y) + lift + _sag()) if front else _gripped(_held_arm)
 	var lean: int = _held[2] if k <= 0.0 else 1 if k < 1.0 or state == REACT and _st < 1.1 else 0
 	_sack(Vector2(lerpf(from.x, to.x, k), lerpf(from.y, to.y, k * k) - 18.0 * sin(k * PI)), _held[0], lean)
 
@@ -770,7 +770,12 @@ func _bag() -> Array:
 	var n: int = 1 if a[0] == "小钩_一袋" else 2
 	if state != REACT and a[1] >= 20 and a[1] < (45 if n == 1 else 55): return [n, on, 0]
 	var f: Dictionary = _kit[a[0]]["逐格"][a[1]]
-	return [n, Vector2(f["袋"][0], f["袋"][1]), int(f["歪"])]
+	return [n, _gripped(a), int(f["歪"])]
+
+## 攥在爪子里的袋子，袋底在哪。爪子跟着它的身子一起一伏，提离了地的袋子也一样；还搁在地上的不动
+func _gripped(a: Array) -> Vector2:
+	var f: Dictionary = _kit[a[0]]["逐格"][a[1]]
+	return Vector2(f["袋"][0], minf(float(f["袋"][1]) + _sag(), EDGE.y))
 
 func _draw_arm(sag: Vector2) -> void:
 	var a: Array = _arm()
@@ -934,10 +939,10 @@ func _draw_coils(fell := 0.0) -> void:
 			loop += progress * 8.0
 		var tip := at + Vector2(roundf(_slack * sin(_clock * 4 + i)), roundf(loop))
 		var ink := Color("472021")
-		draw_line(at - Vector2(2,3), tip, ink, 3)
-		draw_line(at - Vector2(1,3), tip, Color("c9763b"), 2)
-		draw_line(at + Vector2(2,-3), tip + Vector2.RIGHT, ink, 2)
-		draw_line(at + Vector2(2,-3), tip, Color("ffcb79"))
+		PIXEL_TURN.bar(self, at - Vector2(2,3), tip, 3, ink)
+		PIXEL_TURN.bar(self, at - Vector2(1,3), tip, 2, Color("c9763b"))
+		PIXEL_TURN.bar(self, at + Vector2(2,-3), tip + Vector2.RIGHT, 2, ink)
+		PIXEL_TURN.bar(self, at + Vector2(2,-3), tip, 1, Color("ffcb79"))
 		draw_rect(Rect2(at - Vector2(2,1), Vector2(5,3)), ink)
 		draw_rect(Rect2(at - Vector2(2,1), Vector2(4,2)), Color("f4a84d"))
 		draw_rect(Rect2(tip, Vector2(2,3)), Color("b23b23"))
