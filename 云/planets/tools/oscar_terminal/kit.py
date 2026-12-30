@@ -129,12 +129,13 @@ class K:
     def image(s, R=None): return Image.fromarray(s.arr(R))
 
 class Light:
-    soft = False                                                             # True：灯口往上也慢慢暗，墙上不横着切一刀
+    end = None; soft = False                                                             # True：灯口往上也慢慢暗，墙上不横着切一刀
     """一盏光。p 多强；r 走多远减半；z 离墙多远；cone：只往下照时的半张角（弧度），外头还剩 spill"""
     def __init__(s, x, y, p, r, z=30, tint="q", cone=None, spill=.18, wide=0): s.x, s.y, s.p, s.r, s.z, s.tint, s.cone, s.spill, s.wide = x, y, p, r, z, tint, cone, spill, wide
     def at(s, X, Y):
         dx = X - s.x; dx = np.sign(dx) * np.maximum(0, np.abs(dx) - s.wide); dy = Y - s.y; d = np.sqrt(dx * dx + dy * dy + s.z ** 2); e = s.p / (1 + (d / s.r) ** 2)
         if s.cone: t = np.abs(np.arctan2(dx, dy if s.soft else np.maximum(dy, .001))); t = t if s.soft else np.where(dy < 0, 3.14, t); e = e * np.clip(1 - (t - s.cone * .6) / (s.cone * .8), s.spill, 1)
+        if s.end: e = e * np.clip((s.end - X) / 190, 0, 1)                    # end：走到这一列正好收完，隔壁那张画布里就不用再算它
         return e, -dx / d, -dy / d
 def light(c, L, face=.55, side=1.35, tint=.62, sky=.5, cap=None):
     """face：正对着我们的平面吃多少；side：朝光、背光的那部分差多少；sky：没有灯时也有一点从上面来的亮"""

@@ -8,6 +8,7 @@ from .walls import column
 from .things import bag, heap
 from .layout import FLOORS as F, PIPE, TOP as YTOP, BOTTOM
 from .tower import GLYPH
+from .things import hose
 from . import lift as A, walls as V
 G0, G1, GT, FL = 158, 322, 68, 238; OPEN = 154; GW = G1 - G0
 BW, BH, BF = 220, 290, 230                                                 # beyond 的画布；地面在第几行
@@ -15,7 +16,7 @@ BX = (BW - GW) // 2                                                        # 门
 def pend(c, x, y0, y, m="stone", r=10): c.rect(x, y0, x + 1, y, "iron", 3); c.round(c.area([(x - 3, y), (x + 4, y), (x + r, y + 7), (x - r + 1, y + 7)]), m, 4.4, 3); c.rect(x - r, y + 7, x + r + 1, y + 9, "brass", 5.6); c.put(c.disc(x + .5, y + 9.5, r / 2, 3.6) & (c.Y > y + 9), "lamp", 10.4, 0)
 def win(c, x0, y0, x1, y1, cols=2, rows=(.3,)):
     """高窗：外头是黑天。石头窗套有厚度，铜条把玻璃分开"""
-    c.rect(x0 - 4, y0 - 4, x1 + 4, y1 + 4, "stone", 3.4); bevel(c, x0 - 4, y0 - 4, x1 + 4, y1 + 4, 3, False); b = c.box(x0, y0, x1, y1); c.put(b, "night", 1.3 + np.round(np.clip((c.Y - y0) / max(1, y1 - y0), 0, 1) * 3) / 3 * .8, .1); r = rng(x0, y1)
+    c.rect(x0 - 4, y0 - 4, x1 + 4, y1 + 4, "stone", 3.4); bevel(c, x0 - 4, y0 - 4, x1 + 4, y1 + 4, 3, False); b = c.box(x0, y0, x1, y1); c.put(b, "night", 1.3 + np.round(np.clip((c.Y - y0) / max(1, y1 - y0) + noise(c.h, c.w, 38, 26, 71) * .17 + noise(c.h, c.w, 12, 6, 72) * .04, 0, 1) * 3) / 3 * .8, .1); r = rng(x0, y1)
     X = x0
     while X < x1: w = int(r.integers(5, 13)); h = int(r.integers(6, 30)); q = c.box(X, y1 - h, X + w, y1) & b; c.put(q, "night", .7, .1); [c.put(c.box(X + 1 + a * 3, y1 - h + 3 + d * 5, X + 2 + a * 3, y1 - h + 5 + d * 5) & q, "lamp", 4.6, 0) for a in range(w // 3) for d in range(h // 5) if r.random() < .2]; X += w + int(r.integers(0, 3))
     [c.put(c.box(a, d, a + 1, d + 1) & b, "bone", 6, 0) for a, d in zip(r.integers(x0, x1, 6), r.integers(y0, y0 + (y1 - y0) // 2, 6))]; w = (c.X - x0) + (c.Y - y0) * .6; c.shade(b & (w > 9) & (w < 17), .5)
@@ -34,32 +35,31 @@ def counter(c, x, fl, on=True):
     if on:
         for k in range(5): c.rect(x + 3, fl - 84 + k * 9, x + 44, fl - 83 + k * 9, "wood", 3, .1); [c.rect(x + 4 + j * 5, fl - 90 + k * 9 + (j * 7 + k) % 3, x + 8 + j * 5, fl - 84 + k * 9, ("bone", "red", "leather", "bone", "hide")[(j * 3 + k * 2) % 5], 4.2 - (j + k) % 3 * .6, 0) for j in range(8) if (j * 5 + k * 3) % 7]
     else: wood(c, x, fl - 92, x + 46, fl - 40, 2.4, 9, "wood"); [c.shade(c.box(x, fl - 92 + k * 6, x + 46, fl - 91 + k * 6), -.8) for k in range(1, 9)]
-    [vbar(c, x + 5 + i * 9, fl - 92, fl - 52, 1, 4) for i in range(5)]; c.rect(x - 8, fl - 41, x + 54, fl - 36, "stone", 5); c.ny[fl - 41, x - 8:x + 54] = -1; c.shade(c.box(x - 6, fl - 36, x + 52, fl - 32), -1)
-CUT = {2: ((36, -.4), (84, .25), (168, -.35), (262, .3), (352, -.1), (416, .5)), 4: ((8, .4), (96, .1), (178, .7), (268, -.6), (344, .1), (392, -.5)), 5: ((30, .5), (74, 0.), (158, .6), (250, -.5), (346, .05), (438, -.6))}      # 厅里三屏的大面：交界躲开灯，灯所在的那面正对着光
+    [vbar(c, x + 5 + i * 9, fl - 92, fl - 52, 1, 4) for i in range(5)]; hbar(c, x, x + 46, fl - 53, 2, 4.2); c.rect(x - 8, fl - 41, x + 54, fl - 36, "stone", 5); c.ny[fl - 41, x - 8:x + 54] = -1; c.shade(c.box(x - 6, fl - 36, x + 52, fl - 32), -1)
 def skin(c, f, x0, x1, y0, fl):
     """一层的墙：六层六样，都是 walls.py 的画法。大面、水痕、返潮在这里，露几块瓷砖、哪里裂在 wear()"""
-    cut = CUT.get(f) if x1 - x0 == 480 else None
-    if f == 6: V.face(c, x0, y0, x1, fl - 38, 3.7, 61, fall=(-.6, .1)); V.band(c, x0, x1, fl - 76, 7, 3.4, 62); V.damp(c, x0, x1, fl - 42, 26, 63); V.dado(c, x0, x1, fl - 38, fl, 2.4, 64)
+    cut = V.CUT[5] if x1 - x0 == 480 else None                              # 整屏宽的只有 5 层走这里；2、4 层的电梯间从 V.whole() 裁
+    if f == 6: V.face(c, x0, y0, x1, fl - 24, 3.7, 61, fall=(-.6, .1)); V.band(c, x0, x1, fl - 67, 8, 3.4, 62); V.damp(c, x0, x1, fl - 29, 24, 63); V.dado(c, x0, x1, fl - 24, fl, 2.4, 64)
     if f == 5:
         t = fl - 116; V.face(c, x0, y0, x1, t, 3.5, 40, fall=(-.5, .15), cut=cut); V.damp(c, x0, x1, t, 22, 41, .45); r = rng(x0, 5); x = x0; i = 0
         while x < x1: w = int(r.integers(34, 52)); w = x1 - x if x1 - x - w < 26 else w; panel(c, x, t + 5, x + w, fl - 48, 3.1 + r.normal(0, .15), 200 + i, "leather", False); panel(c, x, fl - 44, x + w, fl - 7, 2.9 + r.normal(0, .15), 230 + i, "leather", False); x += w; i += 1
         wood(c, x0, t - 1, x1, t + 6, 4.2, 3, up=False); c.ny[t - 1, x0:x1] = -.9; c.shade(c.box(x0, t + 6, x1, t + 9), -.9); wood(c, x0, fl - 48, x1, fl - 44, 3.8, 6, up=False); wood(c, x0, fl - 7, x1, fl, 2.7, 4, up=False); bevel(c, x0, fl - 7, x1, fl, 1, False)
-    if f == 4: V.face(c, x0, y0, x1, fl - 38, 4.4, 23, fall=(-.5, .1), cut=cut); V.band(c, x0, x1, fl - 52, 8, 3.8, 24); V.dado(c, x0, x1, fl - 38, fl, 2.7, 26, False)
+    if f == 4: V.face(c, x0, y0, x1, fl - 24, 4.4, 33, fall=(-.5, .1)); V.band(c, x0, x1, fl - 67, 8, 3.8, 34); V.damp(c, x0, x1, fl - 29, 24, 35); V.dado(c, x0, x1, fl - 24, fl, 2.6, 36)
     if f == 3: V.face(c, x0, y0, x1, fl, 3.1, 12, "marble", 76, .18, (-.4, .1), .9); hbar(c, x0, x1, fl - 116, 2, 3.8); c.shade(c.box(x0, fl - 114, x1, fl - 112), -.6); V.dado(c, x0, x1, fl - 30, fl, 2.6, 13, False); hbar(c, x0, x1, fl - 12, 2, 3.4)
-    if f == 2: V.face(c, x0, y0, x1, fl - 34, 4.3, 11, fall=(-.7, .1), cut=cut); V.band(c, x0, x1, fl - 92, 8, 4.2, 14); V.damp(c, x0, x1, fl - 38, 26, 15); V.dado(c, x0, x1, fl - 34, fl, 3, 16)
+    if f == 2: V.face(c, x0, y0, x1, fl - 27, 4.3, 41, fall=(-.6, .1)); V.band(c, x0, x1, fl - 92, 8, 4.2, 44); V.damp(c, x0, x1, fl - 32, 28, 45); V.dado(c, x0, x1, fl - 27, fl, 3, 46)
     if f == 1: V.face(c, x0, y0, x1, fl, 2.9, 3, "marble", 72, .18, (-.4, .1), .9); V.face(c, x0, fl - 88, x1, fl - 58, 4.5, 4, w=70, fall=(.1, -.1)); hbar(c, x0, x1, fl - 90, 2, 4.4); c.shade(c.box(x0, fl - 88, x1, fl - 86), -.7); hbar(c, x0, x1, fl - 58, 2, 3.8); V.dado(c, x0, x1, fl - 26, fl, 2.5, 5, False, 80)
 def wear(c, f, fl, where):
     """旧的地方：露出来的瓷砖只在门框边、墙角、墙裙上头；整面墙一根裂缝、两三道水痕"""
     if where == "厅":
-        if f == 2: V.tiles(c, 84, fl - 163, ((3, 1), (2, 2), (2, 2), (3, 1)), 1); V.tiles(c, 337, fl - 67, ((0, 1), (0, 3), (0, 2)), 2); V.tiles(c, 445, fl - 67, ((1, 2), (0, 3), (0, 3)), 3); V.crack(c, [(388, 0), (384, 17), (390, 32), (385, 49), (389, 60)], 4, ((2, (400, 44)),)); V.seep(c, 46, 0, 74, 6, 5); V.seep(c, 389, 56, 58, 5, 6); V.seep(c, 468, fl - 82, 34, 4, 7)
-        if f == 4: V.tiles(c, 91, fl - 88, ((0, 1), (0, 2), (0, 3)), 1); V.tiles(c, 337, fl - 172, ((0, 2), (0, 2), (0, 1)), 2); V.crack(c, [(388, 0), (383, 15), (389, 33), (384, 50)], 4, ((1, (374, 28)),)); V.seep(c, 106, 0, 58, 5, 5); V.seep(c, 384, 48, 62, 5, 6)
+        if f == 2: V.tiles(c, 84, fl - 163, ((3, 1), (2, 2), (2, 2), (3, 1)), 1); V.tiles(c, 337, fl - 62, ((0, 1), (0, 3), (0, 2)), 2); V.tiles(c, 445, fl - 62, ((1, 2), (0, 3), (0, 3)), 3); V.crack(c, [(388, 0), (384, 17), (390, 32), (385, 49), (389, 60)], 4, ((2, (400, 44)),)); V.seep(c, 46, 0, 74, 6, 5); V.seep(c, 389, 56, 58, 5, 6); V.seep(c, 468, fl - 82, 34, 4, 7)
+        if f == 4: V.tiles(c, 91, fl - 97, ((0, 1), (0, 2), (0, 3)), 1); V.tiles(c, 337, fl - 172, ((0, 2), (0, 2), (0, 1)), 2); V.crack(c, [(388, 0), (383, 15), (389, 33), (384, 50)], 4, ((1, (374, 28)),)); V.seep(c, 106, 0, 58, 5, 5); V.seep(c, 384, 48, 62, 5, 6)
         if f == 5: V.tiles(c, 0, fl - 146, ((0, 1), (0, 2), (0, 3)), 1); V.tiles(c, 337, fl - 166, ((0, 1), (0, 2), (0, 1)), 2); V.crack(c, [(60, 0), (55, 16), (61, 31), (56, 47)], 4, ((1, (70, 27)),)); V.seep(c, 57, 44, 60, 6, 5); V.seep(c, 440, 0, 88, 6, 6); V.seep(c, 356, 0, 46, 4, 7)
     else:                                                                  # 栅门外：看得见 28 到 192 这一段
-        if f == 6: V.tiles(c, 28, fl - 72, ((0, 2), (0, 3), (0, 1)), 1); V.seep(c, 184, 74, 78, 5, 5)
-        if f == 5: V.tiles(c, 165, fl - 146, ((1, 1), (0, 2), (0, 3)), 1); V.seep(c, 60, 70, 40, 5, 5)
-        if f == 4: V.tiles(c, 28, fl - 82, ((0, 1), (0, 2), (0, 2)), 1); V.crack(c, [(118, 60), (113, 78), (119, 95), (115, 112)], 4); V.seep(c, 116, 108, 60, 5, 5)
+        if f == 6: V.tiles(c, 28, fl - 59, ((0, 2), (0, 3), (0, 1)), 1); V.seep(c, 184, fl - 156, 78, 5, 5)
+        if f == 5: V.tiles(c, 165, fl - 146, ((1, 1), (0, 2), (0, 3)), 1); V.seep(c, 60, fl - 160, 40, 5, 5)
+        if f == 4: V.tiles(c, 28, fl - 97, ((0, 1), (0, 2), (0, 2)), 1); V.crack(c, [(118, fl - 170), (113, fl - 152), (119, fl - 135), (115, fl - 118)], 4); V.seep(c, 116, fl - 122, 50, 5, 5)
         if f == 3: V.crack(c, [(110, 66), (106, 80), (111, 96), (107, 112)], 4); V.seep(c, 108, 116, 60, 5, 5, .4)
-        if f == 2: V.tiles(c, 172, fl - 162, ((1, 1), (0, 2), (0, 2), (1, 1)), 1); V.tiles(c, 28, fl - 62, ((0, 1), (0, 3)), 2); V.seep(c, 48, fl - 84, 44, 4, 5); V.seep(c, 126, 60, 74, 5, 6)
+        if f == 2: V.tiles(c, 172, fl - 162, ((1, 1), (0, 2), (0, 2), (1, 1)), 1); V.tiles(c, 28, fl - 52, ((0, 1), (0, 3)), 2); V.seep(c, 48, fl - 84, 44, 4, 5); V.seep(c, 126, fl - 170, 74, 5, 6)
         if f == 1: V.tiles(c, 28, fl - 87, ((0, 1), (0, 2), (0, 2)), 1); V.seep(c, 122, fl - 56, 28, 4, 5, .4)
 def ground(c, f, x0, x1, fl): V.ground(c, x0, x1, fl, 2.2 if f != 5 else 2.0, f)
 _c = {}
@@ -80,7 +80,7 @@ def furnish(c, f, fl, X):
             c.round(c.blob([(u, y), (u + 1, y - 9), (u + 13, y - 10), (u + 15, y)]), "bone", 5.4, 3); q = c.blob([(u + 12, y), (u + 14, y - 13), (u + 32, y - 19), (u + 50, y - 14), (u + 66, y - 11), (u + 74, y)]) & c.box(a, 0, b, y); c.round(q, m, 3.4, 5); [c.shade(c.path([(u + v, y - 14), (u + v + 6, y)], 2) & q, -1) for v in (24, 42, 58)]; c.round(c.disc(u + 10, y - 12, 7, 6), "hide" if m == "red" else "gill", 4.6, 3); c.line([(u + 5, y - 12), (u + 8, y - 11)], "wood", 1)
         [vbar(c, v, fl - 108, fl, 4, 3.4, "leather") for v in (a, b - 4)]; return [Light(x, fl - 132, 1.9, 40, 20, "a")]
     if f == 4:
-        a, b = sorted((X(18), X(76))); win(c, a, fl - 190, b, fl - 58, 3, (.2, .62)); x = X(-30); pend(c, x, 0, fl - 150, r=13); return [Light(x, fl - 138, 2.9, 58, 26, "a")]
+        a, b = sorted((X(18), X(76))); win(c, a, max(4, fl - 331), b, fl - 76, 3, (.27, .52, .77)); x = X(-30); pend(c, x, 0, fl - 150, r=13); return [Light(x, fl - 138, 2.9, 58, 26, "a")]
     if f == 3:
         a = min(X(-60), X(-14)); counter(c, a, fl, True); a = min(X(18), X(64)); counter(c, a, fl, False); return [Light(X(-37), fl - 66, 1.8, 42, 18, "a"), Light(X(40), fl - 150, .7, 60, 26, "a")]
     if f == 2:
@@ -92,16 +92,24 @@ def furnish(c, f, fl, X):
 def lights(f): beyond(f); return _c["L", f]
 def beyond(f):
     if ("B", f) in _c: return _c["B", f]
-    c = K(BW, BH); s_ = 1 if f in (2, 4, 5) else -1; X = lambda u: BW // 2 + s_ * round(u * .92); skin(c, f, 0, BW, 0, BF); wear(c, f, BF, "外"); L = furnish(c, f, BF, X); ground(c, f, 0, BW, BF)
-    light(c, L, .5, 1.3, .5); _c["L", f] = L; _c["B", f] = c.image(); return _c["B", f]
-def upper(f):
-    """高厅的上半截，从井壁上那扇小窗里看见"""
-    if ("U", f) in _c: return _c["U", f]
-    c = K(BW, 170); V.face(c, 0, 0, BW, 150, 4.2, 70 + f, fall=(-.3, .1)); V.seep(c, 44, 0, 90, 6, f)
-    if f == 4: win(c, 116, 14, 190, 150, 3, (.5,)); x = 66; c.rect(x, 0, x + 1, 150, "iron", 3); V.band(c, 0, BW, 0, 9, 3, 5); L = [Light(66, 190, 2.4, 80, 30, "a")]
-    else:
-        c.round(c.box(60, 0, 112, 150), "stone", 3.6, 14); rough(c, c.box(60, 0, 112, 150), .9, 14, 9, 8); [(c.shade(c.box(x, 0, x + 1, 150), -.9), c.shade(c.box(x + 1, 0, x + 2, 150), .6)) for x in (78, 97)]; c.rect(64, 48, 76, 78, "iron", 2.4); bevel(c, 64, 48, 76, 78, 1, False); [c.rect(66, y, 74, y + 2, "iron", 1) for y in (53, 60, 67)]; c.round(c.disc(88, 60, 7.4, 7.4), "brass", 4.2, 2); c.put(c.disc(88, 60, 5, 5), "bone", 5.6, .3); c.line([(88, 60), (91, 57)], "iron", 1); [c.round(c.disc(x, y, 1.6, 1.6), "iron", 4.2, 1) for x in (64, 74, 86, 98, 108) for y in (36, 112)]; drip(c, 102, 106, 30, 6, 4, "锈"); [(c.rect(56, y, 116, y + 7, "brass", 4.2), bevel(c, 56, y, 116, y + 7, 2, False)) for y in (22, 96)]; [c.line(curve([(150 + i * 14, -4), (156 + i * 12, 40), (146 + i * 14, 90), (152 + i * 10, 154)], False), "iron", 2.6, 4) for i in range(2)]; L = [Light(90, 190, 3, 90, 30, "q")]
-    light(c, L, .5, 1.3, .5); _c["U", f] = c.image(); return _c["U", f]
+    up = f in UP; fl = TALL if up else BF; c = K(BW, fl + BH - BF); s_ = 1 if f in (2, 4, 5) else -1; X = lambda u: BW // 2 + s_ * round(u * .92); skin(c, f, 0, BW, 0, fl); wear(c, f, fl, "外"); L = furnish(c, f, fl, X); above(c, f, fl) if up else None; ground(c, f, 0, BW, fl)
+    light(c, L + ([Light(82, fl - 262, 1.3, 70, 30, "a")] if f == 4 else [Light(90, fl - 230, 1.5, 80, 30, "q")] if f == 2 else []), .5, 1.3, .5); y = fl - BF; _c["L", f] = [Light(g.x, g.y - y, g.p, g.r, g.z, g.tint) for g in L]; im = c.image(); _c["B", f] = im.crop((0, y, BW, y + BH))
+    if up: m = round(TALL - (F[f]["y"] - sum(UP[f]) / 2)) - 75; _c["U", f] = im.crop((0, m, BW, m + 170))
+    return _c["B", f]
+TALL = 400                                                                 # 2、4 两层是高厅：对面那堵墙从地面到小窗里看见的上半截，一张画布一次画完
+def upper(f): beyond(f); return _c["U", f]                                 # 高厅的上半截，从井壁上那扇小窗里看见
+def above(c, f, fl):
+    """只有小窗里才看得见的高处"""
+    if f == 4: V.band(c, 0, BW, fl - 354, 9, 3, 5); return
+    o = K(BW, c.h); y0 = fl - 360; U = K(BW, 170); _machine(U); o.over(U, 0, y0); c.over(o)
+def _machine(c):
+    c.round(c.box(60, 0, 112, 134), "stone", 3.6, 14); rough(c, c.box(60, 0, 112, 134), .9, 14, 9, 8); [(c.shade(c.box(x, 0, x + 1, 130), -.9), c.shade(c.box(x + 1, 0, x + 2, 130), .6)) for x in (78, 97)]; c.rect(64, 48, 76, 78, "iron", 2.4); bevel(c, 64, 48, 76, 78, 1, False); [c.rect(66, y, 74, y + 2, "iron", 1) for y in (53, 60, 67)]; c.round(c.disc(88, 60, 7.4, 7.4), "brass", 4.2, 2); c.put(c.disc(88, 60, 5, 5), "bone", 5.6, .3); c.line([(88, 60), (91, 57)], "iron", 1); [c.round(c.disc(x, y, 1.6, 1.6), "iron", 4.2, 1) for x in (64, 74, 86, 98, 108) for y in (36, 112)]; drip(c, 102, 104, 22, 6, 4, "锈"); [(c.rect(56, y, 116, y + 7, "brass", 4.2), bevel(c, 56, y, 116, y + 7, 2, False)) for y in (22, 96)]
+    # 收口：机身落进一圈铜箍，箍下面是一截往里收的铁罩，罩口再包一道铜边。喇叭在底下大厅里，这里只是它背后那一头
+    for i in range(12): w = 24 - i; b = c.box(86 - w, 136 + i, 86 + w, 137 + i); c.put(b, "iron", 3.2 - i * .1); c.nx[b] = ((c.X - 86) / w * .8)[b]
+    c.rect(56, 130, 116, 137, "brass", 4.2); bevel(c, 56, 130, 116, 137, 2, False); c.rect(71, 147, 101, 151, "brass", 4); bevel(c, 71, 147, 101, 151, 1, False); c.rect(74, 151, 98, 152, "iron", .8)
+    # 两根软管：上头从天花板下来，下头拐进机身侧面的铜接口
+    for i in range(2):
+        y = 58 + i * 26; hose(c, [(140 + i * 18, -6), (142 + i * 18, y - 26), (136 + i * 16, y - 6), (118, y)], 2.6, "iron", 3); c.rect(112, y - 4, 119, y + 5, "brass", 4.4); bevel(c, 112, y - 4, 119, y + 5, 1, False)
 UP = {4: (770, 850), 2: (1650, 1740)}                                      # 小窗在井壁上的上下沿（世界坐标）
 STONE = {6: ("stone", 3.4), 5: ("leather", 4), 4: ("stone", 4), 3: ("stone", 3.2), 2: ("stone", 4.4), 1: ("brass", 3.4)}
 def strip():
@@ -145,23 +153,25 @@ def surround(c, f):
     else:
         for x0, x1 in ((a, G0), (G1, b)):
             V.jamb(c, x0, t, x1, FL, l + .3, x0 + f); V.jamb(c, x0 - 2, FL - 14, x1 + 2, FL, l, x0 + f + 1, 2)
-            if f == 2: hbar(c, x0 - 1, x1 + 1, FL - 88, 3, 4.8)
+            if f == 2: hbar(c, x0, x1, FL - 90, 3, 4.8); c.shade(c.box(x0, FL - 87, x1, FL - 86), -.8)      # 和墙上那道腰线同一高，两头正好收在门套边上
         V.jamb(c, a - 5, t - 5, b + 5, GT, l + .5, f); c.shade(c.box(a, GT - 16, b, GT - 15), -.6)
-    c.rect(G0 - 2, GT - 2, G1 + 2, GT, "brass", 4.6); [c.rect(x, GT, x + 2, 230, "brass", 4) for x in (G0 - 2, G1)]; c.shade(c.box(a - 3, GT, a, FL), -.8); A.dial_face(c, 240, t - 5, 16)
+    c.rect(G0 - 2, GT - 2, G1 + 2, GT, "brass", 4.6); [c.rect(x, GT, x + 2, FL - 1, "brass", 4) for x in (G0 - 2, G1)]; c.shade(c.box(a - 3, GT, a, FL), -.8); A.dial_face(c, 240, t - 5, 16)
     # 楼层号、呼叫钮
     x = CALL - 9; c.shade(c.box(x + 1, 95, x + 21, 124), -1); c.rect(x, 94, x + 20, 122, "iron", 1.4); bevel(c, x, 94, x + 20, 122, 1, False); [c.rect(x + 4 + p[0], 98 + p[1], x + 4 + p[2], 98 + p[3], "bone", 6.4, .2) for p in GLYPH[f]]
     x = CALL - 5; c.rect(x, 164, x + 11, 186, "brass", 4.4); bevel(c, x, 164, x + 11, 186, 1, False); [c.put(c.disc(x + 5.5, y, 3.6, 3.6), "iron", 1.4, .3) for y in (170, 180)]; [c.put(c.disc(x + 5.5, y, 2.2, 2.2), "bone", 5, .4) for y in (170, 180)]
 def lobby(f):
     """厅里那一屏（2、4、5 三层）。门洞是洞"""
     if ("H", f) in _c: return _c["H", f]
-    c = K(); skin(c, f, 0, 480, 0, FL); wear(c, f, FL, "厅"); L = []
+    if f == 5: c = K(); skin(c, f, 0, 480, 0, FL); g = K(); ground(g, f, 0, 480, FL)
+    else: c, g = (V.sub(q, V.HALL[f], V.HALL[f] + 480) for q in V.whole(f))
+    wear(c, f, FL, "厅"); L = []
     if f == 2:
         rack(c, 14, 104, FL, 2); V.sconce(c, 122, FL - 122, 1); column(c, 432, 0, FL, 24, 3.2, cap=False, band=(FL - 88,)); L = [Light(500, FL - 120, 2.6, 90, 40, "q"), Light(122, FL - 120, 1.9, 48, 22, "a"), Light(240, 60, .8, 60, 20, "a", None, 1, 40)]
-    if f == 4: win(c, 18, 6, 84, FL - 58, 3, (.25, .62)); win(c, 398, 6, 464, FL - 58, 3, (.25, .62)); pend(c, 120, 0, 62, r=13); pend(c, 372, 0, 30, r=11); L = [Light(120, 74, 2.8, 58, 26, "a"), Light(372, 42, 1.6, 50, 24, "a")]
+    if f == 4: win(c, 18, 6, 84, FL - 76, 3, (.25, .62)); win(c, 398, 6, 464, FL - 76, 3, (.25, .62)); pend(c, 120, 0, 62, r=13); pend(c, 372, 0, 30, r=11); L = [Light(120, 74, 2.8, 58, 26, "a"), Light(372, 42, 1.6, 50, 24, "a")]
     if f == 5:
         V.sconce(c, 122, 92, 1); V.sconce(c, 392, 92, -1); a, b = 8, 98
         X = lambda u: 240 + u; furnish_bunk(c, a, b, FL); L = [Light(122, 94, 1.9, 44, 20, "a"), Light(392, 94, 2.2, 50, 22, "a")]
-    surround(c, f); ground(c, f, 0, 480, FL); light(c, L, .5, 1.3, .5); c.m[c.box(G0, GT, G1, 230)] = 0; k = K(); sill(k); light(k, L, .5, 1.2, .5); c.over(k); _c["HL", f] = L; _c["H", f] = c; return c
+    surround(c, f); A_ = L if f == 5 else V.lamps(f, V.HALL[f]); light(c, A_, *V.FACE[f]); light(g, A_, *V.FLOOR[f]); c.over(g); c.m[c.box(G0, GT, G1, 230)] = 0; k = K(); sill(k); light(k, L, .5, 1.2, .5); c.over(k); _c["HL", f] = L; _c["H", f] = c; return c
 def furnish_bunk(c, a, b, fl):
     for y, m in ((fl - 16, "red"), (fl - 66, "teal")):
         wood(c, a, y, b, y + 6, 4, y, "wood", False); c.ny[y, a:b] = -1; c.shade(c.box(a, y + 6, b, y + 11), -1.2); u = a + 8

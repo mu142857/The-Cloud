@@ -35,9 +35,9 @@ def drip(c, x, y, n, w=6, seed=0, kind="水", only=None):
             c.l[yy, a:b] -= .9
             if k > 2 and r.random() < .8: c.l[yy, min(c.w - 1, b)] += 1.1 * (1 - t)
 def wood(c, x0, y0, x1, y1, l=3.4, seed=0, m="leather", up=True, k=1.0):
-    """木头：顺纹的深浅、几道深纹、磨亮的地方。光按 6×8 的小块算"""
+    """木头：顺纹的深浅、几道深纹、磨亮的地方。光顺着木纹弯着走，不按方块算"""
     b = c.box(x0, y0, x1, y1); c.put(b, m, l, k); a = noise(c.h, c.w, 2.4 if up else 38, 44 if up else 2, seed); d = noise(c.h, c.w, 9 if up else 90, 90 if up else 6, seed + 2); v = np.round((a * .55 + d * .6) * 3) / 3; c.l[b] += v[b]; c.l[b & (a > .72)] -= .7
-    c.cx[b] = (np.floor(c.X / 6) * 6 + 3)[b]; c.cy[b] = (np.floor(c.Y / 8) * 8 + 4)[b]; return b
+    c.cx[b] = (c.X + noise(c.h, c.w, 5 if up else 19, 31 if up else 5, seed + 31) * 9)[b]; c.cy[b] = (c.Y + noise(c.h, c.w, 7 if up else 23, 27 if up else 7, seed + 32) * 9)[b]; return b
 def bevel(c, x0, y0, x1, y1, n, sink=True, d=.9):
     """斜边：往里凹（sink）上边、左边背光；往外鼓就反过来。四个角按 45 度接"""
     X, Y = c.X - .5, c.Y - .5; e = np.stack([Y - y0, x1 - 1 - X, y1 - 1 - Y, X - x0]); i = e.argmin(0); b = c.box(x0, y0, x1, y1) & (e.min(0) < n); s = -1 if sink else 1

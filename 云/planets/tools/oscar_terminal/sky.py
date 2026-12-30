@@ -15,7 +15,7 @@ def towers(c, x0, x1, base, lo, hi, m, l, seed, lit=.1, rim=1.0, win="lamp"):
                 elif q < .5: c.rect(xx, yy, xx + 2, yy + 2, m, l - .7)
         x += w + int(r.integers(-3, 5))
 def sky(w=480, h=270, hor=150, seed=1, train=True, city=True):
-    c = K(w, h); c.rect(0, 0, w, h, "night", 1); r = rng(seed); n = noise(h, w, 60, 7, seed + 2) + noise(h, w, 19, 4, seed + 5) * .5; g = np.clip((c.Y - (hor - 92)) / 92, 0, 1); c.l += np.floor(g ** 1.5 * 6 + .3); b = (n > .34) & (c.Y > 34) & (c.Y < hor - 8); c.l[b] += 1.2; c.l[b & ~np.roll(b, 1, 0)] += 1
+    c = K(w, h); c.rect(0, 0, w, h, "night", 1); r = rng(seed); n = noise(h, w, 60, 7, seed + 2) + noise(h, w, 19, 4, seed + 5) * .5; g = np.clip((c.Y - (hor - 92) + noise(h, w, 66, 34, seed + 9) * 11 + noise(h, w, 17, 9, seed + 10) * 2.5) / 92, 0, 1); c.l += np.floor(g ** 1.5 * 6 + .3); b = (n - np.clip((44 - c.Y) / 26, 0, 1) > .34) & (c.Y < hor - 8 + noise(h, w, 40, 9, seed + 11) * 5); c.l[b] += 1.2; c.l[b & ~np.roll(b, 1, 0)] += 1
     for i in range(int(w * .22)): x, y = int(r.uniform(0, w)), int(r.uniform(0, 1) ** 1.3 * (hor - 40)); v = r.random(); (not b[y, x]) and c.rect(x, y, x + 1, y + 1, "night", 11 if v > .85 else 8 if v > .5 else 6)
     if not city: return c
     towers(c, -4, w, hor + 30, 58, 92, "far", 5.6, seed + 7, .03, 1); f = noise(h, w, 50, 9, seed + 8); c.shade(c.Y > hor - 14 + f * 6, .7)

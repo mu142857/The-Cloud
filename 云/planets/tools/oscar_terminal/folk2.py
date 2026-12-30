@@ -34,7 +34,7 @@ def moth(o):
     h = f.R([(-6, 55 + up), (-7, 64 + up), (0, 70 + up), (9, 69 + up), (14, 62 + up), (11, 54 + up), (3, 52 + up)], "wool", 6, 5); f.O(8, 61 + up, 4.6, 5.2, "cloth", .8, 3); f.D(6.6, 63.4 + up, 1.4, 1.5, "lamp", 9); f.D(10, 59 + up, .8, .8, "lamp", 6); f.O(-1, 62 + up, 2.2, 3.2, "cloth", 1, 2)
     for x, d in ((-1, -1), (6, 1)):
         P = [(x, 69 + up), (x + d * 5, 77 + up), (x + d * 12, 81 + up)]; f.L(P, "ochre", 5.4); [f.L([(x + d * (3 + i * 3), 74 + i * 2.4 + up), (x + d * (6 + i * 3), 72.6 + i * 2.4 + up)], "ochre", 6.4) for i in range(3)]
-    f.T([(8, 44), (13, 36), (15, 27)], 2, 1.6, "wool", 5.4, 2); folk.grip(f, 15, 27, 20, 14, "plum", 5, 9, ("ochre", 7)); return f
+    folk.hold(f, 15, 27, "wool", 6.4); f.arm((6, 45), (13, 38), (15, 32), "wool", 5.4, (2.8, 2, 1.9, 1.4), None, 1, 5, 0, 1); folk.grip(f, 15, 27, 20, 14, "plum", 5, 9, ("ochre", 7)); folk.hold(f, 15, 27, "wool", 6.4, False); return f
 def cactus(o):
     """旱原星：种在盆里的仙人掌。一蹦一蹦地走，周围自动空出一圈"""
     f = F(); c = f.c; f.R([(-13, 19), (13, 19), (10, 2), (7, 0), (-7, 0), (-10, 2)], "rust", 4.6, 5); f.R([(-15, 23), (15, 23), (14, 18), (-14, 18)], "rust", 5.4, 3); f.L([(-11, 9), (0, 7), (11, 9)], "leather", 3, 2); c.rect(CX - 2, folk.FY - 10, CX + 3, folk.FY - 5, "brass", 7)
@@ -56,7 +56,7 @@ def kettle(o):
     f.R([(-8, 11), (-8, 19), (0, 21), (8, 19), (8, 11)], "iron", 2, 2); f.R([(-6, 12), (-6, 17.6), (0, 19), (6, 17.6), (6, 12)], "lamp", 5.6, 1, 0); f.D(w - 1 if w else 0, 14 + w * .6, 3.6 - w * .5, 2 + w * .5, "lamp", 8 + w * .5, 0); [f.L([(x, 11), (x, 19)], "iron", 2) for x in (-4, 0, 4)]
     v and f.L([(-11, 47), (0, 45.6), (11, 47)], "iron", .8, 2); f.R([(-12, 47 + v), (-9, 54 + v), (0, 57 + v), (9, 54 + v), (12, 47 + v), (0, 45 + v)], "brass", 5.6, 4); f.L([(-12, 48 + v), (0, 46 + v), (12, 48 + v)], "brass", 2.4); f.O(0, 59 + v, 3, 3, "red", 5, 2)
     f.D(5, 37, 4.2, 4.2, "iron", 2.4); f.D(5, 37, 3.2, 3.2, "bone", 8); f.D(6.4 + p, 36.6, 1.4, 1.7, "cloth", 0); f.D(-5, 37, 3.6, 4.2, "iron", 2.4); f.D(-5, 37, 2.6, 3.2, "bone", 7.4); f.D(-3.8 + p, 36.6, 1.3, 1.7, "cloth", 0); o.get("blink") and [f.D(x, 37, 3.4, 3.4, "brass", 5) for x in (5, -5)] and [f.L([(x - 3, 36), (x + 3, 36)], "brass", 1.8) for x in (5, -5)]; f.L([(-2, 29), (4, 28), (9, 30)], "brass", 1.8)
-    f.T([(-17, 36), (-24, 44), (-20, 55), (-9, 56)], 1.8, 1.8, "leather", 4, 1); f.T([(-15, 32), (-22, 25), (-18, 17)], 2.4, 2, "iron", 4.6, 2)
+    f.T([(-17, 36), (-24, 44), (-20, 55), (-9, 56)], 1.8, 1.8, "leather", 4, 1); f.pix(-21, 17, (".565.", "56665", "5.5.5"), "iron", .7); f.arm((-15, 33), (-23, 25), (-20, 17), "iron", 4.6, (2.2, 1.9, 1.8, 1.5), None, 1, 3, .3, 1); f.D(-15.5, 32.4, 1.4, 1.4, "brass", 6.4, .6); f.D(-22.4, 26, 1.2, 1.2, "brass", 6, .6)
     n = noise(folk.H, W, 5, 5, 8); c.shade(b & (n > .4), .8, "brass"); c.shade(b & (n < -.45), -.9, "brass")
     k = o.get("puff", 0)
     for i in range(min(3, k)): f.O(33 + i * 4 + k, 49 + i * 5 + k * 2, 2 + i * .9, 1.8 + i * .8, "bone", 7 - i, 2, .6)
@@ -64,7 +64,7 @@ def kettle(o):
 def bat(o):
     """洞穴星：蝙蝠。倒挂在车顶的横杆上睡着了，坐过了站（画的时候正着画，用的时候倒过来）"""
     f = F(); c = f.c; w = o.get("wake", 0); g = o.get("br", 0); q_ = o.get("ear", 0); p = o.get("look", 0)      # wake：1 睁一条缝，2 睁圆；br：肚子鼓一格；ear：耳朵抖
-    for x in (-4, 4): f.T([(x, 12), (x, 4)], 1.6, 1.4, "hide", 4, 1); [f.L([(x + d, 4), (x + d * 1.5, 0)], "hide", 3) for d in (-1.6, 0, 1.6)]
+    for x in (-4, 4): f.T([(x, 12), (x, 5)], 1.6, 1.4, "hide", 4, 1); f.pix(x - 2, 5, (".565.", "46564", "36463", "35353", "2.2.2"), "hide", .6)      # 三根脚趾并着，从前头扣住铜杆
     b = f.R([(-9, 14), (-13 - g, 30), (-11, 45), (0, 50), (11, 45), (13 + g, 30), (9, 14), (0, 10)], "hide", 4.4, 6); f.fur(b, "hide", 4, .8, .1, 4)
     for s, l in ((-1, 3), (1, 3.8)): q = f.R([(s * 10, 46), (s * (16 + g), 36), (s * (15 + g), 20), (s * 9, 10), (s * 2, 9, 1), (s * 1, 24), (s * 3, 38)], "plum", l, 5); [f.L([(s * 9, 45), (s * a, d)], "plum", l + 1.6) for a, d in ((13, 22), (6, 12))]; f.O(s * 10, 46, 2, 2, "hide", 5, 1)
     f.R([(-6, 27), (6, 27), (6, 17), (-6, 17)], "leather", 4.8, 2); f.L([(-6, 23), (6, 23)], "leather", 2.4); c.rect(CX - 1, folk.FY - 24, CX + 2, folk.FY - 21, "brass", 8)
@@ -88,7 +88,7 @@ def hermit_sit(o):
 NEW = dict(snail=snail, moth=moth, cactus=cactus, kettle=kettle, bat=bat); POSE = dict(hermit_sit=hermit_sit)
 NAME = dict(snail="雨林星 背着房子", moth="夜面星 离不开灯", cactus="旱原星 种在盆里", kettle="锅炉星 一肚子火", bat="洞穴星 坐过了站", hermit_sit="潮滩星 坐在箱子上")
 folk.WHO.update(NEW); ALL = {**folk.WHO, **POSE}
-HIP = dict(stilt=24, yak=9, angler=8, trio=6, hermit=12, cairn=12, moth=8, kettle=6)      # 腿从多高开始迈
+HIP = dict(stilt=24, yak=9, angler=8, trio=6, hermit=9, cairn=12, moth=8, kettle=6)      # 腿从多高开始迈
 STEP = dict(stilt=5, yak=3, angler=3, trio=4, hermit=2, cairn=4, moth=4, kettle=4)
 _k = {}
 def person(who, flip=False, phase=None, hang=False, high=0, **o):
@@ -96,8 +96,14 @@ def person(who, flip=False, phase=None, hang=False, high=0, **o):
     key = (who, flip, None if phase is None else int(phase * 8) % 8, hang, high, tuple(sorted(o.items())))
     if key not in _k:
         with (tall(high) if high else contextlib.nullcontext()):
-            c = ALL[who](o).c; fy = folk.FY
-            if phase is not None and who in HIP: stride(c, fy, HIP[who], STEP[who], int(phase * 8) % 8)
+            f = ALL[who](o); c = f.c; fy = folk.FY
+            if phase is not None and who in HIP:                           # 先画一个空着手的，让腿迈开；再把手里的东西原样放回去
+                folk.BARE = True
+                try: b = ALL[who](o).c
+                finally: folk.BARE = False
+                stride(b, fy, HIP[who], STEP[who], int(phase * 8) % 8); k = f.kept & (c.m > 0)
+                for n in ("m", "l", "nx", "ny", "k", "j", "q", "a"): getattr(b, n)[k] = getattr(c, n)[k]
+                c = b
             if hang: c.upend()
             if flip: c.flip()
         _k[key] = (c, fy)

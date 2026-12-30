@@ -7,6 +7,7 @@ RATE = {"天": .05, "城": .15, "墙": 1.0, "前": 1.25}                      # 
 PAD = {"天": 32, "城": 32, "前": 260}
 LAMP = Light(150 + D_, 84, 2.3, 60, 24, "a", 1.3, .22); FAR = Light(462 + D_, 40, .62, 60, 30, "a", 1.2, .2); NIGHT = Light(200 + D_, -60, .34, 160, 80, "q"); LIFT = Light(634 + D_, 70, 1.1, 60, 24, "a", 1.3, .22); L = [LAMP, FAR, NIGHT, LIFT]
 QUEUE = (("cairn", 484, .7, 2.2), ("stilt", 446, .7, 2.2), ("yak", 408, .55, 2.0), ("trio", 366, .4, 1.4))      # 往右一位比一位暗、细节往一块儿并
+V.share(4, [Light(g.x, g.y + 8, g.p, g.r, g.z, g.tint, g.cone, g.spill, g.wide) for g in L] + [Light(WIDE + 120, 74, 2.8, 58, 26, "a"), Light(WIDE + 372, 42, 1.6, 50, 24, "a")])      # 后两盏是电梯间的吊灯
 def ground(x): return FL2                                                  # 整层一条平地，队伍也站在平地上
 def bench(c, x, y):
     """计时椅：投一枚坐一会儿，时间到了椅面自己立起来。左边那张已经立起来了"""
@@ -24,17 +25,15 @@ def layers(R=None, people=True):
     k = (id(R), people)
     if k in _c: return _c[k]
     o = {}; s, t = far_layers(480 + 64, 146, 4, 234 + 32); o["天"], o["城"] = s.image(R), t.image(R)
-    w = K(WIDE); g = K(WIDE); g.rect(0, 0, WIDE, 270, "night", 1); V.face(w, 0, 0, WIDE, 206, 4.4, 23, w=96, fall=(-.6, .1)); V.band(w, 0, WIDE, 163, 8, 3.8, 24); V.damp(w, 0, WIDE, 201, 24, 25)
-    V.tiles(w, D_ + 21, 60, ((0, 1), (0, 1), (0, 2), (0, 1)), 1); V.tiles(w, D_ + 120, 173, ((0, 2), (0, 3), (1, 3)), 2); V.tiles(w, D_ + 284, 20, ((0, 1), (0, 2), (0, 1)), 3); V.tiles(w, D_ + 400, 173, ((1, 1), (0, 3), (0, 4)), 4)
-    V.dado(w, 0, WIDE, 206, FL2, 2.6, 26)
+    w = V.sub(V.whole(4)[0], 0, WIDE, 8); g = K(WIDE); g.rect(0, 0, WIDE, 270, "night", 1); V.tiles(w, D_ + 21, 60, ((0, 1), (0, 1), (0, 2), (0, 1)), 1); V.tiles(w, D_ + 120, 173, ((0, 2), (0, 3), (1, 3)), 2); V.tiles(w, D_ + 284, 20, ((0, 1), (0, 2), (0, 1)), 3); V.tiles(w, D_ + 400, 173, ((1, 1), (0, 3), (0, 4)), 4)
     for i in range(6): window(w, 50 + i * 124, 140 + i * 124, 0, 154, g, 3, (26, 92))
     glass = (w.k == 0) & (w.m == M["night"])
     for x, y, n in ((157, 0, 90), (281, 172, 28), (406, 0, 70), (656, 172, 30), (780, 30, 90)): V.seep(w, x, y, n, 5, x)
     V.fine(w)
-    light(w, L, .5, 1.2, .5); corners(w, .9, 190 + D_, 150); w.m[glass] = 0
-    fl = K(WIDE); V.ground(fl, 0, WIDE, FL2, 2.0, 12)
-    light(fl, L, .5, 1.1, .45)
-    m = K(WIDE); board(m, 304 + D_, 34); X = 150 + D_; m.line([(X, -2), (X, 72)], "iron", 3); m.round(m.area([(X - 12, 82), (X - 7, 75), (X + 8, 75), (X + 13, 82)]), "stone", 4, 3); m.rect(X - 13, 82, X + 14, 84, "brass", 5.6); m.put(m.disc(X + .5, 85, 5, 4) & (m.Y > 84), "lamp", 10.4, 0); m.line([(634 + D_, -2), (634 + D_, 60)], "iron", 3); lamp(m, 634 + D_, 66, 5); light(m, [LAMP, LIFT], .3, 1, .3)
+    light(w, V.lamps(4, 0, 8), *V.FACE[4]); corners(w, .9, 190 + D_, 150, end=WIDE); w.m[glass] = 0
+    fl = V.sub(V.whole(4)[1], 0, WIDE, 8)
+    light(fl, V.lamps(4, 0, 8), *V.FLOOR[4])
+    m = K(WIDE); board(m, 304 + D_, 34); X = 150 + D_; m.line([(X, -2), (X, 77)], "iron", 3); m.round(m.area([(X - 12, 82), (X - 7, 75), (X + 8, 75), (X + 13, 82)]), "stone", 4, 3); m.rect(X - 13, 82, X + 14, 84, "brass", 5.6); m.put(m.disc(X + .5, 85, 5, 4) & (m.Y > 84), "lamp", 10.4, 0); m.line([(634 + D_, -2), (634 + D_, 60)], "iron", 3); lamp(m, 634 + D_, 66, 5); light(m, [LAMP, LIFT], .3, 1, .3)
     b = K(WIDE); bench(b, 6 + D_, FL2); light(b, L, .45, 1.3, .5); w.over(m); w.over(b)
     if people:
         put_person(w, "puff", 48 + D_, FL2, L, dim=1.5, flat=.3)

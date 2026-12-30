@@ -32,7 +32,7 @@ class P:
         if len(_k) > 900: _k.clear()
         n = 0 if hang or s.who == "puff" else int(max(-3, min(3, round(s.sp.x)))); q = np.nonzero(a[..., 3].any(1))[0]; hgt = min(66, fy - q[0]); a = squash(a, fy, hgt, n) if n else a
         if beats.breath(s.who, t, s.seed) and not s.path: a = squash(a, fy, hgt, -1)
-        return a, x - 60, (y + (round(max(-1, min(1, s.sp.x * .5))) if hang else -fy))
+        return a, x - 60, (y if hang else y - fy)                 # 倒挂的那位爪子扣在铜杆上，杆不动爪子就不动
 class S:
     """整个场面。每走一帧 tick() 拍一张"""
     def __init__(s, f, view, x, people, wait, seed=0):
@@ -122,11 +122,11 @@ class S:
         s.where = "外" if s.gy < 236 and s.hin and s.view == "车" else "里"; im = s.out(); G = s.rays(); g = dup(gate(s.o)); light(g, [LAMP] + [Light(240, q.y, q.p * .5, q.r, 10, q.tint, None, 1, 60) for q in G], .35, 1.2, .5); HE.paste(im, g.image(), 0, 0)
         c = dup(base()); lp = round(max(-3, min(3, s.lp.x))); sw = round(max(-2, min(2, s.sw.x))); q = light(lamp_(sw, max(-1, lp)), [], .3, 1, .3); c.over(q); A.needle(c, 240, GT - 3, 16, s.level()); panel_(c, s.now(), s.to)
         if G:
-            k = dup(c); light(k, [Light(q.x, q.y, q.p, q.r, 8, q.tint, None, 1, 46) for q in G], .12, .9, .4); up = k.l > c.l + .2; c.l = np.where(c.k > 0, np.maximum(c.l, k.l), c.l); c.a = np.maximum(c.a, k.a * (c.k > 0)); c.q = np.maximum(c.q, k.q * (c.k > 0)); w = sum(q.p for q in G); d = c.box(G0 - 16, FL, G1 + 16, 252); c.l[d] += min(1.6, w * .5)
+            k = dup(c); light(k, [Light(q.x, q.y, q.p, q.r, 8, q.tint, None, 1, 46) for q in G], .12, .9, .4); up = k.l > c.l + .2; c.l = np.where(c.k > 0, np.maximum(c.l, k.l), c.l); c.a = np.maximum(c.a, k.a * (c.k > 0)); c.q = np.maximum(c.q, k.q * (c.k > 0)); w = sum(q.p for q in G); d = c.box(X0, FL, X1, 252); e = noise(270, 480, 11, 4, 17) * 9 + noise(270, 480, 34, 9, 18) * 8; c.l[d] += (min(1.6, w * .5) * np.clip(1 - (np.abs(c.X - 240) + e - 62) / 46, 0, 1))[d]
             X = [G0 + round((round(237 - (237 - G0 - 15) * s.o) - G0) * i / 4) for i in range(5)]; bars = np.zeros_like(d); [bars.__setitem__((slice(FL, 252), slice(x, x + 3)), True) for x in X + [477 - x for x in X]]; c.l[bars & c.box(G0, FL, G1, 252)] -= min(1.6, w * .5)
         L = [LAMP] + [Light(q.x, q.y, q.p * .55, q.r, 8, q.tint, None, 1, 46) for q in G]; hx = round(s.h.x); inn = s.where == "里" and (s.view == "车" or s.hin); hs = []
         for p in s.ps:
-            if p.at == "车": hs.append(p.sprite(round(p.x), 49 if p.who == "bat" else round(p.y), L, s.t))
+            if p.at == "车": hs.append(p.sprite(round(p.x), 46 if p.who == "bat" else round(p.y), L, s.t))
         for a, X_, Y_ in hs: m = np.zeros((270, 480), bool); ys, xs = np.nonzero(a[..., 3] > 0); ys, xs = ys + Y_, xs + X_; ok = (ys >= 0) & (ys < 270) & (xs >= 0) & (xs < 480); m[ys[ok], xs[ok]] = True; shadow(c, m & (c.Y < FL), 5 * int(np.sign(xs.mean() - LX)) if len(xs) else 5, 4, -.8)
         for p in s.ps:
             if p.at == "车" and p.who != "bat": c.shade(c.disc(p.x, FL + 3, 22 if p.who != "puff" else 11, 2.4), -1.2)
@@ -143,7 +143,8 @@ class S:
     def hall(s):
         s.where = "里"; f = s.f; c = W.lobby(f); L = W._c["HL", f]; y = s.y - s.bob.x; d = y - F[f]["y"]; im = Image.new("RGBA", (480, 270), (6, 9, 8, 255)); near = max(0, 1 - abs(d) / 150)
         if "sh" not in _g: q = K(GW, 504); bricks(q, 0, 0, GW, 504, "cloth", 2.5, 22, 10, 9, seam=.2); [vbar(q, x, 0, 504, 4, 2.6, "iron") for x in (22, 118)]; light(q, [Light(GW / 2, 250, .3, 400, 60, "a")], .3, 1, .3); _g["sh"] = q.image()
-        HE.paste(im, _g["sh"], G0, -140); g = np.array(im.crop((G0, 0, G1, 270))).astype(float); g[..., :3] *= .7 + .5 * near; im.paste(Image.fromarray(np.clip(g, 0, 255).astype(np.uint8)), (G0, 0)); HE.paste(im, inside(), G0, round(232 + d) - 200)
+        HE.paste(im, _g["sh"], G0, -140); g = np.array(im.crop((G0, 0, G1, 270))).astype(float); g[..., :3] *= .7 + .5 * near; im.paste(Image.fromarray(np.clip(g, 0, 255).astype(np.uint8)), (G0, 0)); HE.paste(im, inside(), G0, round(232 + d) - 200); t = round(232 + d) - 200
+        if t > 0: HE.paste(im, inside().crop((0, 0, GW, 1)).resize((GW, t), 0), G0, 0)                                  # 吊索：从轿厢顶梁上那几根的最上一格接着往上画，一直出到门楣里头
         if f > 2: s.tube(im, G1 - 35, F[f]["y"], True)
         IN = [Light(170, 120, 1.7 * near, 70, 34, "a")]
         if s.hin: s.hero(im, IN + L, .74)
@@ -244,7 +245,7 @@ def stills():
 if __name__ == "__main__":
     for w in sys.argv[1:]:
         if w in ("上", "下"): s = up() if w == "上" else down(); fr = [np.array(f.convert("RGB")) for f in s.fr]; pickle.dump((fr, s.log), open(SP + f"t{w}.pkl", "wb")); print(w, len(fr), "帧", round(len(fr) * DT, 1), "秒"); check(w)
-        if w == "上动": fr, _ = load("上"); gif(fr[52:-14], OUT / "往上_2到4_2倍.gif", tol=12); video(fr, OUT / "往上_整段.mp4")
+        if w == "上动": fr, _ = load("上"); gif(fr[52:-14], OUT / "往上_2到4_2倍.gif", tol=14); video(fr, OUT / "往上_整段.mp4")
         if w == "下动":
             fr, L = load("下"); go = [i for i, l in enumerate(L) if l["view"] == "车" and abs(l["v"]) > .5]; k = next(a for a, b in zip(go, go[1:]) if b - a > 20) + 8
             gif(fr[24:k], OUT / "往下_一_5到3_2倍.gif"); gif(fr[k:], OUT / "往下_二_3到2_2倍.gif"); video(fr, OUT / "往下_整段.mp4")

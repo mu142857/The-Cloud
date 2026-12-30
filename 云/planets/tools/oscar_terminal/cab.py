@@ -47,11 +47,14 @@ def back():
         for x in (a - 1, b - 2): c.round(c.disc(x + 1, 159.5, 3.6, 3.6), "brass", 4.8, 2)
     c.rect(X0, 228, X1, FL, "brass", 2.6); bevel(c, X0, 228, X1, FL, 1, False); rough(c, c.box(X0, 229, X1, FL), .7, 16, 4, 4); c.shade(c.box(X0, 226, X1, 228), -.8); [c.round(c.disc(x, 233, 1.4, 1.4), "brass", 5, 1) for x in (38, 87, 139, 343, 391, 446)]      # 踢脚铜板，几颗钉
     mirror(c, 58, 66, 124, 138, (103, 78))
+    # 顶线脚底下一根短铜杆：倒挂着坐车的人抓的。两只托座从线脚里出来，杆子插在托座里
+    c.shade(c.box(413, 54, 453, 56), -.9); hbar(c, 412, 452, 50, 3, 4.4)
+    for x in (411, 449): c.rect(x, 48, x + 4, 54, "brass", 4); bevel(c, x, 48, x + 4, 54, 1, False)
     # 门套：一直落到地板，底下一块柱脚，压住踢脚铜板的头
     for a, b in ((146, G0), (G1, 334)):
         wood(c, a, 48, b, FL, 3.8, a); bevel(c, a, 48, b, FL, 3, False, .8); wood(c, a - 2, 220, b + (2 if a > 200 else 0), FL, 3.9, a + 9); bevel(c, a - 2, 220, b, FL, 2, False, .8); c.shade(c.box(a - 3, 48, a, 220), -.8)
     c.shade(c.box(334, 52, 337, 220), -.8); wood(c, 144, 48, 336, GT, 3.9, 44, up=False); bevel(c, 144, 48, 336, GT, 3, False, .8); c.shade(c.box(146, GT, G0, GT + 2), -.9); c.shade(c.box(G1, GT, 334, GT + 2), -.9)
-    for a, b in ((G0 - 2, G0), (G1, G1 + 2)): c.rect(a, GT, b, 230, "brass", 4)
+    for a, b in ((G0 - 2, G0), (G1, G1 + 2)): c.rect(a, GT, b, FL - 1, "brass", 4)
     c.rect(G0 - 2, GT - 2, G1 + 2, GT, "brass", 4.6); A.dial_face(c, 240, GT - 3, 16)
     x, y = 340, 92; c.shade(c.box(x + 1, y + 2, x + 27, y + 62), -1.2); c.rect(x, y, x + 25, y + 60, "brass", 3.8); bevel(c, x, y, x + 25, y + 60, 2, False); rough(c, c.box(x + 2, y + 2, x + 23, y + 58), .5, 6, 8, 3); [c.rect(a, d, a + 1, d + 1, "brass", 1.8) for a in (x + 2, x + 22) for d in (y + 2, y + 57)]
     c.m[c.box(G0, GT, G1, 230)] = 0; sill(c)
@@ -63,7 +66,11 @@ def back():
     for s in (0, 1):                                                       # 导靴：四只，把厢框和导轨接起来
         for y in (34, 226): a = 9 if not s else 460; c.rect(a, y, a + 11, y + 13, "iron", 3.2); bevel(c, a, y, a + 11, y + 13, 2, False); x = 12 if not s else 468; c.round(c.disc(x, y + 6.5, 4, 5.4), "hide", 3.4, 3); c.rect(x - 1, y + 6, x + 1, y + 8, "brass", 5)
     return c
-def lamp_(dx=0, dy=0): c = K(); shade_lamp(c, LX + dx, LY + dy, drop=8 + dy + (dy > 0)); return c
+def lamp_(dx=0, dy=0):
+    """顶灯。底座钉死在顶上不动；灯罩晃到哪，吊管就从底座一格一格接到哪，管子下端插进灯罩的铜帽"""
+    c = K(); y0 = LY - 8; y1 = LY + dy; n = abs(dx) + 1; ring(c, LX + .5, y0, 11, 3, "brass", 4.6); k = K(); shade_lamp(k, LX + dx, y1, drop=0); k.m[:y1 - 1] = 0
+    for i in range(n): a, b = y0 + 3 + round((y1 - y0 - 3) * i / n), y0 + 3 + round((y1 - y0 - 3) * (i + 1) / n); x = LX - 1 + (i if dx > 0 else -i); vbar(c, x, a - (i > 0), max(a + 1, b), 3, 4.2)
+    c.over(k); return c
 def panel_(c, now, to, top=False):
     """按钮：亮黄的是正经过的那层，圈起来的是要去的那层"""
     x, y = 340, 92

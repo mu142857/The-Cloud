@@ -11,11 +11,12 @@ def thick(q):
 def grain(c, b, seed, k=1.0):
     """小色团和往下淌的淡痕：有的地方干净，有的地方旧"""
     h, w = c.h, c.w; d = noise(h, w, 46, 38, seed + 1); n = noise(h, w, 3.6, 3.0, seed + 2); v = noise(h, w, 4.6, 40, seed + 3) + noise(h, w, 2.3, 23, seed + 5) * .35; e = noise(h, w, 26, 44, seed + 4); u = np.zeros((h, w))
-    u[thick(n > .86 - np.clip(d, 0, 1) * .45)] = .5; u[thick(n < -.86 + np.clip(-d, 0, 1) * .45)] = -.5; u[v < -.72 - e * .55] -= .4; u[v > .86 - e * .3] += .3; c.l[b] += (u * k)[b]
+    u[thick(n > .86 - np.clip(d, 0, 1) * .45)] = .5; u[thick(n < -.86 + np.clip(-d, 0, 1) * .45)] = -.5; w_ = np.round(noise(h, 3, 9, 9, seed + 7)[:, 1] * 1.6).astype(int); v = v[np.arange(h)[:, None], np.clip(np.arange(w)[None] + w_[:, None], 0, w - 1)]; u[v < -.72 - e * .55] -= .4; u[v > .86 - e * .3] += .3; c.l[b] += (u * k)[b]
 def edge(h, x, r):
     """两道面的交界：几段直的折线，像剪纸，不是波浪。每 16 到 52 行拐一下，拐得不多"""
     y, q = [-9], [x + r.uniform(-3, 3)]; s = 1 if r.random() < .5 else -1
-    while y[-1] < h + 60: y.append(y[-1] + int(r.integers(14, 44))); q.append(np.clip(q[-1] + s * r.uniform(1.5, 7), x - 9, x + 9)); s = -s if r.random() < .75 else s
+    while y[-1] < h + 60:                                                  # 每一段都要真的斜过去，不许有一长截几乎是竖直的：那看着就是两块墙拼的缝
+        n = int(r.integers(14, 38)); y.append(y[-1] + n); q.append(q[-1] + s * max(n / 6, r.uniform(2.5, 7))); s = -s if r.random() < .75 else s; s = -1 if q[-1] > x + 5 else 1 if q[-1] < x - 5 else s
     return np.round(np.interp(np.arange(h), y, q))
 def face(c, x0, y0, x1, y1, l, seed=0, m="plaster", w=84, tilt=.16, fall=(-.5, .2), k=.7, step=.17, cut=None):
     """一面大墙。w 一道面多宽；tilt 面朝左朝右偏多少；fall 顶上、脚下各加多少；cut 自己定交界：((x, 右边这面朝哪、多亮), ...)，灯底下那面要正对着光"""
@@ -72,7 +73,7 @@ def dado(c, x0, x1, y0, y1, l, seed=0, brass=True, w=74):
     """磨石墙裙：几道大面，一两根石纹，隔很远一道接缝。顶上压一条石头和一根铜线"""
     b = face(c, x0, y0, x1, y1, l, seed, "marble", w, .24, (.15, -.35), 1.0, .26); r = rng(seed, 4); x = x0 + int(r.integers(20, 80))
     while x < x1 - 10:
-        c.l[y0:y1, x] -= .7; c.l[y0:y1, min(c.w - 1, x + 1)] += .4; X, d = x + r.uniform(12, 40), r.uniform(.5, 1.2)
+        c.j[y0:y1, x] = .5; c.l[y0:y1, x] -= .6; c.l[y0:y1, min(c.w - 1, x + 1)] += .5; X, d = x + r.uniform(12, 40), r.uniform(.5, 1.2)
         for y in range(y0 + 4, y1 - int(r.integers(1, 9))):
             X += d + r.uniform(-.5, .5)
             if X < x1 - 1: c.l[y, int(X)] += .5
@@ -82,7 +83,7 @@ def dado(c, x0, x1, y0, y1, l, seed=0, brass=True, w=74):
 def ground(c, x0, x1, y, l=2.2, seed=0):
     """楼面：踩亮的一条边、一根铜线，底下是磨光的石头，横着的深浅，隔很远一道接缝"""
     b = c.put(c.box(x0, y + 3, x1, c.h), "marble", l); a = noise(c.h, c.w, 58, 9, seed + 1); d = noise(c.h, c.w, 15, 4, seed + 2); c.l[b] += (np.round((a * .8 + d * .4) * 2) / 2 * .6 - (c.Y - y) / max(1, c.h - y) * .7)[b]; r = rng(seed, 4); x = x0 + int(r.integers(30, 90))
-    while x < x1: c.l[y + 4:c.h, x] -= .6; c.l[y + 4:c.h, min(c.w - 1, x + 1)] += .35; x += int(r.integers(84, 140))
+    while x < x1: c.j[y + 4:c.h, x] = .5; c.l[y + 4:c.h, x] -= .6; c.l[y + 4:c.h, min(c.w - 1, x + 1)] += .5; x += int(r.integers(84, 140))
     c.cx[b] += (noise(c.h, c.w, 13, 8, seed + 5) * 12)[b]; z = noise(3, c.w, 19, 9, seed + 7)[1]
     for i in range(2): q = c.put(c.box(x0, y + i, x1, y + i + 1), "marble", 4.8 - i * .4); c.l[q] += np.broadcast_to(z * .5, c.l.shape)[q]; c.ny[q] = -1
     c.rect(x0, y + 2, x1, y + 3, "brass", 4.6)
@@ -117,3 +118,35 @@ def jamb(c, x0, y0, x1, y1, l, seed=0, n=3):
 def fine(c):
     """画面里剩下的石头件（窗套、门圈、墙上的字）也按半档走，和墙一样细"""
     b = c.m == M["stone"]; c.m[b] = M["marble"]; grain(c, b, 77, .5)
+
+# ---- 整层一面墙 ----
+# 大厅和电梯间是同一间屋、同一面墙：在一张长画布上一次画完（大面、返潮、线脚、墙裙、楼面），两边各裁自己那段，接起来没有缝。
+# 横坐标从大厅左头算起；电梯间接在大厅右头。2 层大厅 700 长，4 层 930 长（shot1、shot2）。
+HALL = {2: 700, 4: 930}
+CUT = {2: ((36, -.4), (84, .25), (168, -.35), (262, .3), (352, -.1), (416, .5)), 4: ((8, .4), (96, .1), (178, .7), (268, -.6), (344, .1), (392, -.5)), 5: ((30, .5), (74, 0.), (158, .6), (250, -.5), (346, .05), (438, -.6))}      # 电梯间三屏的大面：交界躲开灯，灯所在的那面正对着光
+_w = {}
+def cuts(x1, w, seed):
+    r = rng(seed, 21); x, o, i = int(r.integers(10, w)), [], 0
+    while x < x1 - 30: o.append((x, float(r.uniform(.25, 1) * (1 if i % 2 else -1)))); x += int(w * r.uniform(.6, 1.45)); i += 1
+    return tuple(o)
+def whole(f, fl=238):
+    """2、4 两层的整面墙。脚下那条线在第 fl 行"""
+    if f in _w: return _w[f]
+    n = HALL[f]; c = K(n + 480, fl + 40); W_ = c.w; q = cuts(n, 84 if f == 2 else 96, 11 if f == 2 else 23) + tuple((n + x, t) for x, t in CUT[f])
+    if f == 2: face(c, 0, 0, W_, fl - 27, 4.25, 11, fall=(-.75, .1), cut=q); band(c, 0, W_, fl - 92, 8, 4.2, 13); damp(c, 0, W_, fl - 32, 28, 12); dado(c, 0, W_, fl - 27, fl, 3, 14)
+    if f == 4: face(c, 0, 0, W_, fl - 24, 4.4, 23, fall=(-.6, .1), cut=q); band(c, 0, W_, fl - 67, 8, 3.8, 24); damp(c, 0, W_, fl - 29, 24, 25); dado(c, 0, W_, fl - 24, fl, 2.6, 26)
+    g = K(W_, fl + 40); ground(g, 0, W_, fl, 2.2 if f == 2 else 2.0, 9 if f == 2 else 12); _w[f] = (c, g); return _w[f]
+def sub(c, x0, x1, y0=0, h=270):
+    """裁一段下来"""
+    o = K(x1 - x0, h); n = min(h, c.h - y0)
+    for k in ("m", "l", "q", "a", "nx", "ny", "k", "j"): getattr(o, k)[:n] = getattr(c, k)[y0:y0 + n, x0:x1]
+    o.cx[:n] = c.cx[y0:y0 + n, x0:x1] - x0; o.cy[:n] = c.cy[y0:y0 + n, x0:x1] - y0; return o
+# 两边共用的灯单，横坐标从大厅左头算起、竖坐标按楼面在 238 行：哪边打墙、打地都用全套，交界两边才是同一格颜色
+LAMPS = {2: [Light(418, 118, 1.5, 46, 22, "a"), Light(612, 118, 1.2, 46, 22, "a"), Light(822, 118, 1.9, 48, 22, "a"), Light(940, 60, .8, 60, 20, "a", None, 1, 40), Light(1200, 118, 2.6, 90, 40, "q")]}
+def share(f, near):
+    """4 层大厅的灯在 shot2 里，用到时登记进来"""
+    LAMPS[f] = near; return near
+def lamps(f, x0=0, y0=0):
+    if f == 4 and 4 not in LAMPS: from . import shot2
+    return [Light(g.x - x0, g.y - y0, g.p, g.r, g.z, g.tint, g.cone, g.spill, g.wide) for g in LAMPS[f]]
+FACE = {2: (.55, 1.3, .6), 4: (.5, 1.2, .5), 5: (.5, 1.3, .5)}; FLOOR = {2: (.5, 1.1, .45), 4: (.5, 1.1, .45), 5: (.5, 1.3, .5)}      # 墙、楼面各吃多少光，一层一套

@@ -52,7 +52,7 @@ def seen_check(fr):
 if __name__ == "__main__":
     fr = walk(); ims = [im for _, im in fr]; pal = Image.new("RGB", (480 * 4, 270)); [pal.paste(ims[int(i * (len(ims) - 1) / 3)], (i * 480, 0)) for i in range(4)]; pal = pal.quantize(255, dither=0)
     q = [im.quantize(palette=pal, dither=0) for im in ims]; q[0].save(OUT / "二_走动预览.gif", save_all=True, append_images=q[1:], duration=40, loop=0, optimize=False)
-    big = [im.resize((960, 540), 0) for im in q]; big[0].save(OUT / "二_走动预览_2倍.gif", save_all=True, append_images=big[1:], duration=40, loop=0, optimize=False)
+    from .trip import gif; gif([np.array(im) for im in ims[::2]], OUT / "二_走动预览_2倍.gif", ms=80, tol=8)      # 2 倍的隔一帧取一张，压在 5 MB 里；整段流畅的看 1 倍
     pick = [0, len(fr) // 3, len(fr) * 6 // 11, len(fr) - 1]; o = Image.new("RGB", (966, 588), (16, 16, 18)); d = ImageDraw.Draw(o); d.fontmode = "1"
     for i, k in enumerate(pick): x, y = i % 2 * 486, i // 2 * 294; d.text((x + 4, y + 4), f"镜头 {fr[k][0]}", font=FT, fill=(226, 222, 204)); o.paste(ims[k], (x, y + 24))
     o.save(OUT / "二_走动_几个机位.png"); bad, t = math_check(); print(len(fr), "帧，镜头", fr[0][0], "到", fr[-1][0]); print("算出来每层是墙的几倍", t); print("画面里量出来（量了几对，几倍，反着的几对）", seen_check(fr)); print("\n".join(bad) or "没有反着走的，没有比前面快的，没有跳的")
