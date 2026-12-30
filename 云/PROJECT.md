@@ -58,6 +58,16 @@
 
 ## 5. 改动记录（新的写在最上面）
 
+### 2026-12-30 · Claude · 星际折跃站：改六处画面，写好场景和电梯（跑过无窗口，画面没在游戏里看过）
+- 画面六处：4 层吊绳接直、招牌「回」字和全站中文字重写、1 层线路图换成真的四站、5 层帘子重画（挂帘子的杆子后来又补过，原来和墙同色看不见）、前景大圆柱从四根减到两根、接机牌留白。图在 `docs/奥斯卡折跃站/整层/`。
+- 场景 `planets/scenes/oscar_terminal.tscn`，脚本 `planets/scripts/oscar_terminal/`，图 `planets/art/oscar/terminal/`，数据 `planets/data/oscar_terminal.json`、`oscar_terminal_talk.json`（台词，全空）。导出脚本 `planets/tools/oscar_terminal/export.py`。
+- 查过：`--lift_check` 六层两两 30 对都到，位置和离线预览对得上，空台词不出提示。地铁、开发地图、砂岩星都没接，写在 [接线](planets/docs/奥斯卡折跃站_接线.md)，末尾有六条请实拍。
+
+### 2026-12-30 · Claude · 星际折跃站：六层整层铺完（离线图，等复查，没进游戏）
+- 六层各一张定好的画面（1 倍、4 倍）、每层一段走动预览、一张整栋长图，都在 `docs/奥斯卡折跃站/整层/`。层次、倍率、每层总宽写在同目录上一级的 `说明.md`。
+- 新脚本在 `planets/tools/oscar_terminal/`：`halls.py`（整层）、`fit.py`（新家什）、`stills.py`、`stroll.py`、`whole.py`。`walls.py` 的 `face()` 加了 `wave`，`shot1.py` 的 `hall()` 加了 `hero`，默认值下画面和以前逐像素一样。
+- 查过：视差每层固定倍率、不反着走；拼缝标红在 `整层/拼缝/`。没跑 Godot，没提交。场景、电梯、入口还没写。
+
 ### 2026-12-30 · Claude · 奥斯卡地铁路程加长，越开越快，窗外糊成横条
 - 相邻两站 32 秒，隔一站 42 秒，中间那站冲过去不停。成片、速度图、亮度曲线在 `docs/奥斯卡地铁/越开越快/`。
 - 停稳那一屏和原来 0 格不同，离线比的。脚本无窗口跑完六个方向没报错，别的会话在游戏里坐过两趟。细节见 [planets/PROJECT.md](planets/PROJECT.md) 改动记录。

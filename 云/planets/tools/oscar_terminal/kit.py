@@ -146,14 +146,19 @@ def light(c, L, face=.55, side=1.35, tint=.62, sky=.5, cap=None):
         c.l[on] += d[on]; v = np.clip(np.clip(f, 0, 1.3) * e * tint, 0, .8); T = c.q if g.tint == "q" else c.a; T[on] = np.maximum(T, v)[on]
     return c
 FONT = ROOT / "fonts/PixelFont_ui.ttf"
+def hanzi(q, _c={}):
+    """汉字。字库是按 14 号一格一像素画的，别的字号一缩笔画就糊在一起、断开。放大八倍再在每格正中取一点，取到的就是原来那 11×11 格"""
+    if q not in _c: f = ImageFont.truetype(str(FONT), 112); im = Image.new("1", (112, 144)); d = ImageDraw.Draw(im); d.fontmode = "1"; d.text((0, 0), q, fill=1, font=f); a = np.array(im); oy, ox = f.getbbox(q)[1] % 8, f.getbbox(q)[0] % 8; a = a[oy + 4::8, ox + 4::8]; r, u = np.nonzero(a.any(1))[0], np.nonzero(a.any(0))[0]; _c[q] = a[r[0]:r[-1] + 1, u[0]:u[-1] + 1].copy()
+    if q == "回" and _c[q].shape[0] == 11: a = _c[q]; m = a.shape[1] // 2; a[:] = True; a[1:9, 2:-2] = False; a[2:8, m - 2:m + 3] = True; a[3:7, m - 1:m + 2] = False                     # 字库里的回，里面那个口底下缺一格，像开口的 C
+    return _c[q]
 def words(c, s, x, y, m="brass", l=8, size=12, gap=2, k=.4, align="m", deep=-2.2):
-    f = ImageFont.truetype(str(FONT), size); w = [int(f.getlength(q)) for q in s]; W = sum(w) + gap * (len(s) - 1); X = round(x - W / 2) if align == "m" else x
+    f = ImageFont.truetype(str(FONT), size); w = [12 if q > "一" else int(f.getlength(q)) for q in s]; W = sum(w) + gap * (len(s) - 1); X = round(x - W / 2) if align == "m" else x
     for q, v in zip(s, w):
         im = Image.new("1", (c.w, c.h)); d = ImageDraw.Draw(im); d.fontmode = "1"; d.text((X, y), "E" if q == "É" else q, fill=1, font=f); b = np.array(im)
         if q == "É": t = np.nonzero(b.any(1))[0][0]; u = np.nonzero(b.any(0))[0]; z = (u[0] + u[-1]) // 2; b[t - 2, z:z + 2] = True; b[t - 3, z + 1:z + 3] = True       # 字库里的尖音符糊成一横，自己点
         if q == "I" and b.any(): r = np.nonzero(b.any(1))[0]; u = np.nonzero(b.any(0))[0][-1]; b[[r[0], r[-1]], u + 1] = True                     # 字库里的 I 只有左半边衬线
         if q == "%": r = np.nonzero(b.any(1))[0]; u = np.nonzero(b.any(0))[0]; t0, u0 = r[0], u[0]; b[:] = False; b[t0:t0 + 3, u0:u0 + 3] = True; b[t0 + 1, u0 + 1] = False; b[t0 + 5:t0 + 8, u0 + 5:u0 + 8] = True; b[t0 + 6, u0 + 6] = False; [b.__setitem__((t0 + 7 - i, slice(u0 + i, u0 + i + 2)), True) for i in range(1, 7)]      # 字库的百分号糊成一团，重写
-        if q == "莫" and b.any() and size == 12: r = np.nonzero(b.any(1))[0][0]; u = np.nonzero(b.any(0))[0][0]; b[r - 1, [u + 2, u + 3, u + 6, u + 7]] = True     # 草字头缺了上半截竖
+        if q > "一": g = hanzi(q); r = np.nonzero(b.any(1))[0]; b[:] = False; g = g[:, max(0, -X):]; t0 = y + 1 + (11 - g.shape[0]) // 2; u0 = max(0, X + (11 - g.shape[1]) // 2); z = b[t0:t0 + g.shape[0], u0:u0 + g.shape[1]]; z[:] = g[:z.shape[0], :z.shape[1]]
         if deep: c.shade(np.roll(b, (1, 1), (0, 1)) & ~b, deep)
         c.put(b, m, l, k); X += v + gap
     return W

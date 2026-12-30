@@ -62,9 +62,9 @@ def put_person(c, who, x, y, L, flip=False, upend=False, dim=0, flat=0, **o):
     if upend: p.upend()
     p.l -= dim; p.cx += x - 60; p.cy += y - 108; light(p, L, .42, 1.3, .55, .45); p.cx -= x - 60; p.cy -= y - 108; merge(p, flat, 0) if flat else None; c.over(p, x - 60, y - 108); return f
 _h = {}
-def hall(R=None, people=True, k=1.0, falling=True):
-    """整间，700×278。falling=False：机器正空着，没人掉下来（坐电梯那段用）"""
-    key = (id(R), people, k, falling)
+def hall(R=None, people=True, k=1.0, falling=True, hero=True):
+    """整间，700×278。hero=False：主角自己在厅里走，中间掉的换成铜壶。falling=False：机器正空着，没人掉下来（坐电梯那段用）"""
+    key = (id(R), people, k, falling, hero)
     if key in _h: return _h[key]
     K = lambda w=W1, h=H1: Canvas(w, h); L = lamps(k); c = back(); G = lamps(k); G[0].soft = True; [setattr(g, "end", W1) for g in G]; light(c, G + V.lamps(2), *V.FACE[2]); c_ = c.cx > 384; corners(c, 1.1, MX, end=W1); c_ &= c.m == M["plaster"]; c.l[c_] = np.maximum(c.l, 1.4)[c_]; beam(c, .8 * k)
     # 后头掉着的：毛牛只来得及露出下半身，石头人已经倒插在行李里
@@ -83,13 +83,14 @@ def hall(R=None, people=True, k=1.0, falling=True):
     s = K()
     for x, y, W_, H_, a, mt, sd, kd in ((112, 180, 26, 17, .7, "red", 1, "箱"), (204, 180, 24, 15, -.5, "teal", 6, "箱"), (344, 168, 20, 13, 1.1, "ochre", 2, "布")) if falling else (): q = K(); bag(q, x, y, W_, H_, a, mt, 4.6, sd, kd); light(q, L, .4, 1.35, .5); s.over(q)
     if fall: put_person(s, "hermit", 314, 206, L, upend=True)
+    if fall and not hero: put_person(s, "kettle", 226, 190, L, upend=True)      # 主角在走的时候，中间掉的是别人
     
     q = K(); receipt_box(q, 350, FL); tape(q, [(350, FL - 22), (347, FL - 12), (338, FL - 7), (330, FL - 9), (324, FL - 3), (338, FL - 2), (360, FL - 3), (378, FL - 1)], 5); light(q, L + [WARM], .45, 1.3, .5); s.over(q); q = K(); left_luggage(q, L); light(q, L + [WARM, WARM2], .45, 1.2, .5); s.over(q)
     if people: put_person(s, "pangolin", 424, FL, L + [WARM], True, shout=True)
     lm = K(); V.sconce(lm, 417, 117, 1); V.sconce(lm, 606, 117, -1); light(lm, [WARM, WARM2], .3, 1, .3)
     for o in (g, h, fl, s, lm): c.over(o)
     im = c.image(R); 
-    if fall: H, (hx, hy) = HE.falling(); HE.paste(im, HE.lit(H, L, 232 - hx, 149 - hy, .7), 232 - hx, 149 - hy)
+    if fall and hero: H, (hx, hy) = HE.falling(); HE.paste(im, HE.lit(H, L, 232 - hx, 149 - hy, .7), 232 - hx, 149 - hy)
     T = (40, 84, 74); a = reflect(np.array(im), FL + 3, H1, [(146, 2, .4, T, 20), (163, 4, .5, T, 27), (188, 3, .55, T, 24), (209, 6, .75, T, 40), (231, 8, .95, T, 46), (252, 4, .7, T, 36), (274, 5, .55, T, 29), (303, 3, .4, T, 21), (414, 3, .5, (84, 58, 22), 22), (603, 3, .4, (84, 58, 22), 18)], .16); im = Image.fromarray(a); _h[key] = im; return im
 def draw(R=None, people=True, k=1.0):
     L = lamps(k); im = hall(R, people, k).crop((0, 0, 480, 270)); n = K(); trolley(n, -34, 272, 1.2); light(n, L, .05, .7, .35, .3); im.alpha_composite(n.image(R)); return motes(im, L)

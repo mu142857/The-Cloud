@@ -20,6 +20,11 @@ def board(c, x, y, s="3071"):
     """前面还有几个人：一个小人、四个翻牌。不用字"""
     w = 82; [c.rect(x + q, -2, x + q + 1, y, "iron", 3) for q in (8, w - 9)]; c.rect(x, y, x + w, y + 24, "iron", 2); c.rect(x, y, x + w, y + 1, "brass", 5); c.rect(x, y + 23, x + w, y + 24, "brass", 3.4); c.put(c.disc(x + 9.5, y + 8, 2.6, 2.8), "bone", 6, .3); c.put(c.blob([(x + 5, y + 19), (x + 5, y + 14), (x + 9, y + 11.4), (x + 14, y + 14), (x + 14, y + 19)]), "bone", 6, .3)
     for i, q in enumerate(s): X = x + 19 + i * 15; c.rect(X, y + 4, X + 13, y + 20, "iron", .8); words(c, q, X + 7, y + 4, "bone", 7, 14, 0, .3, "m", 0); c.rect(X, y + 12, X + 13, y + 13, "iron", 1.4)
+SIGN = None                                                               # 接机牌上写谁。名字没定，牌面空着；游戏里由 names.gd 写上去，这里给 ("中文", "ABC") 就能预览
+SIGN_AT = (150 + D_ + 8, FL2 - 108 + 4)                                    # 名字写在哪：正中一列、第一行的顶
+def written(c, two):
+    if not two: return
+    t = K(c.w, c.h); [words(t, q, SIGN_AT[0], SIGN_AT[1] + i * 13, "bone", 1.4 + i * .6, 12, (6, 2)[i], .2, "m", 0) for i, q in enumerate(two)]; c.shade(np.roll(t.m > 0, 1, 1), -1.4); c.over(t)
 _c = {}
 def layers(R=None, people=True):
     k = (id(R), people)
@@ -39,7 +44,7 @@ def layers(R=None, people=True):
         put_person(w, "puff", 48 + D_, FL2, L, dim=1.5, flat=.3)
         for n, x, f, d in (("kettle", 598, .3, 1.0), ("snail", 560, .4, 1.4), ("cactus", 524, .6, 1.9)) + QUEUE: put_person(fl, n, x + D_, FL2, L, dim=d, flat=f)
         put_person(fl, "angler", 326 + D_, FL2, L, dim=.3); put_person(fl, "hermit", 280 + D_, FL2, L, dim=.2)
-        put_person(fl, "sloth", X, FL2, L); t = K(WIDE); words(t, "莫里", X + 8, FL2 - 108 + 4, "bone", 1.4, 12, 6, .2, "m", 0); words(t, "MORI", X + 8, FL2 - 108 + 17, "bone", 2, 12, 2, .2, "m", 0); fl.shade(np.roll(t.m > 0, 1, 1), -1.4); fl.over(t)
+        put_person(fl, "sloth", X, FL2, L); written(fl, SIGN)
     w.over(fl); o["墙"] = w.image(R)
     a = np.zeros((270, WIDE, 4), np.uint8); q = glass & (((w.X + w.Y * .8) % 97) < 9); a[q] = (150, 190, 170, 16); o["反光"] = Image.fromarray(a)      # 玻璃上那道斜光长在窗上，跟墙走
     n = K(PAD["前"] + 480 + 150); column(n, 34, -4, 274, 50, 1.4, cap=False, base=False, band=(52, 58)); trolley(n, 378 + PAD["前"], 284, 1.8, seed=5); light(n, [Light(150 + PAD["前"], 84, 2.3, 60, 24, "a", 1.3, .22), Light(200 + PAD["前"], -60, .34, 160, 80, "q")], .1, 1.1, .3, .9); o["前"] = n.image(R); _c[k] = o; return o

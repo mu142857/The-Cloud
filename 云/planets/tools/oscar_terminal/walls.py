@@ -18,8 +18,8 @@ def edge(h, x, r):
     while y[-1] < h + 60:                                                  # 每一段都要真的斜过去，不许有一长截几乎是竖直的：那看着就是两块墙拼的缝
         n = int(r.integers(14, 38)); y.append(y[-1] + n); q.append(q[-1] + s * max(n / 6, r.uniform(2.5, 7))); s = -s if r.random() < .75 else s; s = -1 if q[-1] > x + 5 else 1 if q[-1] < x - 5 else s
     return np.round(np.interp(np.arange(h), y, q))
-def face(c, x0, y0, x1, y1, l, seed=0, m="plaster", w=84, tilt=.16, fall=(-.5, .2), k=.7, step=.17, cut=None):
-    """一面大墙。w 一道面多宽；tilt 面朝左朝右偏多少；fall 顶上、脚下各加多少；cut 自己定交界：((x, 右边这面朝哪、多亮), ...)，灯底下那面要正对着光"""
+def face(c, x0, y0, x1, y1, l, seed=0, m="plaster", w=84, tilt=.16, fall=(-.5, .2), k=.7, step=.17, cut=None, wave=0):
+    """一面大墙。w 一道面多宽；tilt 面朝左朝右偏多少；fall 顶上、脚下各加多少；cut 自己定交界：((x, 右边这面朝哪、多亮), ...)，灯底下那面要正对着光；wave 上下变暗的那几档边界起伏多少行（0 是一条平线）"""
     r = rng(seed, x0, 5); b = c.put(c.box(x0, y0, x1, y1), m, l); big = noise(c.h, c.w, 88, 70, seed + 9); xs, x = [], x0 - int(r.integers(0, w // 2))
     while x < x1 + w: xs.append(x); x += int(w * r.uniform(.6, 1.45))
     g = np.zeros((c.h, c.w), int); E = []
@@ -28,7 +28,8 @@ def face(c, x0, y0, x1, y1, l, seed=0, m="plaster", w=84, tilt=.16, fall=(-.5, .
     t = np.array([r.uniform(.25, 1) for _ in range(len(xs) + 2)]) * np.where(np.arange(len(xs) + 2) % 2, 1, -1)
     if cut: t = np.array([0.] + [q for _, q in cut] + [0.])
     c.nx[b] = (t[g] * tilt)[b]
-    c.l[b] += (big * .3 + t[g] * step + fall[0] + (fall[1] - fall[0]) * np.clip((c.Y - y0) / max(1, y1 - y0), 0, 1))[b]
+    Y = c.Y + noise(c.h, c.w, 34, 40, seed + 21) * wave if wave else c.Y
+    c.l[b] += (big * .3 + t[g] * step + fall[0] + (fall[1] - fall[0]) * np.clip((Y - y0) / max(1, y1 - y0), 0, 1))[b]
     for i, e in enumerate(E):
         q = noise(c.h, 3, 9, 19, seed * 41 + i)[:, 1]
         for y in range(max(0, y0), min(c.h, y1)):
