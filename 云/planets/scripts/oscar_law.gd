@@ -246,7 +246,7 @@ func _draw_wall() -> void:
 	wall.draw_texture(pieces.office_notice,Vector2(NOTICE-12.0,168))
 	wall.draw_texture(pieces.gate_east,Vector2(1150,36))
 	var font := UITheme.font()
-	var nameplate := I18n.row_text(["Legal Metro","法务部地铁","Métro Droit"])      # 两个口都能进站，写一样的
+	var nameplate := I18n.row_text(["Law St Metro","法务街地铁","M° Avocats"])      # 两个口都能进站，写一样的。铜牌只有 82 宽，英法文用短的
 	for x: float in [WEST,EAST]:
 		wall.draw_string(font,Vector2(x-45,91),nameplate,HORIZONTAL_ALIGNMENT_CENTER,90,14,Color("857249"))
 	for line: Array in [

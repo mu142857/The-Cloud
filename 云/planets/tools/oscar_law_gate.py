@@ -367,9 +367,10 @@ def export():
 
 DOC = ROOT / "docs/奥斯卡法务部"
 KIOSKS, READERS, PRINT = (264, 1194), (36, 1426), 1276
+NAME = ("Law St Metro", "法务街地铁", "M° Avocats")     # 门头的字，和 oscar_law.gd 一样；铜牌两颗钉子之间只有 71 格
 
 
-def street(cam, wide=480, mode="new", hx=None, left=False, hy=228, inside=False, lawyer=None, near=True, hot=False, walker=None, look=None, vig=True, crowd=True, clock=0.0, rows=(16, 12), door=0, who=None):
+def street(cam, wide=480, mode="new", hx=None, left=False, hy=228, inside=False, lawyer=None, near=True, hot=False, walker=None, look=None, vig=True, crowd=True, clock=0.0, rows=(16, 12), door=0, who=None, lang=1):
     """一屏或者一长条。cam 是左沿的世界 x；look 是远景按哪个镜头错开。mode：none 原来的街，old 旧亭子，new 这一版。"""
     import oscar_metro_preview as mp
     look = cam if look is None else look; o = np.zeros((310, wide, 3)); C = "art/city/"; L = "planets/art/oscar/law/"
@@ -412,7 +413,7 @@ def street(cam, wide=480, mode="new", hx=None, left=False, hy=228, inside=False,
             f = 5 if hot and hx is not None and abs(hx - x) < 80 else 1; put((mp.pic("kiosk_law") if mode == "old" else mp.pic(L + "kiosk_wall.png"))[:, f * 52:f * 52 + 52], x - 26, y - 78)
     def name(col):
         for gx in (WEST, EAST):
-            q = np.zeros((270, 480, 3)); mp.text(q, "法务部地铁", 0, 0, 90, col, 1); m = (q.sum(-1) > 0)[:20, :90]; put(np.dstack([np.where(m[..., None], np.array(mp.hexc(col)), 0), m * 255]), gx - 45, 79 if mode == "old" else 80)
+            q = np.zeros((270, 480, 3)); mp.text(q, NAME[lang], 0, 0, 90, col, 1); m = (q.sum(-1) > 0)[:20, :90]; put(np.dstack([np.where(m[..., None], np.array(mp.hexc(col)), 0), m * 255]), gx - 45, 79 if mode == "old" else 80)
     if mode == "new":
         for n, x0 in (("gate_west_in", span(WEST, -1)[0]), ("gate_east_in", span(EAST, 1)[0])): put(mp.pic(L + n + ".png"), x0, TOP)
         put(mp.pic(L + "office_in.png"), DOOR[0], DOOR[1]); put(mp.pic(L + "office_door.png")[:, door * 50:door * 50 + 50], DOOR[0], DOOR[1])
@@ -420,7 +421,7 @@ def street(cam, wide=480, mode="new", hx=None, left=False, hy=228, inside=False,
             x, y, way = walker; t = mp.pic(C + "hood_90.png")[180:270, 66:132][:, ::way].astype(float); g = t[..., :1]; put(np.dstack([np.where(g > 248, 58, 8 + np.clip((g - 30) / 146, 0, 1) * 20) * np.array([.92, 1.0, 1.0]), t[..., 3]]), x - 33, y - 89)
         if inside: me(hy)
         for n, (x0, _) in PIECES.items(): put(mp.pic(L + n + ".png"), x0, TOP)
-        name("#857249"); plate(put); tools(219)
+        name("#857249"); plate(put, lang); tools(219)
     if crowd: people(90, 66, 90, 223, -1, rows[0], 11, **ramp[0]); people(100, 72, 100, 226, 1, rows[1], 14, **ramp[1])
     rain(640, 43, 228, 9, .27, True)
     if mode == "old":

@@ -13,9 +13,9 @@ const SCENES := {
 }
 const NAMES := {
 	"terminal": ["Star Terminal", "折跃站", "Terminal stellaire"],
-	"central": ["Commerce District", "商业城", "Centre commercial"],
+	"central": ["Financial Street", "金融街", "Rue de la Finance"],
 	"visit": ["Visiting Hall", "探监区", "Parloir"],
-	"law": ["Legal", "法务部", "Service juridique"],
+	"law": ["Law Street", "法务街", "Rue des Avocats"],
 }
 ## docs/奥斯卡总站.md 的试价表，双向一个价。
 const PRICES := {

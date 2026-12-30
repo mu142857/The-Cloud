@@ -22,8 +22,8 @@ M = ROOT / "planets/art/oscar/metro"
 DOC = ROOT / "docs/奥斯卡地铁"
 D = json.loads((M / "ride.json").read_text())
 FONT = ImageFont.truetype(str(ROOT / "fonts/PixelFont_ui.ttf"), 14)
-NAMES = dict(terminal=("Star Terminal", "折跃站", "Terminal stellaire"), central=("Commerce District", "商业城", "Centre commercial"),
-             visit=("Visiting Hall", "探监区", "Parloir"), law=("Legal", "法务部", "Service juridique"))
+NAMES = dict(terminal=("Star Terminal", "折跃站", "Terminal stellaire"), central=("Financial Street", "金融街", "Rue de la Finance"),
+             visit=("Visiting Hall", "探监区", "Parloir"), law=("Law Street", "法务街", "Rue des Avocats"))
 _c = {}
 
 
@@ -404,6 +404,16 @@ def machine():
     grid(p, 2, 2).save(DOC / "售票机_法文.png")
 
 
+def names():
+    """站名改了以后，三种语言各看一遍：线路图、站台和车里的站牌、法务街两个地铁口的门头。每行中、英、法。"""
+    import oscar_law_gate as gate
+    T = D["total"]; zh_en_fr = (1, 0, 2); py = lambda a: Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+    grid([panel(f, p, lang=q) for f, p in (("central", "law"), ("law", None), ("visit", "central")) for q in zh_en_fr], 3, 2).save(DOC / "改名_线路图.png")
+    ims = [frame(a, b, t, lang=q, hx=346) for a, b, t in (("visit", "central", 7.7), ("visit", "central", T), ("central", "law", 7.7), ("central", "law", T)) for q in zh_en_fr]
+    grid(ims, 3, 2).save(DOC / "改名_站牌.png")
+    grid([py(gate.street(c, mode="new", lang=q)) for c in (0, 960) for q in zh_en_fr], 3, 2).save(DOC / "改名_法务街门头.png")
+
+
 KIOSKS = (264, 1194)                          # 法务部两台售票机、两个读卡器站在哪：和 oscar_law.gd 一样
 READERS = (36, 1426)
 
@@ -428,7 +438,7 @@ def street(cam, hx, left=False, lawyer=None, glow=False, hy=228, inside=False, c
     for n, k in (("sky", 0), ("ridge", .06), ("far", .18), ("midfar", .38), ("mid", .62), ("main", 1)): lay(n, k)
     crowd(90, 66, 90, 223, -1, 16, 11, (.012, .02, .024), (.169, .18, .192), (.294, .302, .318)); crowd(100, 72, 100, 226, 1, 12, 14, (0, .004, .004), (.212, .22, .235), (.447, .459, .475))
     L = "planets/art/oscar/law/"
-    for gx, name in ((92, "法务部地铁"), (1370, "法务部地铁")):
+    for gx, name in ((92, "法务街地铁"), (1370, "法务街地铁")):
         way = 1 if gx > 720 else -1; put(pic(L + "gate_room.png")[:, ::way], gx - 68, 59)
         if inside and abs(hx - gx) < 80:
             v = np.zeros((270, 480, 3)); v[:] = o[:270]; hero(v, hx - cam, hy, left=left, floor=hy, mul=(.6, .63, .6)); o[:270] = v
@@ -502,6 +512,7 @@ if __name__ == "__main__":
     if "sheet" in todo: sheet()
     if "both" in todo: both()
     if "panel" in todo: machine()
+    if "names" in todo: names()
     if "gif" in todo: gif(); gif("law", "central", "窗外_预览_往左")
     if "law" in todo: law()
     if "thumb" in todo: frame("visit", "central", 7.4, seat=310, ui=False).save(ROOT / "art/dev_warp/home__oscar_metro.png")

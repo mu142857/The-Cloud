@@ -48,7 +48,7 @@ const STOPS := {
 }
 const NAMES := {
 	"visit": ["Visiting Hall", "探监区", "Parloir"],
-	"central": ["Commerce District", "商业城", "Centre commercial"],
+	"central": ["Financial Street", "金融街", "Rue de la Finance"],
 	"desk": ["Visitor check-in", "探监登记", "Accueil du parloir"],
 	"ticket": ["Ticket dispenser", "取号机", "Distributeur de tickets"],
 	"flowers": ["Flowers", "长椅上的花", "Bouquet sur le banc"],

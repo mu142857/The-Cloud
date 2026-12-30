@@ -657,7 +657,7 @@ def scene(hx=190, hy=218, people=True, left=False):
     img = np.zeros((H, W, 3))
     far, near = city(); img[:] = far[..., :3]; gold(img); k = near[..., 3] > 0; img[k] = near[k][:, :3]; glints(img); floor().onto(img)
     h = hall(); sign(h); lamp(h, 531); h.moved().onto(img)
-    text(img, "02", 355 + K, 34, rgb("#d9a859")); text(img, "商业城", 423 + K, 33, rgb("#efc680"))
+    text(img, "02", 355 + K, 34, rgb("#d9a859")); text(img, "金融街", 423 + K, 33, rgb("#efc680"))
     numbers(img)
     img[11:85, 231 + K:238 + K] *= .66
     train(img, 174 + K)
