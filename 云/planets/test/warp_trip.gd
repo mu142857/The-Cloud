@@ -94,11 +94,22 @@ func run() -> void:
 	await stand(m, 40.0)
 	ok(not m.near(), "站远了不出提示")
 	await stand(m, 5.0)
-	main.player.brim = true
-	ok(not m.near(), "端着面不出提示")
+	var bowl: Node = main.area.get_node("一碗热面")
+	bowl.mem["sec"] = 0.0
+	await f(3)
+	ok(main.player.brim and not m.near(), "端着面不出提示")
 	await press("interact")
-	ok(m.state == "" and main.player.brim, "端着面按 E 没反应，面还在")
-	main.player.brim = false
+	ok(m.state == "" and main.player.brim and bowl.holding(), "端着面按 E 没反应，面还在")
+	bowl.mem.erase("sec")
+	await f(3)
+	var guards: Array = main.patrols.filter(func(o): return is_instance_valid(o))
+	print("这一带的看守、警察 ", guards.size())
+	ok(m.near(), "没人追的时候有提示")
+	if not guards.is_empty():
+		var was_state: int = guards[0].state
+		guards[0].state = guards[0].CHASING
+		ok(not m.near(), "有人在追不出提示")
+		guards[0].state = was_state
 	main.busy = true
 	ok(not m.near(), "忙着的时候不出提示")
 	main.busy = false
@@ -115,6 +126,17 @@ func run() -> void:
 	ok(await until(func(): return m.state == "", 10.0), "打不开就退回来")
 	ok(here() == TOWN and main.player.visible and not main.busy and not main.player.frozen and main.player.position.distance_to(was) < 20.0 and not has_meta(&"oscar_terminal_entry"), "人留在原地，标记没写")
 	m.there = m.THERE
+	# 换一份有包、有钱、睡过一觉、傍晚的档，重开一次再走
+	main.eco.new_game("canyon", {"coin": 3, "clay_bowl": 1})
+	main.memory["slept"] = 1
+	main.memory["day"] = 3
+	main.save_game()
+	change_scene_to_file(TOWN)
+	await f(5)
+	await until(func(): return machine() != null, 20.0)
+	await f(30)
+	ok(current_scene.light_part() == "evening" and current_scene.eco.count("clay_bowl") == 1, "这份档是傍晚，包里有东西")
+	ok(machine()._pic["灯"].visible, "傍晚壁灯亮着")
 	var disk: Dictionary = await go("第一趟")
 	await back("第一趟回来", disk)
 	disk = await go("第二趟")

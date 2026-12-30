@@ -58,6 +58,9 @@
 
 ## 5. 改动记录（新的写在最上面）
 
+### 2026-12-30 · Claude · 砂岩星晒场加了一台折跃机，通奥斯卡星折跃站（无窗口真跑过，没提交）
+- 走到晒场最西头的机器前按 E 就去，从那头回来也落在这台机器前。细节和没验证的地方见 [planets/PROJECT.md](planets/PROJECT.md) 改动记录。
+
 ### 2026-12-30 · Claude · 奥斯卡地铁：开往折跃站时看得见塔了（没开 Godot，没提交）
 - 实拍打回：塔被窗间柱和扶手杆挡住。塔重画成小而远的一座（`tower.png`、`tower_halo.png`），塔头收进长椅后面那扇窗，站门口和坐最靠门的椅子都看得全；附近的楼矮一截，前面留出楼缝。
 - 数在 `planets/tools/oscar_metro_terminal.py`；`planets/scripts/oscar_metro/outside.gd` 加了「楼往下沉几行」，别的站没有这个数，画面不变。
@@ -80,9 +83,6 @@
 
 ### 2026-12-30 · Claude · 奥斯卡星际折跃站接通：地铁站台、6 层回砂岩星、开发地图（还没真跑，没提交）
 - 图在 [docs/奥斯卡折跃站/站台](docs/奥斯卡折跃站/站台/)。`data/dev_warp.json` 里折跃站展开成六层加站台，`scripts/dev_warp.gd` 改一行。细节和没验证的地方见 [planets/PROJECT.md](planets/PROJECT.md) 改动记录。
-
-### 2026-12-30 · Claude · 砂岩星晒场加了一台折跃机，通奥斯卡星折跃站（还没真跑，没提交）
-- 走到晒场最西头的机器前按 E 就去，从那头回来也落在这台机器前。细节和没验证的地方见 [planets/PROJECT.md](planets/PROJECT.md) 改动记录。
 
 ### 2026-12-30 · Claude · 星际折跃站：实拍打回的三处改好（只跑过无窗口，没提交）
 - 从接收机掉下来翻出行李山：触手不再拉成棍、切平、没脚。只改了 `planets/scripts/oscar_terminal/`，主角共用的 `hero.gd` 没动。逐帧图在 `docs/奥斯卡折跃站/整层/`。

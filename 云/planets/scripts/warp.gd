@@ -15,7 +15,7 @@ const UP := 8                                    # 光幕：0～7 升，8～11 �
 const HOLD := 12
 const END := 20
 const REST := 5.0                                # 平时隔几秒亮一回
-const STEP_OUT := 20.0                           # 回来往前跌多远
+const STEP_OUT := 14.0                           # 回来往前跌多远
 
 var area: Node2D
 var main: Node

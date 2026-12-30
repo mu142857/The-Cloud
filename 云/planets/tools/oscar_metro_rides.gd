@@ -83,7 +83,7 @@ func _one(a: String, b: String) -> void:
 		await process_frame
 	var paid: int = 300 - fare.money()
 	var to: String = await reader.punch()
-	var began := to == b and fare.ride(stage, a, b)
+	var began: bool = to == b and fare.ride(stage, a, b)
 	await _frames(4)
 	var car := current_scene
 	if not began or car == null or not car.get("_riding"):
