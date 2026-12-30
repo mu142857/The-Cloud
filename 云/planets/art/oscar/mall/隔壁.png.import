@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bjq3hptymqedc"
-path="res://.godot/imported/后.png-f1be57f96ea72b24de1a01d588a9c4dc.ctex"
+uid="uid://0m135f540u2g"
+path="res://.godot/imported/隔壁.png-13c3da122d2e59c12769f32ebd17dfe0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://planets/art/oscar/mall/后.png"
-dest_files=["res://.godot/imported/后.png-f1be57f96ea72b24de1a01d588a9c4dc.ctex"]
+source_file="res://planets/art/oscar/mall/隔壁.png"
+dest_files=["res://.godot/imported/隔壁.png-13c3da122d2e59c12769f32ebd17dfe0.ctex"]
 
 [params]
 

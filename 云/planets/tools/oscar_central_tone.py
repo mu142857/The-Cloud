@@ -270,75 +270,26 @@ def window(p, cx, spring, r, y1, step=27, rail=None):
 
 # ---------------------------------------------------------------- 一件一件
 
-# 每栋 (x, 宽, 顶)。远楼有高有低，矮的地方才露得出贴着楼顶的那一截金；金楼背后的都压低，盔顶对着黑天。
-FAR = ((138, 26, 86), (160, 22, 70), (180, 30, 92), (206, 24, 76), (228, 26, 90), (250, 22, 62), (270, 26, 84), (292, 30, 54), (320, 22, 80), (340, 28, 66), (366, 22, 90), (386, 30, 72), (414, 20, 88), (432, 22, 64), (452, 34, 92), (484, 34, 96),
-       (516, 24, 90), (538, 22, 68), (558, 28, 86), (584, 24, 58), (606, 26, 84), (630, 30, 66), (658, 22, 88), (678, 28, 60), (704, 26, 82), (728, 32, 72))
-# 金楼前面空着：镜头从头走到尾，近楼相对金楼错开 28，(443, 524) 这一段一栋都不放，金楼只会被窗框切掉。
-NEAR = ((144, 34, 104), (182, 26, 92), (210, 28, 112), (238, 34, 82), (276, 26, 102), (304, 36, 76), (344, 26, 106), (374, 34, 86), (412, 30, 98),
-        (525, 30, 84), (558, 24, 106), (586, 36, 78), (626, 28, 104), (658, 38, 86), (702, 30, 100))
-ROOF = 78                                                                     # 光最亮的那一行：楼顶大概在这儿
-BUMPS = ((186, 20, .6), (258, 20, .55), (318, 28, .95), (392, 18, .5), (438, 14, .7), (556, 16, .8), (612, 26, .9), (690, 24, .7))      # 哪里楼密 (x, 宽, 多亮)
-
-
-def ragged(r, amp, w):
-    """一条参差的边：几种长短的平台叠在一起。和 look.rag 一样，画布宽。"""
-    o = np.zeros(W)
-    for s, k in ((1, 1), (.45, .5), (.2, .3)):
-        x = -int(r.integers(0, 9)); v = r.uniform(-1, 1)
-        while x < W:
-            q = max(2, int(r.uniform(.4, 1.6) * w * s)); v = .4 * v + r.uniform(-1, 1); o[max(0, x):max(0, x + q)] += v * amp * k; x += q
-    return o
-
-
-def heavens():
-    """天：look.sky 的画法铺满 760 宽。头顶黑，光从楼缝里映上来，楼密的地方高、亮；过了楼顶往下又一档档收回去。"""
-    r = kit.rng(9); xs = np.arange(W); d = np.full(W, .1)
-    for x, w, k in BUMPS: d += k * .8 * np.exp(-((xs - x) / (w * 1.7)) ** 2)
-    d = np.clip(d, 0, 1); h = 12 + 26 * d; top = 3.4 + 4.8 * d; roof = ROOF + ragged(r, 1, 60); lv = np.zeros((H, W))
-    for k in range(1, 9):
-        lv[Y >= (roof - h * 1.25 * (1 - (k / top) ** .95) + ragged(r, 1.2 + 2 * (1 - k / 9), 44 - k * 3))[None]] = k
-    for k in range(1, 6): lv -= Y >= (roof + 8 + k * 13 + ragged(r, 3, 40))[None]
-    for x, y, w, hh, near in ((262, 47, 58, 9, .8), (330, 36, 74, 10, 1), (520, 44, 70, 9, 1), (408, 45, 44, 7, .8), (150, 52, 60, 8, .7), (610, 38, 80, 10, 1)):      # 低云：上头融进黑天，云底一层层亮起来
-        for part in range(3):
-            px, pw = x + w * (0, .3, .1)[part] + r.uniform(-3, 3), w * (.8, .7, .5)[part]; bot = y + (0, .42, .78)[part] * hh + np.round(ragged(r, .8, 18)); ph = hh * (.75, .6, .4)[part]
-            q = (X - px) / pw; k = np.clip(np.sin(np.pi * np.clip(q, 0, 1)), 0, 1) ** .7; up = bot - ph * k * (.75 + .25 * np.sin(q * 11 + part))
-            b = (Y > up) & (Y <= bot) & (q > 0) & (q < 1); u = np.clip((bot - Y) / np.maximum(1, bot - up), 0, 1)
-            v = 1 + np.floor((1 - u) ** 1.5 * (3.6 * near * k + 1)); lv[b] = np.maximum(np.minimum(lv, 2), v)[b]
-    p = Pic(); p.fill(np.ones((H, W), bool), SKY, np.clip(lv, 0, 8)); return p
-
-
-def towers(spots, l, win, glow, rim, seed, groups):
-    """一排楼，用定调图的 block()：退台、竖槽、朝光的棱、成组亮着的窗。楼脚下漫着街上的红光。"""
-    c = kit.K(W, H)
-    for i, (x, w, top) in enumerate(spots):
-        look.block(c, x, top, w, H, l + (.2 if i % 3 else -.2), seed * 7 + i * 3, win, groups, glow, rim, i % 4 == 1)
-    r = kit.rng(seed, 3)
-    for i in range(4): c.shade(Y >= (ROOF + 34 + 30 * i + np.round(ragged(r, 1.6, 50)))[None], (.4, .3)[l < 2], only="hull")
-    p = Pic(); p.v[:] = np.clip(np.floor(c.l + .5), 0, 11)
-    p.m[c.m == kit.M["hull"]] = HULL; p.v[p.m == HULL] = np.minimum(7, p.v[p.m == HULL]); p.m[c.m == kit.M["amber"]] = LAMP; p.lit = p.m == LAMP
-    return p
-
-
 def city():
-    """窗外三层：天、远楼、近楼。近楼不带灯，灯在 windows()，游戏里一盏一盏明灭。"""
-    near = towers(NEAR, 1.7, (2, 3, 2, 3), 6.8, 1.6, 23, 0); near.fill(near.m == LAMP, HULL, 3)
-    return heavens(), towers(FAR, 3., (1, 2, 2, 2), 6.2, 1.9, 11, 5), near
+    """窗外三层：天和远处的楼、（金楼）、近楼，RGBA。天、楼都在 oscar_look/window.py，和街上的背景是同一套画法，地铁窗外也用它。
+    按「镜头在最右边、门加宽以后」的站台坐标摆好。近楼不带会明灭的灯，灯在 windows()。"""
+    from oscar_look import window
+    far = np.zeros((H, window.WIDE, 4))
+    for n in ("天", "远", "中"): a = window.paint(n); far = np.where(a[..., 3:] > 0, a, far)
+    return tuple(np.roll(a, END, 1)[:, :W].astype(float) for a in (far, window.paint("近")))
 
 
 def windows():
-    """近楼亮着的小窗，写进 windows.json，游戏里一盏一盏画，偶尔灭一两盏、亮一两盏。每条 [x, y, 亮不亮, 第几档]。"""
-    near = city()[2]; rng = np.random.default_rng(23); out = []; body = near.m == HULL
-    for x, w, top in NEAR:
-        cols = (w - 6) // 4; ox = x + (w - cols * 4 + 2) // 2; rows = (160 - top) // 5
-        lit = np.zeros((cols, rows), bool)
-        for g in range(5):                                                    # 一栋五组，和定调图一样成片；头一组总在楼顶下面，车挡不住
-            i, j = int(rng.integers(0, max(1, cols - 1))), int(rng.integers(1, 4) if g == 0 else rng.integers(3, max(4, rows - 1)))
-            lit[i:i + int(rng.integers(2, 5)), j:j + int(rng.integers(1, 4))] = True
-        for i, j in zip(*np.nonzero(lit)):
-            a, b = ox + int(i) * 4, top + 4 + int(j) * 5
-            if a > x + 1 and a + 3 < x + w and body[b - 3:b + 2, a - 1:a + 3].all():
-                out.append([a, b, int(rng.random() < .74), int(rng.choice((0, 1, 2, 2)))])
-    return out
+    """近楼里会明灭的小窗，写进 windows.json，游戏里一盏一盏画，偶尔灭一两盏、亮一两盏。每条 [x, y, 亮不亮, 第几档]，x 按车停稳那一屏的屏幕列。
+    只挑近楼上本来就暗着的窗，点上的是窗里的一盏灯。"""
+    from oscar_look import window
+    lv = window.layers()["近"][0]; rng = np.random.default_rng(23); out = []; near = lambda y, x: lv[y, x % window.WIDE]
+    dark = [(x, y) for y in range(24, 150) for x in range(-70, 480) if all(near(y + j, x + i) in (2, 3) for j in range(4) for i in (0, 1)) and near(y - 1, x) > 3 and near(y, x - 1) > 3]
+    for i in rng.permutation(len(dark)):
+        x, y = dark[i]
+        if len(out) >= 46: break
+        if all(abs(x - a) > 6 or abs(y - b) > 12 for a, b, *_ in out): out.append([x + 1, y + 3, int(rng.random() < .7), int(rng.choice((0, 1, 2, 2)))])
+    return sorted(out)
 
 
 AMBER = tuple("#%02x%02x%02x" % tuple(int(v) for v in RAMP[LAMP][i]) for i in (5, 6, 7))      # oscar_hall.gd 的 AMBER 和这三个一样
@@ -347,7 +298,7 @@ AMBER = tuple("#%02x%02x%02x" % tuple(int(v) for v in RAMP[LAMP][i]) for i in (5
 def glints(p_img, dx=0):
     for x, y, on, v in windows():
         if on:
-            a = x + dx
+            a = x + END + dx
             if 0 <= a < p_img.shape[1] - 1:
                 p_img[y:y + 2, a:a + 2, :3] = rgb(AMBER[v])
 
@@ -704,7 +655,7 @@ def front(p):
 
 def scene(hx=190, hy=218, people=True, left=False):
     img = np.zeros((H, W, 3))
-    sky, far, near = city(); sky.moved().onto(img); far.moved().onto(img); gold(img); near.moved().onto(img); glints(img, K); floor().onto(img)
+    far, near = city(); img[:] = far[..., :3]; gold(img); k = near[..., 3] > 0; img[k] = near[k][:, :3]; glints(img); floor().onto(img)
     h = hall(); sign(h); lamp(h, 531); h.moved().onto(img)
     text(img, "02", 355 + K, 34, rgb("#d9a859")); text(img, "商业城", 423 + K, 33, rgb("#efc680"))
     numbers(img)
@@ -744,15 +695,22 @@ def slide(a, rate, base):
     return out, dx
 
 
+def plane(a, rate):
+    """窗外的一层（按站台坐标摆好、两头接得上）裁成游戏里的图：第 u 列在屏幕 u - 镜头 × rate。镜头在最右边时和 a 对齐"""
+    o = round(END * rate); return np.roll(a, o - END, 1)[:, :480 + o]
+
+
 def layers():
     """按游戏的前后写图层。天、远楼和红光、（金楼）、近楼、对面的墙和地、（列车）、这边的墙、门框和扶手、前景。"""
     def save(name, a):
         Image.fromarray(np.clip(a, 0, 255).round().astype(np.uint8)).save(ROOT / OUT / (name + ".png"))
-    air, far, near = city(); full = rgba(air); k = far.m > 0; full[k] = rgba(far)[k]
+    from oscar_look import window
+    far, near = (np.roll(a, END, 1) for a in (np.zeros((H, window.WIDE, 4)), window.paint("近").astype(float)))
+    for n in ("天", "远", "中"): a = np.roll(window.paint(n), END, 1); far = np.where(a[..., 3:] > 0, a, far)
     sky = np.zeros((H, 480, 4)); sky[:] = [*RAMP[SKY][0], 255]
     save("sky", sky)
-    save("far", slide(full, FAR_RATE, 0)[0])
-    a, dx = slide(rgba(near), NEAR_RATE, 0); save("block", a)
+    save("far", plane(far, FAR_RATE))
+    a = plane(near, NEAR_RATE); dx = round(END * NEAR_RATE); save("block", a)
     (ROOT / OUT / "windows.json").write_text(json.dumps([[x + dx, y, on, v] for x, y, on, v in windows() if 0 <= x + dx < a.shape[1] - 1]))
     h = hall(); sign(h); lamp(h, 531); h = rgba(h.moved()); img = h[..., :3].copy()
     text(img, "02", 355 + K, 34, rgb("#d9a859")); numbers(img); img[11:85, 231 + K:238 + K] *= .66

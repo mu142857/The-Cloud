@@ -16,8 +16,11 @@ RAMP = {k: np.array([lab(hx(q)) for q in v.split()]) for k, v in {
  "树": "0f1119 171a24 212530 2e323d 403f48 5b514f 7c6858 a3876a",
  "灯": "4a261f 7c3f26 ae6630 d8913f efb75f fad88c ffeebb fffbe4"}.items()}
 MAT = {k: i for i, k in enumerate(RAMP)}
-def X(n, cam, x): return round(cam * D.RATE[n]) + x
-def Y(n, y): return D.row(n, y)
+PANE = [None]                                                           # 平时是 None：画铺满全城的底图。window.py 画站台、地铁窗外那一小片时放 (宽, 高, 往上提几行, 光源)
+def size(n): return PANE[0][:2] if PANE[0] else D.size(n)
+def lights(): return PANE[0][3] if PANE[0] else SRC
+def X(n, cam, x): return x if PANE[0] else round(cam * D.RATE[n]) + x
+def Y(n, y): return y - PANE[0][2] if PANE[0] else D.row(n, y)
 # 光从哪儿来：(镜头 x, 屏幕列, 屏幕行, 半宽, 半高, 多亮)
 SRC = ((2160, 240, 146, 160, 56, 1.0), (1035, 264, 156, 48, 24, .73), (700, 112, 142, 130, 34, .44), (40, 60, 165, 30, 18, .34), (3560, 330, 156, 50, 30, .62), (4320, 330, 166, 34, 20, .36))
 
@@ -35,14 +38,14 @@ def grain(w, h, seed=1):
     q = fbm(w, h, 9, 2.6, seed + 40, 3) * .75 + fbm(w, h, 3, 1.6, seed + 90, 1) * .25; o = np.argsort(np.argsort(q[::1].ravel()[::7])); v = np.sort(q.ravel()[::7]); return np.interp(q, v, np.linspace(-.5, .5, len(v)))
 def glow(n, wide=1.0, up=1.0, warp=True):
     """每一格离光多近（0-1）。中心在楼顶那一线，往上散得远，往下很快收"""
-    w, h = D.size(n); y, x = np.mgrid[:h, :w].astype(float); o = np.zeros((h, w))
+    w, h = size(n); y, x = np.mgrid[:h, :w].astype(float); o = np.zeros((h, w))
     if warp: q = fbm(w, h, 90, 16, 3) - .5; p = fbm(w, h, 34, 7, 8) - .5; x = x + q * 70 + p * 20; y = y + q * 34 + p * 14
-    for cam, sx, sy, a, b, k in SRC: dx = (x - X(n, cam, sx)) / (a * wide); dy = (y - Y(n, sy)) / (b * up); dy = np.where(dy > 0, dy * .8, dy); o = np.maximum(o, 0) + k * np.exp(-np.abs(dx) ** 1.7) * np.exp(-np.abs(dy) ** 1.35)
+    for cam, sx, sy, a, b, k in lights(): dx = (x - X(n, cam, sx)) / (a * wide); dy = (y - Y(n, sy)) / (b * up); dy = np.where(dy > 0, dy * .8, dy); o = np.maximum(o, 0) + k * np.exp(-np.abs(dx) ** 1.7) * np.exp(-np.abs(dy) ** 1.35)
     return np.minimum(o, 1)
 def side(n, x):
     """这一列的光从哪边来：右边 1，左边 -1；和有多亮"""
     s = b = 0
-    for cam, sx, sy, a, _, k in SRC: d = X(n, cam, sx) - x; v = k / (1 + (d / (a * 2.4)) ** 2); s += v * np.sign(d); b += v
+    for cam, sx, sy, a, _, k in lights(): d = X(n, cam, sx) - x; v = k / (1 + (d / (a * 2.4)) ** 2); s += v * np.sign(d); b += v
     return (1 if s >= 0 else -1), min(1.0, b)
 def paint(level, name="光"):
     r = RAMP[name]; return rgb(r[np.clip(level, 0, len(r) - 1).astype(int)])
@@ -51,10 +54,10 @@ def image(c, a): return Image.fromarray(np.dstack([np.floor(c + .5), a * 255.]).
 # ================================================================ 天和光
 def sky():
     """几乎全黑，只有几缕很淡的高云"""
-    w, h = D.size("天"); v = np.clip((fbm(w, h, 120, 13, 21) - .55) * 9, 0, 1.6) * np.clip(1.2 - np.arange(h) / 190, 0, 1)[:, None]; return image(paint(np.floor(v + grain(w, h, 4) * .7 + .5)), np.ones((h, w)))
+    w, h = size("天"); v = np.clip((fbm(w, h, 120, 13, 21) - .55) * 9, 0, 1.6) * np.clip(1.2 - np.arange(h) / 190, 0, 1)[:, None]; return image(paint(np.floor(v + grain(w, h, 4) * .7 + .5)), np.ones((h, w)))
 def light():
     """城里的光漫上来：贴着楼顶是金的，往上往外化成灰粉、紫褐，再化进黑里。上头几缕薄云，云底被照亮"""
-    w, h = D.size("光"); g = glow("光"); v = 14.4 * g ** .74; e = glow("光", 1.5, 1.7, False)                                  # e：云能吃到的光，散得更开
+    w, h = size("光"); g = glow("光"); v = 14.4 * g ** .74; e = glow("光", 1.5, 1.7, False)                                  # e：云能吃到的光，散得更开
     d = fbm(w, h, 104, 25, 31, 6) * .72 + fbm(w, h, 30, 8, 37, 3) * .28; k = np.clip((d - .50) * 6.5, 0, 1); dn = np.clip((d - np.roll(d, -4, 0)) * 13 + .30, 0, 1); lit = k * (.30 + dn * .9) * e ** 1.05 * 7.4; band = np.clip((Y("光", 132) - np.arange(h)) / 46, 0, 1)[:, None]      # dn：云底，底下没有云挡着，城里的光照得到
     v = np.maximum(v - k * (1 - dn) * np.clip(v - 2, 0, 3.0) * .55, lit * band); v = v + (fbm(w, h, 26, 5, 13) - .5) * np.clip(v, 0, 4) * .7; v = np.floor(v + grain(w, h, 2) * np.clip(.35 + v * .09, 0, .95) + .5)
     return image(paint(v), v >= 1)
@@ -62,7 +65,7 @@ def light():
 # ================================================================ 画楼的画板
 class B:
     """每格记：材料、明暗。lamp 的格子不吃明暗调整"""
-    def __init__(s, n): s.n = n; s.w, s.h = D.size(n); s.m = np.full((s.h, s.w), -1, np.int8); s.l = np.zeros((s.h, s.w), np.float32); s.f = np.zeros((s.h, s.w), np.float32); s.warm = np.zeros((s.h, s.w), np.float32)      # warm：墙边额外吃到的光
+    def __init__(s, n): s.n = n; s.w, s.h = size(n); s.m = np.full((s.h, s.w), -1, np.int8); s.l = np.zeros((s.h, s.w), np.float32); s.f = np.zeros((s.h, s.w), np.float32); s.warm = np.zeros((s.h, s.w), np.float32)      # warm：墙边额外吃到的光
     def sl(s, x0, y0, x1, y1): return slice(max(0, round(y0)), max(0, round(y1))), slice(max(0, round(x0)), max(0, round(x1)))
     def rect(s, x0, y0, x1, y1, l, m=None):
         q = s.sl(x0, y0, x1, y1); s.l[q] = l; s.m[q] = MAT[m or s.mat]; s.f[q] = s.fog
@@ -80,7 +83,7 @@ class B:
 
 def figure(c, x, y, s=1, l=1.0, arm=1, m=None):
     """屋顶上的石像：底座上站着的人，一只手举着"""
-    q = lambda *p: c.poly([(x + a * s * arm, y - b * s) for a, b in p], l, m); q((-3, 0), (3, 0), (2, 7), (2.4, 11), (-2, 11), (-2.4, 6)); q((1.4, 10), (2.6, 9), (6, 15), (5, 16)); c.oval(x + .5, y - 13 * s, 1.7 * s, 1.9 * s, l, m); q((-2, 10), (-3.4, 5), (-2.6, 4.4), (-1, 9)); e = lambda *p: c.poly([(x + a * s * arm, y - b * s) for a, b in p], l + 1.7, m); e((1.2, 0), (3, 0), (2, 7), (2.4, 11), (1, 10)); e((4.6, 14), (6, 15), (5, 16)); c.rect(x + arm, y - 14 * s, x + arm + 1, y - 12 * s, l + 1.7, m); c.poly([(x - 2 * s * arm, y), (x - .6 * s * arm, y), (x - .2 * s * arm, y - 7 * s)], l - 1.2, m)
+    q = lambda *p: c.poly([(x + a * s * arm, y - b * s) for a, b in p], l, m); q((-3, 0), (3, 0), (2, 7), (2.4, 11), (-2, 11), (-2.4, 6)); q((1.4, 10), (2.6, 9), (6, 15), (5, 16)); c.rect(x - 1, y - round(12.4 * s), x + 2, y - round(10 * s), l, m); c.oval(x + .5, y - 13 * s, 1.7 * s, 1.9 * s, l, m); q((-2, 10), (-3.4, 5), (-2.6, 4.4), (-1, 9)); e = lambda *p: c.poly([(x + a * s * arm, y - b * s) for a, b in p], l + 1.7, m); e((1.2, 0), (3, 0), (2, 7), (2.4, 11), (1, 10)); e((4.6, 14), (6, 15), (5, 16)); c.rect(x + arm, y - 14 * s, x + arm + 1, y - 12 * s, l + 1.7, m); c.poly([(x - 2 * s * arm, y), (x - .6 * s * arm, y), (x - .2 * s * arm, y - 7 * s)], l - 1.2, m)
 def flag(c, x, y, h, l, d): c.rect(x, y - h, x + 1, y, l); c.poly([(x + d, y - h + 1), (x + d * 9, y - h + 2), (x + d * 8, y - h + 5), (x + d * 10, y - h + 7), (x + d, y - h + 6)], l + .6, "铜")
 
 def window(c, x, y, w, h, l, kind, r, d, arch=False):
@@ -147,7 +150,7 @@ def cap(c, roof, x0, x1, y, l, r, d, W, cx):
             for a, b_, lv in ((-1, -.72, 3.4), (-.72, -.3, 4.6), (-.3, .12, 3.2), (.12, .55, 2.2), (.55, 1, 1.2)): a, b_ = (a, b_) if d < 0 else (-b_, -a); c.rect(cx + hw * a, yy, cx + hw * b_, yy + 1, lv, "铜")
         z = t - H; c.rect(cx - 5, z - 10, cx + 6, z + 1, l + 1); c.rect(cx - 2, z - 8, cx + 3, z - 1, 4.4, "灯"); c.rect(cx - 6, z - 11, cx + 7, z - 9, l + 2.6); c.poly([(cx - 5, z - 11), (cx + .5, z - 19), (cx + 6, z - 11)], 3.2, "铜"); c.rect(cx, z - 30, cx + 1, z - 17, l + 1.4)
     elif roof == "gable":                                                # 山花，尖上站一个石像
-        h = W * .2; c.poly([(x0 - 2, y), (cx, y - h), (x1 + 2, y)], l + 2.7); c.poly([(x0 + 6, y - 1), (cx, y - h + 3), (x1 - 6, y - 1)], l - .3); c.oval(cx, y - h * .38, h * .22, h * .22, 4.8, "灯"); c.rect(cx - 5, y - h - 5, cx + 6, y - h + 2, l + 1.6); figure(c, round(cx), y - h - 5, 1.2, l + 1.8, d); [figure(c, round(q), y - 1, .8, l + 1.2, d) for q in (x0 + 3, x1 - 4)]
+        h = W * .2; c.poly([(x0 - 2, y), (cx, y - h), (x1 + 2, y)], l + 2.7); c.poly([(x0 + 6, y - 1), (cx, y - h + 3), (x1 - 6, y - 1)], l - .3); c.oval(cx, y - h * .38, h * .22, h * .22, *((3.8, "灯") if W > 100 else (l - 1.6, None))); c.rect(cx - 5, y - h - 5, cx + 6, y - h + 2, l + 1.6); figure(c, round(cx), y - h - 5, 1.2, l + 1.8, d); [figure(c, round(q), y - 1, .8, l + 1.2, d) for q in (x0 + 3, x1 - 4)]
     elif roof == "spire":                                                # 四方的钟室，上头一座瘦尖顶：几道箍、几只小天窗、四角小尖
         w = W * .34; k = w * 1.1; c.rect(cx - w, y - 24, cx + w, y, l + .2); c.rect(cx - w if d < 0 else cx + w - 4, y - 24, cx - w + 4 if d < 0 else cx + w, y, l + 1.6); [(c.rect(cx + q - 3, y - 17, cx + q + 4, y - 2, 2.8, "灯"), c.oval(cx + q + .5, y - 17, 3.5, 3.5, 2.8, "灯", True), c.rect(cx + q, y - 20, cx + q + 1, y - 2, l - 1)) for q in ((-w * .45, w * .45) if w > 13 else (0,))]; cornice(c, cx - w, cx + w, y - 25, l, 1, d); balus(c, x0, round(cx - w - 1), y, l); balus(c, round(cx + w + 1), x1, y, l); t = y - 26; h = w * 3.4
         for q in (-w, w - 1): c.poly([(cx + q - 2, t), (cx + q + .5, t - 11), (cx + q + 3, t)], 3.2, "铜")
@@ -156,6 +159,20 @@ def cap(c, roof, x0, x1, y, l, r, d, W, cx):
             for a, b_, lv in ((-1, -.55, 4.2), (-.55, .05, 3.0), (.05, .6, 2.0), (.6, 1, 1.2)): a, b_ = (a, b_) if d < 0 else (-b_, -a); c.rect(cx + z * a, t - i - 1, cx + z * b_ + 1, t - i, lv - (1.2 if i % 13 == 12 else 0) + (1.0 if i % 13 == 0 and i else 0), "铜")
         for v in (.12, .40): z = t - h * v; c.rect(cx - 2, z - 8, cx + 3, z - 1, 3.4, "灯"); c.poly([(cx - 4, z - 8), (cx + .5, z - 14), (cx + 5, z - 8)], 5, "铜")
         c.rect(cx, t - h - 13, cx + 1, t - h + 3, l + 2); c.rect(cx - 2, t - h - 8, cx + 3, t - h - 7, l + 2)
+    elif roof == "twin":                                                 # 大饭店：两头各一座小圆顶的角楼，中间一段矮山花，插两面旗
+        for q, k in ((x0 + 13, 11), (x1 - 13, 11)):
+            c.rect(q - k, y - 24, q + k, y, l + .3); c.rect(q - k if d < 0 else q + k - 3, y - 24, q - k + 3 if d < 0 else q + k, y, l + 1.7); [(c.rect(q + z - 2, y - 17, q + z + 2, y - 3, 2.6, "灯"), c.oval(q + z, y - 17, 2, 2.4, 2.6, "灯", True)) for z in (-4, 5)]; cornice(c, q - k, q + k, y - 25, l, 1, d)
+            for i in range(17): v = i / 17; z = (k + 1) * math.sqrt(max(0, 1 - v ** 2)); [c.rect(q + z * a, y - 26 - i, q + z * b_, y - 25 - i, lv, "铜") for a, b_, lv in (((-1, -.3, 4), (-.3, .4, 2.8), (.4, 1, 1.4)) if d < 0 else ((-1, -.4, 1.4), (-.4, .3, 2.8), (.3, 1, 4)))]
+            c.rect(q, y - 53, q + 1, y - 42, l + 1.6)
+        h = 13; a, b_ = x0 + 28, x1 - 28; balus(c, a - 3, b_ + 3, y, l); c.poly([(a, y - 5), (cx, y - 5 - h), (b_, y - 5)], l + 2.2); c.poly([(a + 5, y - 6), (cx, y - 3 - h), (b_ - 5, y - 6)], l); flag(c, round(cx), y - 5 - h, 22, l + 1, d)
+    elif roof == "glass":                                                # 冬园：一整个玻璃拱顶，里头点着灯，暗暗地透出来
+        h = W * .36; balus(c, x0, x1, y, l)
+        for i in range(math.ceil(h)): v = i / h; z = (W * .46) * math.sqrt(max(0, 1 - v ** 2)); c.rect(cx - z, y - i - 4, cx + z, y - i - 3, 1.1 - v * 1.1, "灯"); c.rect(cx - z, y - i - 4, cx - z + 1, y - i - 3, 4.2, "铜"); c.rect(cx + z - 1, y - i - 4, cx + z, y - i - 3, 3, "铜")
+        for q in np.linspace(-1, 1, 9)[1:-1]:                              # 铁骨：几道弧，底下疏、顶上收拢
+            for i in range(math.ceil(h)): v = i / h; z = (W * .46) * math.sqrt(max(0, 1 - v ** 2)) * q; c.rect(cx + z, y - i - 4, cx + z + 1, y - i - 3, 1.6, "铜")
+        v = .5; z = (W * .46) * math.sqrt(1 - v * v); c.rect(cx - z, y - h * v - 4, cx + z, y - h * v - 3, 2, "铜"); c.rect(cx - 8, y - h - 9, cx + 9, y - h - 3, 3, "铜"); c.rect(cx - 9, y - h - 10, cx + 10, y - h - 9, 5, "铜")
+    elif roof == "lantern":                                              # 台阶楼的顶：一间亮着的小屋，铜尖，一根长针
+        w = W * .34; c.rect(cx - w, y - 16, cx + w, y, l + .4); [c.rect(q, y - 13, q + 2, y - 2, 3.4, "灯") for q in range(round(cx - w) + 2, round(cx + w) - 2, 4)]; cornice(c, cx - w, cx + w, y - 17, l + .4, 1, d); c.poly([(cx - w, y - 17), (cx + .5, y - 40), (cx + w, y - 17)], 2, "铜"); c.poly([(cx - w, y - 17), (cx + .5, y - 40), (cx - w * .1, y - 17)] if d < 0 else [(cx + w, y - 17), (cx + .5, y - 40), (cx + w * .1, y - 17)], 3.8, "铜"); c.rect(cx, y - 62, cx + 1, y - 36, l + 1.6)
     elif roof == "drum":                                                 # 一圈柱子的小圆亭
         w = W * .3; c.rect(cx - w, y - 26, cx + w, y, l - 1.4); c.rect(cx - w * .5, y - 24, cx + w * .5, y, 2.4, "灯"); [c.rect(cx + q - 1, y - 24, cx + q + 2, y, l + 1.6 - (q * d < 0) * 1.4) for q in np.linspace(-w + 1, w - 2, 5)]; cornice(c, cx - w, cx + w, y - 27, l + .4, 1, d); c.oval(cx, y - 27, w * .9, w * .62, 2.8, "铜", True); c.oval(cx + d * w * .3, y - 28, w * .5, w * .42, 4.2, "铜", True); figure(c, round(cx), y - 27 - w * .6, 1, l + 1.4, d)
 def tree(c, x, y, h, seed, l=1.7):
@@ -187,14 +204,13 @@ def near():
     front = [(318, 88, 206, dict(roof="mansard", arch=1)), (424, 58, 176, dict(roof="drum", tiers=((.72, 26),), pil=True)), (504, 104, 224, dict(roof="gable", arch=1, group=2)),
              (596, 74, 170, dict(roof="flat", tiers=((.7, 24), (.42, 20)), pil=True)), (804, 104, 204, dict(roof="dome", tiers=((.80, 22),), arch=1, pil=True, gap=9)), (944, 60, 232, dict(roof="mansard", arch=1)), (1002, 80, 232, dict(roof="gable", arch=1, group=2)),
              (1080, 58, 172, dict(roof="flat", tiers=((.66, 22),))), (1138, 214, 226, dict(roof="flat")), (1390, 78, 146, dict(roof="mansard", arch=1, pil=True)), (1474, 60, 186, dict(roof="flat", tiers=((.6, 18),)))]
-    x = -20; i = 0
-    def fill(a, b):                                                      # 别的街区先照规矩排开，铺全城时再一段段细排
-        nonlocal i; x = a
-        while x < b - 40: w = int(r.uniform(48, 112)); w = min(w, b - x); yield x, w; x += w + int(r.choice([-6, -3, 2, 14, 34])); i += 1
-    lo, hi = 300, 1540
-    for a, b in ((-20, lo), (hi, c.w)):
-        for q, w in fill(a, b): r.random() < .7 and put(1, q + 20, int(w * .8), r.uniform(150, 205), i * 7 + 3, roof=str(r.choice(["flat", "spire", "mansard"])))
-        for q, w in fill(a, b): put(0, q, w, r.uniform(168, 246), i * 5 + 1, roof=str(r.choice(["flat", "mansard", "gable", "drum", "flat", "dome"], p=[.3, .26, .16, .1, .12, .06])), arch=int(r.random() < .5), pil=bool(r.random() < .4), tiers=((.7, 22),) if r.random() < .4 and w > 60 else ())
+    # 西头：住宅区，矮、平，没有地标，天最空
+    back += [(-6, 60, 178, "flat"), (150, 54, 168, "flat"), (222, 50, 182, "mansard")]
+    front += [(-14, 78, 222, dict(roof="mansard")), (60, 70, 208, dict(roof="flat")), (126, 62, 236, dict(roof="gable", arch=1)), (184, 66, 200, dict(roof="flat", tiers=((.7, 20),), pil=True)), (246, 74, 232, dict(roof="flat", arch=1))]
+    # 东边：交易所街背后是双塔的大饭店和一间玻璃顶的冬园；最东头只有一座台阶楼高出来，别的都让着它
+    back += [(1560, 58, 172, "flat"), (1650, 52, 184, "flat"), (1812, 60, 176, "mansard"), (1902, 50, 190, "flat"), (2092, 54, 192, "flat"), (2216, 60, 198, "mansard"), (2352, 56, 188, "flat")]
+    front += [(1540, 104, 202, dict(roof="twin", arch=1, group=2)), (1642, 62, 232, dict(roof="mansard", arch=1)), (1708, 92, 236, dict(roof="glass", arch=1, pil=True)), (1800, 58, 206, dict(roof="flat", tiers=((.66, 20),))), (1856, 76, 236, dict(roof="gable", arch=1)), (1930, 56, 216, dict(roof="flat")),
+              (1984, 92, 204, dict(roof="lantern", tiers=((.76, 24), (.54, 22), (.34, 26)), pil=True, gap=9)), (2076, 72, 238, dict(roof="mansard", arch=1)), (2146, 104, 246, dict(roof="gable", arch=1, group=2)), (2250, 58, 222, dict(roof="flat", tiers=((.6, 16),))), (2308, 82, 240, dict(roof="mansard", arch=1)), (2392, 90, 218, dict(roof="flat", pil=True))]
     for x, w, y, f in back: put(1, x, w, y, x, roof=f)
     for x, w, y, k in front: put(0, x, w, y, x + 1, **k)
     for x, d in ((737, -1), (804, 1)):                                    # 店街那条楼缝：两边的墙角被缝里的光擦亮，越往下越弱
@@ -210,14 +226,16 @@ def next_door():
         c.rect(x0, y, x1, y + 5, 3.0); c.rect(x0, y, x1, y + 1, 5.6); c.rect(x0, y + 5, x1, y + 7, 1.2); balus(c, x0, x1, y, 2.6, 8); [c.poly([(q, y + 7), (q + s * 14, y + 7), (q, y + 20)], 2.2) for q, s in ((x0, 1), (x1, -1))]
     def stacks(x, y): [(c.rect(x + q, y - h, x + q + 6, y, 2.8), c.rect(x + q - 1, y - h - 1, x + q + 7, y - h + 1, 5)) for q, h in ((0, 15), (9, 10))]
     rows = [(470, 118, 300, dict(roof="flat")), (640, 92, 268, dict(roof="mansard", arch=1)), (738, 106, 262, dict(roof="flat", arch=1, pil=True)), (1016, 126, 268, dict(roof="gable", arch=1, group=2)), (1180, 110, 288, dict(roof="flat")), (1330, 74, 206, dict(roof="flat")), (1768, 84, 200, dict(roof="flat"))]
-    def fill(a, b):
-        x = a
-        while x < b - 60: w = min(b - x, int(r.uniform(74, 150))); yield x, w; x += w + int(r.choice([0, 26, 48, 80]))
-    for a, b in ((-10, 460), (1880, c.w)):
-        for q, w in fill(a, b): rows.append((q, w, r.uniform(250, 300), dict(roof=str(r.choice(["flat", "mansard", "gable", "flat"])), arch=int(r.random() < .5))))
+    rows += [(-12, 122, 290, dict(roof="flat")), (124, 96, 300, dict(roof="mansard", arch=1)), (238, 128, 286, dict(roof="flat", arch=1, pil=True)), (388, 82, 310, dict(roof="flat")),
+             (1884, 112, 300, dict(roof="flat")), (2010, 92, 284, dict(roof="mansard", arch=1)), (2164, 124, 290, dict(roof="gable", arch=1, group=2)), (2296, 84, 306, dict(roof="flat")), (2384, 118, 276, dict(roof="flat", arch=1, pil=True)), (2508, 86, 296, dict(roof="mansard", arch=1)),
+             (2654, 120, 280, dict(roof="flat")), (2784, 94, 298, dict(roof="mansard", arch=1)), (2888, 128, 306, dict(roof="flat", arch=1, pil=True)), (3026, 140, 284, dict(roof="flat"))]
     for x, w, y, k in rows: house(c, x, w, T(y), x + 7, l=3.3, **big, **k); k["roof"] == "flat" and stacks(x + w * .62, T(y))
-    bridge(844, 1016, T(330)); bridge(588, 640, T(352)); bridge(1142, 1180, T(330))
-    for x, y, h in ((868, 446, 84), (1000, 440, 92), (752, 256, 40), (612, 420, 100), (1160, 400, 112), (1316, 262, 78), (1356, 262, 56), (1758, 262, 82), (1866, 280, 90)): tree(c, x, T(y), h, x)
+    bridge(844, 1016, T(330)); bridge(588, 640, T(352)); bridge(1142, 1180, T(330)); bridge(366, 388, T(344)); bridge(2102, 2164, T(338)); bridge(2594, 2654, T(346))
+    # 树都种在两栋楼中间的矮屋顶上：女儿墙、几扇窗，一直落到雾里
+    for x0, x1, y in ((588, 640, 418), (844, 1016, 446), (1142, 1180, 400), (1404, 1424, 262), (1750, 1768, 262), (1852, 1884, 278), (220, 238, 420), (366, 388, 430), (1996, 2010, 420), (2102, 2164, 434), (2594, 2654, 434), (2878, 2888, 424), (3016, 3026, 420)):
+        y = T(y); w = x1 - x0; c.rect(x0, y, x1, c.h, 2.2); balus(c, x0, x1, y, 2.2, 8)
+        [(c.rect(q, v, q + 11, v + 20, 1.0), c.rect(q, v + 20, q + 11, v + 21, 3.4)) for v in range(round(y) + 16, c.h - 24, 40) for q in range(x0 + 8, x1 - 16, 22)]
+    for x, y, h in ((868, 446, 84), (1000, 440, 92), (752, 256, 40), (612, 420, 100), (1160, 400, 112), (1316, 262, 78), (1356, 262, 56), (1758, 262, 82), (1866, 280, 90), (228, 420, 96), (376, 430, 84), (2002, 420, 92), (2116, 436, 108), (2146, 428, 82), (2606, 430, 112), (2640, 438, 86), (2880, 424, 98), (3018, 420, 90)): tree(c, x, T(y), h, x)
     posts = []; q = 24                                                   # 路灯：疏疏密密，隔着雾一团光
     while q < c.w:
         if not 1420 < q < 1740: posts.append((q, T(476) + int(r.integers(-4, 5))))

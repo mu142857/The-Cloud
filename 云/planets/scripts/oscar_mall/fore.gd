@@ -1,10 +1,11 @@
 extends Node2D
-## 最前面的前景：比街走得快（speed），吊着的随风晃，盆叶被她带一下。只在她站的那层露出来，换层淡掉；真挡到她身上时自己变淡。
+## 最前面的前景：比街走得快（speed，横竖一样），吊着的随风晃，盆叶被她带一下。只在她站的那层露出来，换层淡掉；真挡到她身上时自己变淡。
 ## 摆在哪：tools/oscar_mall/front.py 的 PLACE。图的上边、下边贴着屏幕外头，镜头跟着跳起来时把最外一行接长，不露边。
 const PICS := "res://planets/art/oscar/mall/前_"
 const CELL := 8.0
 const STRIP := 5
-const SPARE := 70.0
+const SPARE := 100.0
+const FOOT := 203.0                         # 平时她的脚在屏幕第几行
 var main: Node
 var speed := 1.32
 var kinds := {}                             # 名字 → {size, hang, sway, rows 哪几格是实的, tex}
@@ -30,7 +31,7 @@ func sync(o: Vector2, t: float, dt: float) -> void:
 	var any := false
 	for q in items:
 		var w: float = q.k.size[0]
-		q.at = Vector2(o.x + roundf(240.0 + q.dx - (o.x + 240.0 - q.x) * speed - w / 2.0), q.y)
+		q.at = Vector2(o.x + roundf(240.0 + q.dx - (o.x + 240.0 - q.x) * speed - w / 2.0), o.y + roundf(q.y - (q.level - FOOT) - (o.y - (q.level - FOOT)) * speed))      # 横竖同一个倍率；她站在这一层时，竖着正好在摆它的地方
 		var here: bool = q.at.x < o.x + 484.0 and q.at.x + w > o.x - 4.0
 		var want := 1.0 if absf(_level - q.level) <= 44.0 and main.gaze <= 0.02 else 0.0
 		if want > 0.0 and here and _covers(q, body): want = 0.3

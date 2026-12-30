@@ -16,9 +16,12 @@ const RAIN_NODE := preload("res://planets/scripts/oscar_mall/rain.gd")
 const FORE_NODE := preload("res://planets/scripts/oscar_mall/fore.gd")
 const NOISE_NODE := preload("res://planets/scripts/oscar_mall/noise.gd")
 const WET_SHADER := preload("res://planets/scripts/oscar_mall/wet.gdshader")
-const HERO_LOOK := "res://planets/scripts/look_hero.gd"
+const HERO_LOOK := "res://planets/scripts/oscar_mall/robe_look.gd"      # 大衣、律师袍都是它，背包里点了就换
+const BAG := preload("res://planets/scripts/oscar_bag.gd")
+const ROBE := preload("res://planets/scripts/oscar_robe.gd")
+const RIM := preload("res://planets/scripts/oscar_mall/rim.gdshader")
 const NIGHT := Color(0.86, 0.82, 0.80)      # 夜里落在主角身上的光
-const CROWN_Y := 290.0                      # 抬头看塔顶时，镜头上边在哪
+const CROWN_Y := 96.0                       # 抬头看塔顶时，镜头上边在哪；金楼走得比街慢，要抬得比原来高。tools/oscar_look/depth.py 的 CROWN 是同一个数
 const LEAN := 19.0                          # 站在高台上镜头往上让几格，喷泉和金楼才装得下。stage.py 的 lift_of 是同一套
 const RISE := 1.9                           # 抬上去、放下来各几秒
 const FALL := 1.2
@@ -53,7 +56,10 @@ const NAMES := {
 }
 
 var facts: Dictionary
+var bag := BAG.new()                        # 奥斯卡星随身的背包，按 B。砂岩星那个「看包」在这里用不上，load_area() 里拿掉
 var skyline: Node2D
+var _rim := ShaderMaterial.new()            # 主角朝天光那条暖边
+var _warm := 0.0
 var crowd: Node2D
 var stir: Node2D
 var lifts: Array[Node2D] = []
@@ -74,6 +80,8 @@ func _ready() -> void:
 	newlook = false
 	super._ready()
 	day.set_process(false)
+	bag.can = func() -> bool: return not busy and player.state == "ground" and not player.sim_on and not player.locked and not player.frozen and not player.carried and player.stun <= 0.0 and player.wind <= 0.0 and not player.look.disguised() and gaze <= 0.05
+	add_child(bag)                          # 挂在最后，按键先到它
 	if _arriving:
 		fade.modulate.a = 1.0
 		create_tween().tween_property(fade, "modulate:a", 0.0, 0.5).set_trans(Tween.TRANS_SINE)
@@ -96,18 +104,23 @@ func load_save() -> void:
 func _wear(_n: String) -> void:
 	if look_name == "octo": return
 	look_name = "octo"
+	ROBE.wake()
 	player.set_look((load(HERO_LOOK) as GDScript).new())
 	player.look.seen_fn = func() -> bool: return false
 	player.look.watcher_fn = func() -> float: return NAN
 	player.modulate = NIGHT
+	_rim.shader = RIM
+	player.look._spr.material = _rim        # 暖边什么颜色在 _dress() 里给：走到这儿时 facts 还没读
 
 func load_area(id: String, entry: String) -> void:
 	patrol_on = false
 	super.load_area(id, entry)
+	if area.has_node("看包"): area.get_node("看包").free()      # B 归背包
 	_dress()
 	_apply_cam(0.0)
 
 func _dress() -> void:
+	_rim.set_shader_parameter("warm", Color(str(facts.glow.warm)))
 	skyline = SKY_NODE.new()
 	area.add_child(skyline)
 	skyline.build(facts)
@@ -165,6 +178,7 @@ func allowed(key: String) -> bool:
 
 # ---------------------------------------------------------------- 扶梯：站着不动也会被带上去
 func _physics_process(dt: float) -> void:
+	player.hands = bag.shown                # 开着背包：脚不动，左右键拿去挑东西
 	super._physics_process(dt)
 	if area == null or busy or player.state != "ground" or not _rides.has(player.on_path): return
 	var r: Dictionary = _rides[player.on_path]
@@ -176,6 +190,7 @@ func _physics_process(dt: float) -> void:
 # ---------------------------------------------------------------- 镜头
 func _process(dt: float) -> void:
 	if area == null: return
+	player.hands = bag.shown
 	_look_up(dt)
 	# 和 main.gd 一样，只是一直用新画面那种跟法：人和镜头的间距取整，匀速走的时候不抖
 	var elapsed := _cam_elapsed
@@ -233,6 +248,8 @@ func _apply_cam(dt: float) -> void:
 	var o: Vector2 = area.origin
 	skyline.sync(o, clock)
 	crowd.sync(o, clock)
+	_warm = move_toward(_warm, crowd.warmth(facts.glow, player.position.x, player.position.y), dt * 1.2)      # 走进屋檐慢慢没掉
+	_rim.set_shader_parameter("much", roundf(_warm * 10.0) / 10.0)
 	stir.sync(o, clock, dt)
 	mirror.position = o
 	(mirror.material as ShaderMaterial).set_shader_parameter("cam", o)

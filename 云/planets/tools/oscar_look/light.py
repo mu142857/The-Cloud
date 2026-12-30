@@ -6,7 +6,7 @@ from PIL import Image
 from .kit import lab, rgb, hx
 from . import depth as D
 from .back import SRC
-WARM = lab(hx("f09a78")); GOLD = lab(hx("ffc892")); FOG = lab(hx("553842"))
+WARM_HEX = "#f09a78"; WARM = lab(hx(WARM_HEX[1:])); GOLD = lab(hx("ffc892")); FOG = lab(hx("553842")); HAZE = ("#553842", .44, 60, 380); CELL = 16      # 金楼的雾：什么颜色、最多几成、离多远开始、再走多远到头；暖边那张表一格几像素
 WORLD = [(cam + sx, 2.3 * a, k) for cam, sx, sy, a, b, k in SRC]         # 光源在街上的哪个 x
 def toward(x):
     """街上这一列：光在左还是在右、有多亮"""
@@ -31,11 +31,24 @@ class Street:
         s.main, s.near = (s.edge(z, right, o) for z in (a, b))
     def edge(s, z, right, o):
         m = z[..., 3] > 0; out = ~m if m.mean() < .1 else s.sky; h = lambda k: np.where(right, np.roll(out, -k, 1), np.roll(out, k, 1)) & m; e1 = h(1); e2 = h(2) & ~e1; up = np.roll(out, 1, 0) & m & ~e1; run = lambda q, ax: q & (np.roll(q, 1, ax) | np.roll(q, -1, ax)); flat = up & np.roll(up, 1, 1) & np.roll(up, -1, 1); up = flat | (up & (np.roll(flat, 1, 1) | np.roll(flat, -1, 1))); e1 = run(e1, 0); e2 = run(e2, 0); t = e1 * .50 * o + e2 * .20 * o + up * .28 * o; z = z.copy(); z[..., :3] = blend(z[..., :3].astype(float), WARM, t); return Image.fromarray(z)
+    def table(s):
+        """每 16 格一个字：站在这儿的人朝光那条边有几成暖。0 没有，1-5 光在右，a-e 光在左。oscar_mall/crowd.gd、mall.gd 和 replay.py 读同一张"""
+        out = []
+        for y in range(CELL // 2, s.open.shape[0], CELL):
+            row = ""
+            for x in range(CELL // 2, s.open.shape[1], CELL): o = min(1, max(0, (s.open[y, x] - .15) / .4)); r, b = toward(x); k = min(5, int(4.6 * o * b + .5)) if o * b >= .15 else 0; row += str(k) if r > 0 or not k else " abcde"[k]
+            out.append(row)
+        return out
     def rim(s, im, x, y):
-        """人和主角：站在露天的地方，朝光那一侧的边"""
-        x0, y0 = int(min(4799, max(0, x))), int(min(1859, max(0, y - 30))); o = min(1, max(0, (s.open[y0, x0] - .15) / .4)); r, b = toward(x)
-        if o * b < .15: return im
-        z = np.array(im); m = z[..., 3] > 0; e = m & ~np.roll(m, -r, 1); z[..., :3] = blend(z[..., :3].astype(float), WARM, e * .46 * o * b); return Image.fromarray(z)
+        if not hasattr(s, "rows"): s.rows = s.table()
+        return rim(im, warmth(s.rows, x, y))
+def warmth(rows, x, y):
+    """(x, 脚底 y) 那儿的人：正 = 光在右边，负 = 在左边，绝对值是几成。胸口那么高的地方露不露天说了算"""
+    c = rows[min(len(rows) - 1, max(0, int((y - 30) // CELL)))][min(len(rows[0]) - 1, max(0, int(x // CELL)))]; return int(c) / 10 if c.isdigit() else -" abcde".index(c) / 10
+def rim(im, w):
+    """人和主角：站在露天的地方，朝光那一侧的边"""
+    if not w: return im
+    z = np.array(im); m = z[..., 3] > 0; e = m & ~np.roll(m, -1 if w > 0 else 1, 1); z[..., :3] = blend(z[..., :3].astype(float), WARM, e * abs(w)); return Image.fromarray(z)
 @lru_cache(None)
 def _tower(im_id, k): a = np.array(_im[0]); q = a[..., 3] > 0; c = lab(a[q][:, :3].astype(float)); t = .44 * k / 8; m = c * (1 - t) + FOG * t; a[q, :3] = np.floor(rgb(m) + .5); return Image.fromarray(a)
 _im = [None]

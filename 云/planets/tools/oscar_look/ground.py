@@ -380,7 +380,7 @@ def plaza():
         for o, m, l in ((15, "stone", 1.8), (16, "gold", 5.6), (17, "stone", 5.4)): c.line([(p + s * (o + 8), F - 9), (q, B + o + 8 - 6)], m, l)
     # 西边：石栏杆后头就是天
     p, q = 8, X("高台西脚") - 6
-    for x0, x1 in ((p, 150), (182, 330), (404, q)): balustrade(c, x0, x1, F, 25, "stone", 4.4, 9, 200)
+    for x0, x1 in ((p, 150), (182, 330), (404, 535)): balustrade(c, x0, x1, F, 25, "stone", 4.4, 9, 200)
     for x, w in ((166, 16), (330, 14), (404, 14), (q, 14)): c.rect(x - w, F - 33, x + w, F, "stone", 4.8); c.rect(x - w, F - 33, x - w + 3, F, "stone", 7.4); c.rect(x + w - 6, F - 33, x + w, F, "stone", 2.8); molding(c, x - w, x + w, F - 36, ((2, 8.6, 2), (3, 6, 1)), cast=2)
     cypress(c, 166, F - 33, 58, 11, 3); cypress(c, 404, F - 33, 44, 9, 5); cypress(c, 510, F, 86, 13, 9); ticker(c, 84, F); lamppost(c, 252, F, 100); lamppost(c, 462, F, 100)
     # 高台上：喷泉、两盏路灯、几棵柏树、两头的栏杆

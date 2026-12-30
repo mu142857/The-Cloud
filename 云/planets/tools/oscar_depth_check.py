@@ -45,7 +45,8 @@ def script():
     """sky.gd 里只许有一种算法：乘一个固定的数"""
     t = (Path(__file__).parents[1] / "scripts/oscar_mall/sky.gd").read_text(); e = []
     for w in ("tower_x", "tower_sink", "far_y", "tanh", "smoothstep(70"): w in t and e.append("sky.gd 里还有 " + w)
-    m = re.search(r'get\("rate", ([\d.]+)\)', t); (not m or float(m[1]) != D.RATE["塔"]) and e.append("sky.gd 里金楼的倍率和 depth.py 不一样"); m = re.search(r"HOME := Vector2\((\d+), (\d+)\)", t); (not m or (int(m[1]), int(m[2])) != D.HOME) and e.append("sky.gd 的 HOME 和 depth.py 不一样"); return e
+    m = re.search(r'get\("rate", ([\d.]+)\)', t); (not m or float(m[1]) != D.RATE["塔"]) and e.append("sky.gd 里金楼的倍率和 depth.py 不一样"); m = re.search(r"HOME := Vector2\((\d+), (\d+)\)", t); (not m or (int(m[1]), int(m[2])) != D.HOME) and e.append("sky.gd 的 HOME 和 depth.py 不一样")
+    m = re.search(r"CROWN_Y := ([\d.]+)", (Path(__file__).parents[1] / "scripts/oscar_mall/mall.gd").read_text()); (not m or float(m[1]) != D.CROWN) and e.append("mall.gd 的 CROWN_Y 和 depth.py 不一样"); return e
 if __name__ == "__main__":
     f = old if "--old" in sys.argv else new; bad, n, top = run(f); print(f"走了 {n} 格。每层最快是街的几倍：", {k: round(v, 2) for k, v in top.items()})
     k = list(D.RATE.values()); err = [] if k == sorted(k) and len(set(k)) == len(k) else ["depth.py 的倍率没有从后往前一层比一层快"]; f is new and err.extend(script())

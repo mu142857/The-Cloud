@@ -122,7 +122,8 @@ def balustrade(c, x0, x1, y, h=20, m="stone", l=5.2, step=8, post=58):
     for x in range(int(x0) + 3, int(x1) - 4, step):
         for a, b, w in ((0, .18, 2), (.18, .62, 3), (.62, 1, 2)): t = y - h + 3 + (h - 6) * a; e = y - h + 3 + (h - 6) * b; c.rect(x + 2 - w / 2, t, x + 2 + w / 2 + .5, e, m, l - .4); c.rect(x + 2 - w / 2, t, x + 3 - w / 2, e, m, l + 1.8)
     c.rect(x0, y - h, x1, y - h + 3, m, l + .8); c.rect(x0, y - h, x1, y - h + 1, m, l + 3.6); c.rect(x0, y - h + 3, x1, y - h + 4, m, l - 2.6)
-    for x in range(int(x0), int(x1), post): c.rect(x, y - h - 2, x + 7, y, m, l + .4); c.rect(x, y - h - 2, x + 1, y, m, l + 2.6); c.rect(x + 5, y - h, x + 7, y, m, l - 1.8); c.rect(x - 1, y - h - 3, x + 8, y - h - 1, m, l + 3)
+    n = max(1, math.ceil((x1 - x0 - 7) / post))                             # 两头一定各有一根收住，中间匀分；太短的只立一根
+    for x in sorted({round(x0 + (x1 - x0 - 7) * i / n) for i in range(n + 1)} if x1 - x0 >= 22 else {int(x0)}): c.rect(x, y - h - 2, x + 7, y, m, l + .4); c.rect(x, y - h - 2, x + 1, y, m, l + 2.6); c.rect(x + 5, y - h, x + 7, y, m, l - 1.8); c.rect(x - 1, y - h - 3, x + 8, y - h - 1, m, l + 3)
 
 def glassrail(c, x0, x1, y, h=20, post=34, g=.0):
     """铜扶手的玻璃栏板：后头的东西透得过来，玻璃上只有几道斜光"""

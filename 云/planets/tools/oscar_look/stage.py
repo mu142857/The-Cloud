@@ -2,33 +2,32 @@
 import math, numpy as np
 from PIL import Image, ImageDraw
 from pathlib import Path
-from . import skyline as SK, gold, ground as GR, rails, fore as FR, jets, folk, lifts
+from . import back as BK, light as LI, gold, ground as GR, rails, fore as FR, jets, folk, lifts
 from .kit import M
 from .fx import FX
 from . import stir as ST
-from . import west as WE, east as EA, depth as D
+from . import bridge as BR, west as WE, east as EA, depth as D
 from oscar_mall import layout as L
-from oscar_mall.comp import tower_k, ROOT, STEPS
-TOWER_DIM = (.86, .78, .80)
+from oscar_mall.comp import ROOT, STEPS
 UP = 19                                                                # 站在高台上镜头往上让一点，喷泉和金楼才装得下；走台阶时慢慢让出来
 def lift_of(x, y): return UP * min(1, max(0, min((1190 - y) / 150, (y - 880) / 110))) if 1800 < x < 3000 else 0
 def dusk(c, d=1.2):
     a = c.m == M["stone"]; c.l[a] = 5 + (c.l[a] - 5) * 1.3 - d; b = np.isin(c.m, [M[n] for n in ("wine", "wood", "cloth", "skin")]); c.l[b] -= d * .7; return c
 def layers():
     GR.RAILS.clear()
-    i = {n: c.image() for n, c in SK.draw().items()}; i["塔"] = gold.draw().image(); m = Image.new("RGBA", (L.W, L.H)); mk = lambda f: (lambda t: (dusk(t[0]).image(), (t[1], t[2])))(f()); FX.clear()
+    i = {n: im for n, im in BK.draw().items()}; i["塔"] = gold.draw().image(); m = Image.new("RGBA", (L.W, L.H)); mk = lambda f: (lambda t: (dusk(t[0]).image(), (t[1], t[2])))(f()); FX.clear()
     def lay(f, clear=()):
         n = len(FX); im, at = mk(f); [q.__setitem__(slice(1, 3), [q[1] + at[0], q[2] + at[1]]) for q in FX[n:]]; im = im.copy()
         for x0, y0, x1, y1 in clear: im.paste(Image.new("RGBA", (x1 - x0, y1 - y0)), (x0 - at[0], y0 - at[1]))
         m.alpha_composite(im, at)
-    for f in (EA.skyway, EA.vault_hall, EA.service): lay(f)
+    for f in (BR.skyway, EA.vault_hall, EA.service): lay(f)
     lay(GR.street, ((2890, 1216, 2980, 1403),)); lay(EA.offices); lay(EA.gallery); lay(EA.gold_street); lay(GR.plaza); lay(WE.roofs)
-    lay(GR.arcade, ((0, 1380, 1860, 1402), (0, 1402, 700, 1616), (1764, 1590, 1860, 1616))); lay(WE.hatch); lay(WE.old_street); lay(WE.roofsteps); lay(GR.stair_up); lay(EA.stairs_east)
+    lay(GR.arcade, ((0, 1380, 1860, 1402), (0, 1402, 700, 1616), (1764, 1590, 1860, 1616))); lay(WE.hatch); lay(WE.old_street); lay(WE.roofsteps); lay(GR.stair_up); lay(EA.stairs_east); lay(BR.head_w); lay(BR.head_e)
     n = len(FX); ha, at = mk(GR.hall); [q.__setitem__(slice(1, 3), [q[1] + at[0], q[2] + at[1]]) for q in FX[n:]]; ha.paste(Image.new("RGBA", (868, 22)), (0, 0)); ha.paste(Image.new("RGBA", (1500 - 952, 22)), (952, 0)); ha.paste(Image.new("RGBA", (84, 3)), (868, 0)); m.paste(Image.new("RGBA", (76, 19)), (868, 1593)); m.alpha_composite(ha, at)
     i["main"] = m; n = Image.new("RGBA", (L.W, L.H))
     for f in (rails.mid, rails.east, rails.sky): k = len(FX); c, x, y = f(); [q.__setitem__(slice(1, 3), [q[1] + x, q[2] + y]) for q in FX[k:]]; n.alpha_composite(c.image(), (x, y))
     for x, y0, y1 in ((4600, 1046, 1072), (4600, 1231, 1258), (500, 1251, 1273), (500, 1591, 1621)): q = (x - 31, y0, x + 32, y1); s = m.crop(q); s.alpha_composite(n.crop(q)); n.paste(s, q)      # 电梯井穿过楼板的那一截挡在前面：轿厢、钢索、人都从楼板后头过
-    i["near"] = n; i["水"] = jets.sheet()
+    i["露天"] = m; s = LI.Street(m, n); i["main"], i["near"], i["光照"] = s.main, s.near, s; i["水"] = jets.sheet()
     i["fx"] = [list(q) for q in FX if q[0] != "globe" or 0 <= q[1]]; FX.clear()
     for k, f in FR.PIECES.items(): i["前_" + k] = f().image()
     i["动"] = ST.sheets()
@@ -65,11 +64,8 @@ class Scene:
             x, y = round(x), round(y)
             if x >= 480 or y >= 270 or x + im.width <= 0 or y + im.height <= 0: return
             w.alpha_composite(im.crop((max(0, -x), max(0, -y), min(im.width, 480 - x), min(im.height, 270 - y))), (max(0, x), max(0, y)))
-        for n in ("天", "远", "中"): sx, sy = SK.SPEED[n]; put(s.i[n], -round(cx * sx), -round(cy * sy))
-        d = L.MID - (cx + 240); k = round(tower_k(d) * 6)
-        if ("塔", k) not in s.cache: a = np.array(s.i["塔"]).astype(float); a[..., :3] *= [1 - (1 - v) * k / 6 for v in TOWER_DIM]; s.cache[("塔", k)] = Image.fromarray(a.astype(np.uint8))
-        put(s.cache[("塔", k)], *D.tower(cx, cy, gold.TX, gold.TY))
-        sx, sy = SK.SPEED["后"]; put(s.i["后"], -round(cx * sx), -round(cy * sy)); put(s.i["main"], -cx, -cy)
+        for n in D.BACK: put(s.i[n], *D.at(n, cx, cy))
+        put(LI.haze_tower(s.i["塔"], cx), *D.tower(cx, cy, gold.TX, gold.TY)); put(s.i["main"], -cx, -cy)
         f = int(t * 12) % 12; w, h = jets.W, jets.H; put(s.i["水"].crop((f % 3 * w, f // 3 * h, f % 3 * w + w, f // 3 * h + h)), jets.X0 - cx, jets.Y0 - cy)
         if people: o = ST.paint(o, s.i["动"], s.i["fx"], cx, cy, t); [put(s.person(k, 0, fc, lit, wm), x - cx - 48, y - cy - 98) for k, x, y, fc, lit, wm in STAND]
         dr = ImageDraw.Draw(o)

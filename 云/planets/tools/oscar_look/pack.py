@@ -1,7 +1,7 @@
 """新画的整座城 → 游戏里用的图。oscar_mall_art.py 调这里；怎么拼、怎么动照 stage.py，那边是预览，这边是成品"""
 import numpy as np
 from PIL import Image
-from . import stage, cast, folk, fore as FR, lifts, stir, skyline as SK, gold, jets, goods
+from . import stage, cast, folk, fore as FR, lifts, stir, light as LI, depth as D, gold, jets, goods
 from oscar_mall import layout as L
 COLS, IDLE, WALK = 16, 2, 8
 LEDGE = (1272, 1478, 1578)                                              # 铺子上头的敞廊、擦鞋的石台：有人站，主角走不到
@@ -13,10 +13,10 @@ def trim(ims):
     w = h = 0
     for im in ims: x0, y0, x1, y1 = im.getbbox(); w = max(w, 48 - x0, x1 - 48); h = max(h, 98 - y0)
     w = (w + 1) * 2; return w, h + 1, [im.crop((48 - w // 2, 98 - h, 48 + w // 2, 99)) for im in ims]
-def stand():
-    """站着的人：一人两格（平时、吸气），朝向和受光都画死在图里"""
+def stand(st):
+    """站着的人：一人两格（平时、吸气），朝向、受光、背后天光照出来的那条暖边都画死在图里"""
     ims = []
-    for k, x, y, face, lit, warm in cast.STAND: im = folk.person(k, 0, face, lit, warm, .1, .5).image(); ims += [im, breathe(im)]
+    for k, x, y, face, lit, warm in cast.STAND: im = folk.person(k, 0, face, lit, warm, .1, .5).image(); ims += [st.rim(q, x, y) for q in (im, breathe(im))]
     w, h, ims = trim(ims); o = Image.new("RGBA", (w * COLS, h * ((len(ims) + COLS - 1) // COLS))); [o.paste(im, (n % COLS * w, n // COLS * h)) for n, im in enumerate(ims)]
     return o, [w, h], [[n, x, y, face, int(y in LEDGE)] for n, (k, x, y, face, lit, warm) in enumerate(cast.STAND)]
 def walkers():
@@ -41,8 +41,8 @@ def dry(main):
         else: out.append([x, x + 8, y])
     return out
 def images():
-    i = stage.layers(); i["人"], i["人格"], i["站"] = stand(); i["走"], i["走格"], i["来回"] = walkers()
-    i["雨"] = dry(i["main"]); return i
+    i = stage.layers(); i["人"], i["人格"], i["站"] = stand(i["光照"]); i["走"], i["走格"], i["来回"] = walkers()
+    i["雨"] = dry(i["露天"]); return i
 def solid(im):
     a = np.array(im)[..., 3] > 0; h, w = a.shape; return ["".join("#" if a[y:y + 8, x:x + 8].mean() > .3 else "." for x in range(0, w, 8)) for y in range(0, h, 8)]
 def lamps(i):
@@ -53,10 +53,11 @@ def life(i):
     fx = stir.place([q for q in i["fx"] if q[0] != "globe"]); fx["bad"] = [[x, y] for k, x, y, r in (q for q in i["fx"] if q[0] == "globe") if r == 4 and (x, y) in BAD(i)]
     fr = [[n, x, dx, y, int(FR.spot(n, x, dx, y, up, i["前_" + n].height)[1])] for n, x, dx, y, up in FR.PLACE]
     b = i["塔"].getpixel((gold.TX + gold.ROOM[0], gold.ROOM[1] + 20))[:3]
-    return {"far": {n: list(SK.SPEED[n]) for n in ("天", "远", "中", "后")},
-            "tower": {"at": [gold.TX, gold.TY], "mid": L.MID, "rate": D.RATE["塔"], "far": list(stage.TOWER_DIM), "room": {"at": [gold.TX + gold.ROOM[0] - gold.ROOM[2] // 2, gold.ROOM[1] - gold.TY], "size": [gold.ROOM[2], gold.ROOM[3]], "bar": "#%02x%02x%02x" % b}},
+    return {"far": {n: [D.RATE[n], D.RATE[n]] for n in D.BACK},
+            "tower": {"at": [gold.TX, gold.TY], "mid": L.MID, "rate": D.RATE["塔"], "fog": [*LI.HAZE], "room": {"at": [gold.TX + gold.ROOM[0] - gold.ROOM[2] // 2, gold.ROOM[1] - gold.TY], "size": [gold.ROOM[2], gold.ROOM[3]], "bar": "#%02x%02x%02x" % b}},
             "water": {"at": [jets.X0, jets.Y0], "cells": [3, 4], "fps": 12},
             "people": {"cell": i["人格"], "cols": COLS, "idle": IDLE, "walk_cell": i["走格"], "walk": WALK, "lamps": [list(q) for q in lamps(i)], "movers": i["来回"], "stand": i["站"], "bridge": [list(q) for q in L.BRIDGE]},
+            "glow": {"cell": LI.CELL, "warm": LI.WARM_HEX, "rows": i["光照"].table()},
             "front": {"speed": FR.SP, "kinds": {n: {"size": list(i["前_" + n].size), "hang": n in FR.HANG, "sway": n in FR.SWAY, "rows": solid(i["前_" + n])} for n in FR.PIECES}, "place": fr},
             "wet": [list(q) for q in cast.WET], "dry": i["雨"], "stir": fx}
 def BAD(i):
@@ -64,6 +65,6 @@ def BAD(i):
     g = [(x, y) for k, x, y, *r in i["fx"] if k == "globe" and r[0] == 4]; near = lambda X, Y: min(g, key=lambda q: abs(q[0] - X) + abs(q[1] - Y)); return {near(1690, 1500), near(3830, 1500)}
 def files(i):
     """名字 → 图"""
-    o = {n: i[n] for n in ("天", "远", "中", "后", "塔", "水")}; o["路人"] = i["人"]; o["赶路"] = i["走"]
+    o = {n: i[n] for n in (*D.BACK, "塔", "水")}; o["路人"] = i["人"]; o["赶路"] = i["走"]
     o.update({n: im for n, im in i.items() if n.startswith("前_")}); o.update({"动_" + n: im for n, im in i["动"].items()})
     o.update({"轿厢": lifts.cab().image(), "轿厢_前": lifts.lid().image(), "配重": lifts.weight().image(), "闸门": lifts.gate().image()}); return o

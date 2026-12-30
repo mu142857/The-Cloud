@@ -9,6 +9,7 @@ const WALKERS := preload("res://planets/art/oscar/mall/赶路.png")
 const LIGHT := preload("res://planets/scripts/oscar_mall/folk.gdshader")
 const BREATH := 0.34                        # 一秒喘几口
 var spec: Dictionary
+var glow: Dictionary                        # 背后的天光落到哪儿、有几成：{cell 一格几像素, warm, rows 一格一个字}
 var steps: Dictionary
 var origin := Vector2.ZERO
 var clock := 0.0
@@ -19,9 +20,11 @@ var _treads: Treads
 func build(facts: Dictionary, chen_z: int) -> void:
 	name = "路人"
 	spec = facts.people
+	glow = facts.glow
 	z_index = chen_z - 5
 	var m := ShaderMaterial.new()           # 只管这个节点自己画的人，底下的水和梯级不跟着用
 	m.shader = LIGHT
+	m.set_shader_parameter("warm", Color(str(glow.warm)))
 	material = m
 	_water = Sprite2D.new()
 	_water.texture = load(PICS + "水.png")
@@ -67,11 +70,18 @@ func _draw() -> void:
 		var side := _side(x, y)
 		if face < 0.0: side = 1.0 - side
 		draw_set_transform(Vector2(roundf(x), y + 1.0), 0.0, Vector2(face, 1.0))
-		draw_texture_rect_region(WALKERS, Rect2(-size.x / 2.0, -size.y, size.x, size.y), Rect2(Vector2(posmod(int(floorf(x * face / m[0])), int(spec.walk)), m[1]) * size, size), Color(side, 1, 1))
+		draw_texture_rect_region(WALKERS, Rect2(-size.x / 2.0, -size.y, size.x, size.y), Rect2(Vector2(posmod(int(floorf(x * face / m[0])), int(spec.walk)), m[1]) * size, size), Color(side, 1, 0.5 + warmth(glow, x, y) * face))
 	draw_set_transform(Vector2.ZERO)
 
 func _seen(x: float, y: float) -> bool:
 	return x > origin.x - 50.0 and x < origin.x + 530.0 and y > origin.y - 4.0 and y < origin.y + 366.0
+
+## 脚站在 (x, y) 的人，朝天光那条边有几成暖：正 = 光在右边，负 = 在左边。表是 tools/oscar_look/light.py 的 table() 出的
+static func warmth(from: Dictionary, x: float, y: float) -> float:
+	var rows: Array = from.rows
+	var row: String = rows[clampi(int((y - 30.0) / from.cell), 0, rows.size() - 1)]
+	var n := row.unicode_at(clampi(int(x / from.cell), 0, row.length() - 1))
+	return (n - 48) / 10.0 if n < 58 else -(n - 96) / 10.0      # 0-5 在右，a-e 在左
 
 ## 光从哪边来：0 左，1 右，灯在头顶时是中间几档
 func _side(x: float, y: float) -> float:

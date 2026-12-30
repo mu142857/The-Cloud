@@ -1214,13 +1214,13 @@ def ride():
         swap=960,                                                      # 屏幕被隧道盖满时换一套楼
         mix=[[0, 0.0], [620, 0.1], [1000, 0.45], [1540, 0.88], [1960, 1.0]],   # 颜色表从起点往终点挪多少：大头在隧道里换完，出洞就是下一站的光
         lit=dict(sky=0.0, ridge=0.0, far=.45, midfar=.75, mid=1.0, pole=0.0),   # 越远的窗亮得越少
-        rates=dict(sky=0.0, ridge=.02, far=.06, midfar=.12, mid=.20, pole=1.0),
+        rates=dict(sky=0.0, ridge=.02, far=.06, midfar=.12, mid=.20, pole=1.0),      # 从后往前一层比一层快；站里 mark 那座地标的 rate 要夹在它前后两层中间，不然后面的会跑到前面去
         tunnel_lamps=[[45, 1.0], [205, 0.62], [365, 0.9]],
         windows=[[36, 48], [56, 68], [86, 121], [132, 167], [178, 213], [224, 259], [270, 305], [330, 342], [350, 362], [382, 417], [428, 463], [474, 480]],
         # wall：路边的电杆和矮墙画到站台里头多深为止（左头、右头），都收在柱子后面，停下来时不会忽然没了
         stops=dict(
             central=dict(kind="mall", dens=.66, lamps=[[x, .62] for x in mall.SCONCE] + [[x + 1, .5] for x in mall.HANG], tint="#ffc878", sign=[mall.SIGN[0][0] + 29, 26], wall=[16, 16],
-                         mark=dict(img="gold", rate=.16, y=25, first=201, last=201, after="far")),
+                         mark=dict(img="gold", rate=.09, y=25, first=201, last=201, after="far")),
             visit=dict(kind="jail", dens=.05, lamps=[[p + b + 42, .4] for b in (0, 480) for p in (70, 230, 390)], cone=[366, 732], tint="#c9dbe2", sign=[30, 47], wall=[45, 20],
                        mark=dict(img="", rate=.2, y=0, first=0, last=0, after="mid")),
             law=dict(kind="cage", dens=.055, lamps=[[p + b + q, .4] for b in (0, 480) for p in (30, 190, 350) for q in (-16, 41) if p + b + q > 14], tint="#b4d3c2", sign=[229, 45], wall=[43, 116],

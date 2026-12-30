@@ -90,7 +90,7 @@ def gold_street():
     slab(c, X(3110), X(4226), F, 23, 4.2, 14)
     # 广场东口
     slab(c, 0, X(3236), P, 25, 4.2, 26); molding(c, 0, X(3236), P + 36, ((2, 6.6, 0), (4, 4.6, 0), (2, 6, 0)), cast=0); slab(c, X(3254), X(4226), B, 27, 4.2)
-    balustrade(c, X(2984), X(3010), P, 25, "stone", 4.4, 9, 200); balustrade(c, X(3090), X(3222), P, 25, "stone", 4.4, 9, 132); kiosk(c, X(3050), P); lamppost(c, X(3180), P, 100); return c, ox, oy
+    balustrade(c, X(2984), X(2994), P, 25, "stone", 4.4, 9, 200); balustrade(c, X(3047), X(3222), P, 25, "stone", 4.4, 9, 132); kiosk(c, X(3084), P); lamppost(c, X(3180), P, 100); return c, ox, oy
 def stairs_east():
     """东头几段石梯，压在别的上面"""
     ox, oy = 2960, 780; c = room(1500, 830); f = lambda a, b, n, l=4.8: flight(c, L.N[a][0] - ox, L.N[a][1] - oy, L.N[b][0] - ox, L.N[b][1] - oy, n, l)
@@ -277,18 +277,3 @@ def service():
     for x in (3270, 3634, 3846, 4132): column(c, X(x), t, F, 18, "stone", 4.2, True, "gold", .1)
     c.m[c.cut(X(4218), 0, 1826, F)] = 0; wall(c, X(4218), 172, X(4342), F, 3.5, 48, 32, 91, (0, -.35)); molding(c, X(4214), X(4342), 168, ((2, 6.8, 1), (4, 4.6, 0)), cast=4); wall(c, X(4320), F, X(4664), F + 20, 3, 54, 32, 67)
     slab(c, X(2846), X(4664), F, 85, 4.2, 12); c.m[:160, X(3106):] = 0; c.m[:42] = 0; return c, ox, oy
-PIERS = ((1800, 1190), (3020, 1190))
-def skyway():
-    """x 1240–3630，y 620–1190。先照平的画（脚底 160 = 世界 780），再按 bridge_y 一列一列挪"""
-    ox, oy = 1240, 620; c = room(2390, 572); X = lambda v: v - ox; y = 160
-    for x, g in PIERS:
-        g = 572; q = X(x); a = c.box(q - 13, y + 40, q + 14, g); wall(c, q - 13, y + 40, q + 14, g, 4.4, 27, 40, x, (1.6, -.6), .15); c.shade(a & (xx > q + 6), -1.2); c.rect(q - 13, y + 40, q - 11, g, "stone", 8); c.rect(q - 4, y + 60, q - 3, g, "stone", 3); c.rect(q - 3, y + 60, q - 2, g, "stone", 6.4)
-    n = [1252, 1800, 3020, 3614]
-    for a, b, q in zip(n, n[1:], ((.1, 1), (1, 1), (1, .1))): glassway(c, X(a), X(b), y, 84, round((b - a) / round((b - a) / 60)), tail=q)
-    for x, g in PIERS: q = X(x); [c.poly([(q + s * 12, y + 12), (q + s * 60, y + 12), (q + s * 34, y + 22), (q + s * 18, y + 40), (q + s * 13, y + 62)], "stone", 4.6 - s * .5) or c.line([(q + s * 60, y + 13), (q + s * 34, y + 23), (q + s * 18, y + 41), (q + s * 13, y + 63)], "gold", 7, 2) for s in (-1, 1)]; c.rect(q - 14, y + 9, q + 15, y + 60, "stone", 4.8); c.rect(q - 14, y + 9, q - 11, y + 60, "stone", 8); c.rect(q + 9, y + 9, q + 15, y + 60, "stone", 3); c.poly([(q - 6, y + 20), (q + 7, y + 20), (q + 1, y + 44)], "gold", 6)
-    for z in ("m", "l", "g", "r"):
-        A = getattr(c, z)
-        for x in range(c.w): d = round(L.bridge_y(x + ox)) - 780; A[:, x] = np.roll(A[:, x], d); 
-    c.m[c.h - 60:, :] = np.where((np.abs(xx[c.h - 60:] - X(1800)) < 14) | (np.abs(xx[c.h - 60:] - X(3020)) < 15), M["stone"], 0); a = (c.m == M["stone"]) & (yy > c.h - 60)
-    for x, g in PIERS: q = X(x); u = xx - q; b = a & (np.abs(u) < 15); c.l[b] = (4.4 + (u < -10) * 3.4 - (u > 6) * 1.2)[b]; molding(c, q - 18, q + 19, 572 - 12, ((3, 7.6, 1), (9, 5, 0)), cast=0)
-    return c, ox, oy

@@ -3,7 +3,7 @@ import math, numpy as np
 from .kit import K, rng, M
 from .parts import *
 from .fx import note
-from . import ground as GR
+from . import ground as GR, bridge
 from oscar_mall import layout as L
 def fence(c, x0, x1, y, h=15, gap=46, l=5.4):
     """铜栏：一根连着的扶手，下面一根细的，隔一段一根落地的柱"""
@@ -63,9 +63,6 @@ def east():
     return c, ox, oy
 def sky():
     """天桥靠我们这边的扶手，跟着桥面起伏；金檐到楼顶、天台那几段梯子的扶手"""
-    ox, oy = 1240, 640; c = room(3120, 560); f = lambda x: round(L.bridge_y(x)) - oy
-    for x in range(1258, 3606):
-        y = f(x) + 3; c.rect(x - ox, y - 15, x - ox + 1, y - 12, "copper", 5.4); c.rect(x - ox, y - 15, x - ox + 1, y - 14, "copper", 9); c.rect(x - ox, y - 13, x - ox + 1, y - 12, "copper", 3); c.rect(x - ox, y - 6, x - ox + 1, y - 5, "copper", 4.8)
-    for x in range(1258, 3606, 59): y = f(x) + 3; c.rect(x - ox, y - 15, x - ox + 3, y + 1, "copper", 5.4); c.rect(x - ox, y - 15, x - ox + 1, y + 1, "copper", 8.4)
+    c, ox, oy = bridge.rail()
     for a, b, n in (("金梯脚", "金梯头", 6), ("外梯脚", "楼顶东", 7)): p, q = L.N[a], L.N[b]; GR.handrail(c, p[0] - ox, p[1] + 3 - oy, q[0] - ox, q[1] + 3 - oy, 22, n, 5)
     return c, ox, oy

@@ -9,28 +9,25 @@ P = Path(__file__).resolve().parents[2]; A = P / "art/oscar/mall"
 sm = lambda a, b, v: (lambda u: u * u * (3 - 2 * u))(min(1, max(0, (v - a) / (b - a)))); rnd = lambda v: math.floor(v + .5)
 class Game:
     def __init__(s, back=None):
-        """back：还没导出进游戏的新背景放在哪个文件夹。给了就用新背景，并把背后的光落到街上"""
-        s.back = back and Path(back)
+        """back：改了背景还没导出，先从那个文件夹拿那几张底图看"""
+        s.back = Path(back or A)
         s.d = json.loads((P / "data/oscar_mall_life.json").read_text()); s.p = lru_cache(None)(lambda n: Image.open(A / f"{n}.png").convert("RGBA")); s.main = Image.new("RGBA", (4800, 1860)); s.near = s.main.copy()
         for q in json.loads((P / "data/maps/oscar_mall.json").read_text())["blocks"]:
             for n in ("main", "near"): getattr(s, n).paste(Image.open(A / "blocks" / q["id"] / f"{n}.png").convert("RGBA"), tuple(q["at"]))
-        s.hero = Image.open(P / "art/hero/hero.png").convert("RGBA").crop((0, 0, 80, 76)); s.t = 0; s.bk = lru_cache(None)(lambda n: Image.open(s.back / f"{n}.png").convert("RGBA")) if back else None
-        if back: s.lit = LI.Street(s.main, s.near); s.main, s.near = s.lit.main, s.lit.near; s.show = None                  # show：只画哪几层，拆开看用
+        s.hero = Image.open(P / "art/hero/hero.png").convert("RGBA").crop((0, 0, 80, 76)); s.t = 0; s.bk = lru_cache(None)(lambda n: Image.open(s.back / f"{n}.png").convert("RGBA"))
+        s.lit = lambda im, x, y: LI.rim(im, LI.warmth(s.d["glow"]["rows"], x, y)); s.show = None                  # show：只画哪几层，拆开看用
     def cam(s, x, y, gaze=0.0):
         cx, cy = min(max(x - 200, 0), 4320), min(max(y - 203, 0), 1590)
         if 1800 < x < 3000: cy -= 19 * min(1, max(0, min((1190 - y) / 150, (y - 880) / 110)))
-        return rnd(cx), rnd(cy + (min(290, cy) - cy) * sm(0, 1, gaze))
+        return rnd(cx), rnd(cy + (min(D.CROWN, cy) - cy) * sm(0, 1, gaze))
     def view(s, cx, cy, hero=None, t=0.0, front=True, lifts=None, wet=True):
         d = s.d; o = Image.new("RGBA", (480, 270), (3, 3, 4, 255)); s.t = t
         def put(im, x, y):
             x, y = rnd(x), rnd(y)
             if x < 480 and y < 270 and x + im.width > 0 and y + im.height > 0: o.alpha_composite(im.crop((max(0, -x), max(0, -y), min(im.width, 480 - x), min(im.height, 270 - y))), (max(0, x), max(0, y)))
         cell = lambda n, i, w, j=0, h=None: s.p(n).crop((i * w, j * (h or 0), i * w + w, (j + 1) * h if h else s.p(n).height))
-        T = d["tower"]; on_ = lambda n: not s.bk or not s.show or n in s.show
-        if s.bk:
-            [put(s.bk(n), *D.at(n, cx, cy)) for n in D.BACK if on_(n)]; on_("塔") and put(LI.haze_tower(s.bk("塔"), cx), *D.tower(cx, cy, *T["at"]))
-        else:                                                              # 游戏里现在还是旧图：每层照数据里写的那个数走，和 sky.gd 一样
-            [put(s.p(n), -rnd(cx * k[0]), -rnd(cy * k[1])) for n, k in d["far"].items()]; put(s.p("塔"), *D.tower(cx, cy, *T["at"]))
+        T = d["tower"]; on_ = lambda n: not s.show or n in s.show
+        [put(s.bk(n), *D.at(n, cx, cy)) for n in D.BACK if on_(n)]; on_("塔") and put(LI.haze_tower(s.bk("塔"), cx), *D.tower(cx, cy, *T["at"]))
         if not on_("街"): return o.convert("RGB")
         put(s.main, -cx, -cy)
         W = d["water"]; f = int(t * 12) % 12; ww, wh = s.p("水").width // 3, s.p("水").height // 4; put(cell("水", f % 3, ww, f // 3, wh), W["at"][0] - cx, W["at"][1] - cy)
@@ -55,7 +52,7 @@ class Game:
                 if r >= 1: dr.rectangle((X - r, Y - 1, X + r - 1, Y), fill=c); r > 1 and dr.rectangle((X - r + 1, Y - r + 1, X + r - 2, Y + r - 2), fill=c)
         # 人
         H = d["people"]; w, h = H["cell"]
-        for n, x, y, *_ in H["stand"]: n = n * 2 + int((t * .34 + x * .37) % 1 < .42); on(x, y - 80) and put((lambda q: s.lit.rim(q, x, y) if s.bk else q)(cell("路人", n % H["cols"], w, n // H["cols"], h)), x - w / 2 - cx, y + 1 - h - cy)
+        for n, x, y, *_ in H["stand"]: n = n * 2 + int((t * .34 + x * .37) % 1 < .42); on(x, y - 80) and put(cell("路人", n % H["cols"], w, n // H["cols"], h), x - w / 2 - cx, y + 1 - h - cy)
         w, h = H["walk_cell"]; rows = s.p("赶路").height // h // 2
         for step, r, x0, x1, y, v, p, *_ in H["movers"]:
             u = (p * 2 + t * v / (x1 - x0)) % 2; x = x0 + (x1 - x0) * (u if u < 1 else 2 - u); fc = 1 if u < 1 else -1
@@ -64,7 +61,7 @@ class Game:
             pull = tot = 0
             for lx, ly in H["lamps"]:
                 if y - 150 <= ly <= y: g = lx - x; m = 1 / (1 + (g / 90) ** 2); pull += m * g / (abs(g) + 24); tot += m
-            sd = math.floor(min(1, max(0, .5 + pull / tot * 1.6)) * 4 + .5) / 4 if tot else 0; sd = sd if fc > 0 else 1 - sd; i = math.floor(x * fc / step) % 8; im = Image.blend(cell("赶路", i, w, r, h), cell("赶路", i, w, r + rows, h), sd); put(im if fc > 0 else im.transpose(0), x - w / 2 - cx, y + 1 - h - cy)
+            sd = math.floor(min(1, max(0, .5 + pull / tot * 1.6)) * 4 + .5) / 4 if tot else 0; sd = sd if fc > 0 else 1 - sd; i = math.floor(x * fc / step) % 8; im = Image.blend(cell("赶路", i, w, r, h), cell("赶路", i, w, r + rows, h), sd); put(s.lit(im if fc > 0 else im.transpose(0), x, y), x - w / 2 - cx, y + 1 - h - cy)
         for x0, y0, x1, y1, top, *_ in d["steps"]["list"]:
             n = int(abs(x1 - x0) / 12)
             for i in range(n):
@@ -79,7 +76,7 @@ class Game:
                 put(cell("闸门", 5 if abs(y - g) < 5 and not (q["lock"] and g == q["stops"][0]) else 0, 46), x - 23 - cx, g - 74 - cy)
             hands += [(a, b, (q["stops"][-1] - y) / (q["stops"][-1] - q["stops"][0])) for a, b in F["needle"] if abs(a - x) < 2]
         lid = [(q["x"], (lifts or {}).get(q["x"], q["stops"][0] if q["lock"] else q["stops"][-1])) for q in d["lifts"]]
-        if hero: put(s.lit.rim(s.hero, *hero) if s.bk else s.hero, hero[0] - cx - 40, hero[1] - cy - 58)
+        if hero: put(s.lit(s.hero, *hero), hero[0] - cx - 40, hero[1] - cy - 58)
         [put(s.p("轿厢_前"), x - 20 - cx, y - 76 - cy) for x, y in lid]; put(s.near, -cx, -cy); dr = ImageDraw.Draw(o)
         for x, y, u in hands: a = math.pi * (.9 - .8 * u); dr.line((x - cx, y - cy, x - cx + math.cos(a) * 15, y - cy - math.sin(a) * 15), fill=(78, 22, 36), width=2)
         if wet: o = s.wet(o, cx, cy, t)

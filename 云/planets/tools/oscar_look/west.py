@@ -164,15 +164,14 @@ def roofs():
     ox, oy = 690, 680; c = room(600, 510); F, S, V = 490, 275, 100; X = lambda v: v - ox
     glasshouse(c, X(934), X(1168), S + 24, F); c.m[c.cut(X(1171), S, X(1200), F)] = 0
     # 花房顶：石头檐口，四面敞着的望楼立在上面
-    slab(c, X(926), X(1226), S, 21, 4.4, 12); t = molding(c, X(930), X(1222), S + 22, ((2, 7, 2), (3, 5, 0)), cast=5); [c.poly([(X(1200), S + 24), (X(1224), S + 24), (X(1200), S + 46)], "stone", 3.6), c.line([(X(1224), S + 24), (X(1200), S + 46)], "stone", 6.6)]; ladder(c, X(1184), S - 14, F)
-    for q in (964, 1034, 1130, 1214): column(c, X(q), V + 22, S, 16, "stone", 4.6, True, "gold", .1)
+    slab(c, X(926), X(1226), S, 21, 4.4, 12); t = molding(c, X(930), X(1222), S + 22, ((2, 7, 2), (3, 5, 0)), cast=5); ladder(c, X(1184), S - 14, F)
+    for q in (964, 1034, 1130): column(c, X(q), V + 22, S, 16, "stone", 4.6, True, "gold", .1)
     balustrade(c, X(972), X(1026), S, 19, "stone", 4.4, 8, 200); balustrade(c, X(1140), X(1170), S, 19, "stone", 4.4, 8, 200)
     for a, b in ((972, 1026), (1042, 1122), (1138, 1206)): m = (a + b) / 2; hw = (b - a) / 2 + 2; q = c.box(X(a) - 2, V + 24, X(b) + 2, V + 52) & ~c.disc(X(m), V + 58, hw - 1, 30); wall(c, 0, 0, 1, 1); c.put(q, "stone", 4.4); e = q & ~np.roll(q, -1, 0); c.put(e, "gold", 7)
     drop(c, X(999), V + 28, 10); drop(c, X(1172), V + 28, 10); ladder(c, X(1080), V - 14, S)
-    # 望台：东边挑出去，两只牛腿托着，接天桥
+    # 望台：东头接廊桥的门亭和墙垛，画在 bridge.py
     slab(c, X(954), X(1256), V, 23, 4.4, 13)
-    q = [(X(1222), V + 24), (X(1254), V + 24), (X(1250), V + 33), (X(1238), V + 42), (X(1228), V + 54), (X(1222), V + 70)]; c.poly(q, "stone", 4); c.line(q[1:], "gold", 6.6, 2)
-    balustrade(c, X(962), X(1066), V, 20, "stone", 4.6, 8, 96); balustrade(c, X(1096), X(1236), V, 20, "stone", 4.6, 8, 132); telescope(c, X(1196), V); lamppost(c, X(980), V, 84); cypress(c, X(1030), V, 44, 9, 31)
+    balustrade(c, X(962), X(1066), V, 20, "stone", 4.6, 8, 96); balustrade(c, X(1096), X(1200), V, 20, "stone", 4.6, 8, 132); telescope(c, X(1158), V); lamppost(c, X(980), V, 84); cypress(c, X(1030), V, 44, 9, 31)
     # 茶座：三张桌，只有一张还点着灯
-    balustrade(c, X(716), X(926), F, 21, "stone", 4.4, 8, 100); table(c, X(768), F, True); table(c, X(842), F, False, 1, (1,)); cypress(c, X(724), F, 60, 11, 35); topiary(c, X(900), F, 38, .8); balustrade(c, X(1196), X(1234), F, 21, "stone", 4.4, 8, 200); lamppost(c, X(1220), F, 92)
+    balustrade(c, X(716), X(926), F, 21, "stone", 4.4, 8, 100); table(c, X(768), F, True); table(c, X(842), F, False, 1, (1,)); cypress(c, X(724), F, 60, 11, 35); topiary(c, X(900), F, 38, .8)
     c.m[F:] = 0; return c, ox, oy

@@ -4,6 +4,7 @@ from oscar_mall import layout as L
 HOME = (2160, 818)                                                     # 站在喷泉前（2360, 1040）的镜头左上角，各层在这一屏对齐
 RATE = {"天": .05, "光": .18, "远": .22, "中": .32, "近": .46, "隔壁": .62, "塔": .78, "街": 1.0, "前": 1.32}      # 从后往前
 BACK = ("天", "光", "远", "中", "近", "隔壁")                             # 铺满全城的几张底图；塔单独一张
+CROWN = 96                                                             # 抬头看塔顶时镜头的上沿。mall.gd 的 CROWN_Y 是同一个数
 def size(n): return round(480 + (L.W - 480) * RATE[n]) + 2, round(270 + (L.H - 270) * RATE[n]) + 2
 def col(n, x): return round(HOME[0] * RATE[n]) + x                      # 喷泉前那一屏的第 x 列 → 图里第几列
 def row(n, y): return round(HOME[1] * RATE[n]) + y

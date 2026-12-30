@@ -1,17 +1,19 @@
 extends Node2D
-## 商业城的远景，从后往前：天、城里的光、远楼、中楼、近楼、隔壁街，还有广场后面的金楼。
+## 商业城的远景，画在 tools/oscar_look/back.py，从后往前：天、城里的光、远楼、中楼、近楼、隔壁街，还有广场后面的金楼。
 ## 每一层只有一个固定的数：镜头走一格，它走几成。横竖都是它，不随位置变，不分段。越远越慢，金楼在街后面，也比街慢。
 ## 数在 tools/oscar_look/depth.py，导出时写进 facts.far 和 facts.tower.rate；tools/oscar_depth_check.py 沿全城一格一格查。
 
 const PICS := "res://planets/art/oscar/mall/"
-const DEPTH := {"天": -60, "光": -55, "远": -50, "中": -40, "近": -35, "隔壁": -32, "塔": -30, "后": -20}      # 后：旧图里的近楼，新图导出以后就没有了
+const HAZE := preload("res://planets/scripts/oscar_mall/haze.gdshader")
+const DEPTH := {"天": -60, "光": -55, "远": -50, "中": -40, "近": -35, "隔壁": -32, "塔": -30}
 const HOME := Vector2(2160, 818)            # 站在喷泉前那一屏的镜头左上角：金楼和高台在这里对齐
 var _flats: Array = []                      # [精灵, 速度]
 var _tower: Sprite2D
 var _mid := 2400.0
 var _rate := 0.78
 var _at := Vector2.ZERO
-var _dim := Color.WHITE
+var _haze := ShaderMaterial.new()
+var _fog: Array                             # 金楼离远了罩的雾：[颜色, 最多几成, 离多远开始, 再走多远到头]
 var _room: Room
 
 func build(facts: Dictionary) -> void:
@@ -22,9 +24,13 @@ func build(facts: Dictionary) -> void:
 	_mid = facts.tower.mid
 	_rate = facts.tower.get("rate", 0.78)
 	_at = Vector2(facts.tower.at[0], facts.tower.at[1])
-	_dim = Color(facts.tower.far[0], facts.tower.far[1], facts.tower.far[2])
+	_fog = facts.tower.fog
+	_haze.shader = HAZE
+	_haze.set_shader_parameter("fog", Color(str(_fog[0])))
+	_tower.material = _haze
 	_room = Room.new()
 	_room.spec = facts.tower.room
+	_room.use_parent_material = true        # 窗里的人影也罩在雾里
 	_tower.add_child(_room)
 
 func _put(n: String) -> Sprite2D:
@@ -40,7 +46,7 @@ func sync(o: Vector2, t: float) -> void:
 	for q: Array in _flats: q[0].position = o - (o * q[1]).round()
 	_tower.position = o + (Vector2(_mid, _at.y) - HOME - (o - HOME) * _rate).round() - Vector2(_at.x, 0)
 	var far := absf(o.x - HOME.x)           # 只管明暗，不管位置：站在广场上最亮，走远了罩一层雾
-	_tower.modulate = Color.WHITE.lerp(_dim, roundf(clampf((far - 60.0) / 380.0, 0.0, 1.0) * 8.0) / 8.0)
+	_haze.set_shader_parameter("much", _fog[1] * floorf(clampf((far - _fog[2]) / _fog[3], 0.0, 1.0) * 8.0 + 0.5) / 8.0)
 	if _tower.position.y + _room.spec.at[1] > o.y - 80.0 and _tower.position.y + _room.spec.at[1] < o.y + 290.0: _room.pace(t)
 
 ## 最高处那扇亮着的窗：他睡不着，来回走。走到头站一会儿，再走回来
