@@ -3,6 +3,7 @@ extends Node2D
 ## 远近六层：天、楼脊、远楼、中楼、近楼、铁路边（站台 / 隧道 / 电杆）。每站另有一座地标：金楼、岗楼、天平。
 ## 楼用作者的 art/city 拆成档位（见 tools/oscar_metro_art.py），颜色从起点那站的表挪到终点那站的表。
 ## 起点和终点的楼不是一套：屏幕被隧道盖满的那一刻换掉，看不见接缝。
+## 三站在线路图上谁左谁右，车就往哪边开：往右坐窗外往左退，往左坐窗外往右退。只改移动方向，图一张都不翻。
 ## 数据全在 planets/art/oscar/metro/ride.json。
 const FARE := preload("res://planets/scripts/oscar_metro/fare.gd")
 const SHADE := preload("res://planets/scripts/oscar_metro/out.gdshader")
@@ -12,7 +13,10 @@ const ORDER := ["sky", "ridge", "far", "midfar", "mid", "pole"]
 var data := {}
 var from := "central"
 var to := "law"
+var way := 1                         # 1 往右开，-1 往左开
 var gone := 0.0                      # 车开了多远
+var past := 0.0                      # 同上，减掉往左开时多走的那截站台：隧道、换楼、变色照这个算
+var pos := 0.0                       # 车在哪：gone 带上方向
 var speed := 0.0                     # 0..1
 var mixing := 0.0
 var time := 0.0
@@ -30,6 +34,8 @@ func setup(a: String, b: String) -> void:
 	to = b
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	data = JSON.parse_string(FileAccess.get_file_as_string(DATA))
+	way = 1 if data.row.find(to) > data.row.find(from) else -1
+	data.merge(data["right" if way > 0 else "left"])
 	for i in ORDER.size():
 		var id: String = ORDER[i]
 		var node := Node2D.new()
@@ -92,13 +98,15 @@ func distance(t: float) -> float:
 func at(t: float) -> void:
 	time = t
 	gone = distance(t)
+	past = gone - data.late
+	pos = gone * way
 	speed = smoothstep(0.0, data.ta, t) * smoothstep(0.0, data.tb, data.total - t)
 	mixing = 0.0
 	for i in data.mix.size() - 1:
 		var a: Array = data.mix[i]
 		var b: Array = data.mix[i + 1]
-		if gone >= a[0]:
-			mixing = lerpf(a[1], b[1], clampf((gone - a[0]) / (b[0] - a[0]), 0.0, 1.0))
+		if past >= a[0]:
+			mixing = lerpf(a[1], b[1], clampf((past - a[0]) / (b[0] - a[0]), 0.0, 1.0))
 	# 车身过轨缝，窗外跟着错一格。最近的几层错，天不动
 	var hop := -1.0 if speed > 0.2 and fposmod(gone, 214.0) < 14.0 else 0.0
 	var lit := lerpf(data.stops[from].dens, data.stops[to].dens, mixing)
@@ -112,9 +120,9 @@ func at(t: float) -> void:
 	_near.position.y = hop
 	for stop: String in _marks:
 		var m: Dictionary = data.stops[stop].mark
-		var here: bool = (stop == from) == (gone < data.swap)
-		var x: float = m.first - gone * m.rate if stop == from else m.last + (data.end - gone) * m.rate
-		_marks[stop].visible = here and x < 840.0 and x > -160.0   # 岗楼还没进画面，灯先扫过来
+		var here: bool = (stop == from) == (past < data.swap)
+		var x: float = m.first - pos * m.rate if stop == from else m.last + (data.end * way - pos) * m.rate
+		_marks[stop].visible = here and x < 840.0 and x > -400.0   # 岗楼还没进画面，灯先扫过来
 		_marks[stop].position.x = roundf(x)
 		_marks[stop].queue_redraw()
 	_near.queue_redraw()
@@ -126,7 +134,7 @@ func at(t: float) -> void:
 func lamps() -> Array:
 	var near: Array[Dictionary] = []
 	for l in _lamps:
-		var x: float = l.x - gone
+		var x: float = l.x - pos
 		if x > -160.0 and x < 640.0:
 			near.append({"x": x, "power": l.power, "tint": l.tint})
 	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return absf(a.x - 240.0) < absf(b.x - 240.0))
@@ -138,7 +146,14 @@ func lamps() -> Array:
 
 ## 0 在外面，1 整个屏幕都在隧道里。声音照这个淡。
 func inside() -> float:
-	return clampf((gone + 480.0 - data.mouth_in) / 480.0, 0.0, 1.0) * clampf((data.mouth_out - gone) / 480.0 + 0.1, 0.0, 1.0)
+	return clampf((past - data.dark[0]) / 480.0, 0.0, 1.0) * clampf((data.dark[1] - past) / 480.0 + 0.1, 0.0, 1.0)
+
+
+## 车里的东西被带着往哪边倒：-1 往左，1 往右。起步往后仰，刹车往前冲，匀速和停稳都是 0。
+func pull() -> float:
+	var u := clampf(time / data.ta, 0.0, 1.0)
+	var w := clampf((data.total - time) / data.tb, 0.0, 1.0)
+	return 4.0 * way * (w * (1.0 - w) - u * (1.0 - u))
 
 
 func rain() -> float:
@@ -153,7 +168,7 @@ func _pic(name: String) -> Texture2D:
 
 ## 这一刻窗外是哪一套楼：cage 鸽子笼，mall 商业城。
 func _kind() -> String:
-	return data.stops[from if gone < data.swap else to].kind
+	return data.stops[from if past < data.swap else to].kind
 
 
 ## 左右接得上的长条，从第 shift 列开始铺满屏幕。
@@ -168,15 +183,14 @@ func _strip(node: Node2D, tex: Texture2D, shift: int) -> void:
 
 func _draw_layer(node: Node2D, id: String) -> void:
 	if id == "pole":
-		# 站台和隧道里没有电杆
-		if gone + 480.0 > data.stop_a + data.stop_w and gone < data.stop_b:
-			# 商业城的站台是一面墙：电杆只画到墙边，不从拱窗里透出来
-			var a: Dictionary = data.stops[from]
-			var b: Dictionary = data.stops[to]
-			var left := maxf(0.0, roundf(data.stop_a + data.stop_w - a.wall - gone)) if a.has("wall") else 0.0
-			var right := minf(480.0, roundf(data.stop_b + b.wall - gone)) if b.has("wall") else 480.0
+		# 站台里没有电杆：只画两站之间，收在站台尽头的柱子后面，不从窗洞里透出来
+		var west := from if way > 0 else to
+		var east := to if way > 0 else from
+		var left := maxf(0.0, roundf(minf(data.stop_a, data.stop_b) + data.stop_w - data.stops[west].wall[1] - pos))
+		var right := minf(480.0, roundf(maxf(data.stop_a, data.stop_b) + data.stops[east].wall[0] - pos))
+		if left < right:
 			var tex := _pic("poles")
-			var x := -float(posmod(int(roundf(gone)), 480))
+			var x := -float(posmod(int(roundf(pos)), 480))
 			while x < right:
 				var x0 := maxf(x, left)
 				var x1 := minf(x + 480.0, right)
@@ -187,14 +201,14 @@ func _draw_layer(node: Node2D, id: String) -> void:
 	if id == "sky":
 		node.draw_texture(_pic(_kind() + "_sky"), Vector2.ZERO)
 		return
-	var stop := from if gone < data.swap else to
-	var shift: float = gone * float(data.rates[id]) if stop == from else (gone - data.end) * float(data.rates[id])
+	var stop := from if past < data.swap else to
+	var shift: float = (pos if stop == from else pos - data.end * way) * float(data.rates[id])
 	_strip(node, _pic(data.stops[stop].kind + "_" + id), int(roundf(shift)) + int(data.stops[stop].get("phase", {}).get(id, 0)))
 
 
 func _put(name: String, x: float) -> void:
 	var tex := _pic(name)
-	var at_x := roundf(x - gone)
+	var at_x := roundf(x - pos)
 	if at_x < 480.0 and at_x + tex.get_width() > 0.0:
 		_near.draw_texture(tex, Vector2(at_x, 0))
 
@@ -205,12 +219,12 @@ func _draw_near() -> void:
 	var x: float = data.tunnel[0]
 	while x < data.tunnel[1]:
 		var w := minf(480.0, data.tunnel[1] - x)
-		var left := roundf(x - gone)
+		var left := roundf(x - pos)
 		if left < 480.0 and left + w > 0.0:
 			_near.draw_texture_rect_region(_pic("tunnel"), Rect2(left, 0, w, 270), Rect2(0, 0, w, 270))
 		x += 480.0
-	_put("mouth", data.mouth_in)
-	var tail := roundf(data.mouth_out - gone)                    # 出口是同一个洞口反过来
+	_put("mouth", data.tunnel[0] - data.mouth_w)
+	var tail := roundf(data.tunnel[1] - pos)                     # 右头是同一个洞口反过来
 	if tail < 480.0 and tail + data.mouth_w > 0.0:
 		_near.draw_set_transform(Vector2(tail + data.mouth_w, 0), 0.0, Vector2(-1, 1))
 		_near.draw_texture(_pic("mouth"), Vector2.ZERO)
@@ -219,15 +233,15 @@ func _draw_near() -> void:
 		var stop: String = [from, to][side]
 		for k in 2:
 			var spot: Array = data.stops[stop].sign
-			var sx: float = [data.stop_a, data.stop_b][side] + k * 480.0 + spot[0] - gone
+			var sx: float = [data.stop_a, data.stop_b][side] + k * 480.0 + spot[0] - pos
 			if sx < 480.0 and sx > -110.0:
-				_near.draw_string(UITheme.font(), Vector2(roundf(sx), spot[1] + 1.0 + roundf(UITheme.font().get_ascent(14))), FARE.stop_name(stop), HORIZONTAL_ALIGNMENT_CENTER, 104, 14, {"central": Color("#f0cf94"), "visit": Color("#b9c6cb"), "law": Color("#a9c4b4")}[stop])
+				_near.draw_string(UITheme.font(), Vector2(roundf(sx), spot[1] + 1.0 + roundf(UITheme.font().get_ascent(14))), FARE.stop_name(stop), HORIZONTAL_ALIGNMENT_CENTER, 104, 14, {"central": Color("#efc680"), "visit": Color("#b9c6cb"), "law": Color("#a9c4b4")}[stop])
 
 
 ## 站台灯照下来的光，和兜帽大街的路灯一样是加亮的光锥。
 func _draw_beams() -> void:
 	for l in _lamps:
-		var x := roundf(l.x - gone)
+		var x := roundf(l.x - pos)
 		if l.stop == "" or x < -70.0 or x > 550.0 or l.stop == "central":
 			continue
 		var top := 33.0 if l.stop == "visit" else 50.0
@@ -258,6 +272,6 @@ func _draw_rain() -> void:
 	for i in n:
 		var fall := 300.0 + 90.0 * dice(i, 1.0)
 		var y := fposmod(dice(i, 2.0) * 300.0 + time * fall, 300.0) - 15.0
-		var x := fposmod(dice(i, 3.0) * 560.0 - gone * 0.55 - time * 46.0, 560.0) - 40.0
-		var slant := Vector2(-(46.0 + speed * data.speed * 0.55), fall).normalized() * (6.0 + 5.0 * dice(i, 4.0))
+		var x := fposmod(dice(i, 3.0) * 560.0 - pos * 0.55 - time * 46.0, 560.0) - 40.0
+		var slant := Vector2(-(46.0 + way * speed * data.speed * 0.55), fall).normalized() * (6.0 + 5.0 * dice(i, 4.0))
 		_rain.draw_line(Vector2(x, y).round(), (Vector2(x, y) + slant).round(), Color(0.60, 0.72, 0.67, 0.30 + 0.25 * dice(i, 5.0)), 1.0)

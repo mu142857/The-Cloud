@@ -1,5 +1,6 @@
 extends Control
 ## 自动售票机的整屏界面。2026-12-29，作者：「你首先要一个比较好的一个车站卖票的界面，自动售卖机的」。
+## 作者：「你直接打开地图然后我选择目的地啊，和买票的界面在一起」：打开就是线路图，不替玩家选站，车门口没票也开这一张。
 ## 选站 → 按键 → 投币 → 齿轮和纸带转 → 票吐出来 → 收走。确认以后约 2 秒，再按一次快三倍。
 ## 图都在 planets/art/oscar/metro/，tools/oscar_metro_art.py 画的；NODES、WAYS 和各块的位置跟那里的一样，要改两边一起改。
 ## 钱不够：票价和余额变红、抖一下，大键换成「先坐后付」，再按就先欠着上车。所以没钱也不会困在站里。
@@ -17,8 +18,8 @@ const WAYS := {
 	"central-law": [Vector2(168, 116), Vector2(242, 116), Vector2(258, 132), Vector2(258, 164)],
 	"visit-law": [Vector2(78, 164), Vector2(258, 164)],
 }
-## 字的框：[左, 上, 宽, 对齐]。对齐 0 左 1 中。
-const LABELS := {"terminal": [178, 76, 110, 0], "central": [104, 131, 128, 1], "visit": [26, 179, 104, 1], "law": [206, 179, 104, 1]}
+## 站名和票价：[中线, 上, 最左, 最右]。居中放，碰到边就往里让。
+const LABELS := {"terminal": [230, 76, 178, 300], "central": [168, 131, 90, 246], "visit": [78, 179, 35, 210], "law": [258, 179, 120, 300]}
 const LCD := Rect2(336, 47, 122, 66)
 const WHEEL := Vector2(366, 153)
 const SLOT := Vector2(434, 151)
@@ -30,6 +31,7 @@ const DIM := Color("#8c7a70")
 const GOLD := Color("#f0cf94")
 const PAPER := Color("#ecdcbc")
 const RED := Color("#ff8a6b")
+const HERE_BLUE := Color("#a9bccb")
 const INK := Color("#4a2a20")
 # 一步步什么时候开始、什么时候完
 const PRESS := 0.18
@@ -45,6 +47,7 @@ var pick := ""
 var run := -1.0                      # 确认以后走的钟；-1 = 还在选
 var take := -1.0
 var haste := 1.0
+var quit := false                    # 是按 Esc 走的：票买了也留在手里，不接着上车
 var owe := false
 var _before := 0                     # 付钱以前有多少
 var _after := 0
@@ -54,6 +57,8 @@ var _leaving := false
 var _clock := 0.0
 var _glow := 0.0                     # 灯亮到哪了
 var _way: PackedVector2Array
+var _ways: PackedVector2Array         # 从本站能去的每一条线
+var _bill := []                       # 付钱那一刻屏上的那一行，转齿轮时不变
 var _shake := 0.0
 var _closed_flash := 0.0
 var _gear := 0.0
@@ -77,12 +82,10 @@ func _ready() -> void:
 		v.volume_db = -9.0
 		add_child(v)
 	_shown = 0.0
-	var had: String = FARE.ticket_to(from)
+	pick = FARE.ticket_to(from)                                # 手里有票才先选中那站，不然等玩家自己选
 	for id: String in ORDER:
-		if pick == "" and id != from and FARE.open_stop(id):
-			pick = id
-	if had != "":
-		pick = had
+		if _can(id):
+			_ways.append_array(_line(id))
 	_route()
 	_say("open")
 
@@ -95,21 +98,31 @@ func _say(name: String, other := false) -> void:
 		v.play()
 
 
-## 从本站到选中那站的每一格像素，灯照着这条亮。
-func _route() -> void:
-	_way = PackedVector2Array()
-	_glow = 0.0
-	owe = false
-	var pts: Array = WAYS.get(from + "-" + pick, [])
+func _can(id: String) -> bool:
+	return id != from and FARE.open_stop(id)
+
+
+## 从本站到那一站的每一格像素。
+func _line(id: String) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var pts: Array = WAYS.get(from + "-" + id, [])
 	if pts.is_empty():
-		pts = WAYS.get(pick + "-" + from, []).duplicate()
+		pts = WAYS.get(id + "-" + from, []).duplicate()
 		pts.reverse()
 	for i in pts.size() - 1:
 		var a: Vector2 = pts[i]
 		var b: Vector2 = pts[i + 1]
 		var n := int(maxf(absf(b.x - a.x), absf(b.y - a.y)))
 		for j in n:
-			_way.append((a + (b - a) * j / n).round())
+			out.append((a + (b - a) * j / n).round())
+	return out
+
+
+## 灯照着选中的那条亮。
+func _route() -> void:
+	_way = _line(pick)
+	_glow = 0.0
+	owe = false
 
 
 func _choose(id: String) -> void:
@@ -127,14 +140,24 @@ func _choose(id: String) -> void:
 		_say("pick")
 
 
-func _step(way: int) -> void:
-	var some := ORDER.filter(func(id: String) -> bool: return id != from and FARE.open_stop(id))
-	some.sort_custom(func(a: String, b: String) -> bool: return NODES[a].x < NODES[b].x)
-	_choose(some[posmod(some.find(pick) + way, some.size())])
+## 方向键照图上的位置走：从选中的站（没选就从本站）往那边找，偏得越少、越近的越先。
+func _step(way: Vector2) -> void:
+	var at: Vector2 = NODES[from if pick == "" else pick]
+	var best := ""
+	var least := INF
+	for id: String in ORDER:
+		var to: Vector2 = NODES[id] - at
+		var ahead := to.dot(way)
+		var cost := ahead + 3.0 * absf(to.dot(way.orthogonal()))
+		if id != from and ahead > 0.0 and cost < least:
+			least = cost
+			best = id
+	if best != "":
+		_choose(best)
 
 
 func _owned() -> bool:
-	return FARE.ticket_to(from) == pick
+	return pick != "" and FARE.ticket_to(from) == pick
 
 
 func _confirm() -> void:
@@ -148,9 +171,14 @@ func _confirm() -> void:
 	if run >= 0.0:
 		haste = 3.0
 		return
+	if pick == "":                       # 还没选：屏抖一下，能去的站一起闪亮
+		_shake = 1.0
+		_say("no")
+		return
 	if _owned():
 		_leave(true)
 		return
+	_bill = _fare_row()
 	_before = FARE.money()
 	if not FARE.buy(from, pick, owe):
 		# 钱不够：红一下、抖一下，键换成先坐后付
@@ -227,11 +255,16 @@ func _input(event: InputEvent) -> void:
 			return
 		match key.keycode:
 			KEY_ESCAPE, KEY_X:
+				quit = true
 				_leave()
-			KEY_LEFT, KEY_A, KEY_UP, KEY_W:
-				_step(-1)
-			KEY_RIGHT, KEY_D, KEY_DOWN, KEY_S:
-				_step(1)
+			KEY_LEFT, KEY_A:
+				_step(Vector2.LEFT)
+			KEY_RIGHT, KEY_D:
+				_step(Vector2.RIGHT)
+			KEY_UP, KEY_W:
+				_step(Vector2.UP)
+			KEY_DOWN, KEY_S:
+				_step(Vector2.DOWN)
 			KEY_E, KEY_F, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_Z:
 				_confirm()
 	elif event is InputEventScreenTouch:
@@ -248,13 +281,16 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	var at := tap.position
 	for id: String in ORDER:
-		var box: Array = LABELS[id]
-		if at.distance_to(NODES[id]) < 18.0 or Rect2(box[0], box[1], box[2], 16).has_point(at):
-			_choose(id)
+		if at.distance_to(NODES[id]) < 18.0 or _name_box(id).grow(3).has_point(at):
+			if id == pick:                                    # 再点一次同一站就是买票
+				_confirm()
+			else:
+				_choose(id)
 			return
 	if KEY.grow(5).has_point(at):
 		_confirm()
 	elif PLATE.grow(3).has_point(at) and at.x > PLATE.position.x + PLATE.size.x * 0.5:
+		quit = true
 		_leave()
 
 
@@ -292,8 +328,41 @@ func _draw() -> void:
 	_draw_ticket()
 
 
+func _wide(words: String) -> float:
+	return _font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+
+
+func _here() -> String:
+	return I18n.row_text(["You are here", "你在这里", "Vous êtes ici"])
+
+
+## 写在站名后面的：能去的站是票价，本站是「你在这里」。商业城两边是线，那句写到站名下面。
+func _tag(id: String) -> String:
+	if id == from and id != "central":
+		return _here()
+	if not _can(id):
+		return ""
+	if FARE.ticket_to(from) == id:
+		return I18n.row_text(["paid", "已买", "payé"])
+	return FARE.cash(FARE.price(from, id))
+
+
+func _name_box(id: String) -> Rect2:
+	var box: Array = LABELS[id]
+	var wide := _wide(FARE.stop_name(id))
+	if _tag(id) != "":
+		wide += 6.0 + _wide(_tag(id))
+	return Rect2(roundf(clampf(box[0] - wide * 0.5, box[2], maxf(box[2], box[3] - wide))) if id != "terminal" else float(box[2]), box[1], wide, 16)
+
+
 func _draw_map() -> void:
 	var far := int(_glow)
+	var idle := run < 0.0
+	# 能去的站一起慢慢亮、慢慢暗；没选就按买票时一下亮足
+	var beat := maxf(0.5 + 0.5 * sin(_clock * 3.0), _shake)
+	if pick == "":
+		for at in _ways:
+			draw_rect(Rect2(at, Vector2.ONE), Color(0.90, 0.60, 0.29, 0.35 + 0.5 * beat))
 	for i in far:                                             # 灯丝先亮
 		draw_rect(Rect2(_way[i] - Vector2(1, 1), Vector2(3, 3)), Color("#a8622c"))
 	for i in far:
@@ -316,15 +385,23 @@ func _draw_map() -> void:
 		elif id == pick and far >= _way.size():
 			state = 2
 		_cell("medals", NODES[id] - Vector2(12, 12), Vector2i(state, row), Vector2(25, 25))
-		var box: Array = LABELS[id]
-		var align := HORIZONTAL_ALIGNMENT_CENTER if box[3] == 1 else HORIZONTAL_ALIGNMENT_LEFT
-		var color := GOLD if id == pick else (Color("#a9bccb") if id == from else (DIM if state == 3 else Color("#c9a981")))
-		_text(FARE.stop_name(id), Rect2(box[0], box[1], box[2], 16), color, align)
+		if _can(id) and state == 0 and idle:                      # 可选的站章像盏琥珀灯，选中的才是全亮
+			var k := 0.72 + 0.28 * beat
+			if pick == "":
+				draw_circle(NODES[id] + Vector2(0.5, 0.5), 17.0, Color(0.95, 0.62, 0.28, 0.07 + 0.10 * beat))
+				draw_circle(NODES[id] + Vector2(0.5, 0.5), 14.0, Color(0.95, 0.62, 0.28, 0.12 + 0.20 * beat))
+			draw_texture_rect_region(_tex.medals, Rect2(NODES[id] - Vector2(12, 12), Vector2(25, 25)), Rect2(50, row * 25, 25, 25), Color(k, k * 0.82, k * 0.56))
+		var box := _name_box(id)
+		var color := PAPER if id == pick else (HERE_BLUE if id == from else (DIM if state == 3 else GOLD))
+		_text(FARE.stop_name(id), box, color)
+		if _tag(id) != "":
+			_text(_tag(id), box, PAPER if id == pick else (HERE_BLUE if id == from else Color("#c9a981")), HORIZONTAL_ALIGNMENT_RIGHT)
 		if state == 3:
-			_text(I18n.row_text(["Out of service", "暂停服务", "Hors service"]), Rect2(box[0], box[1] + 14, box[2], 16), Color("#8a4f4a").lerp(RED, _closed_flash), align)
-	# 本站：铜章外面一圈慢慢亮起来又暗下去
-	var beat := 0.5 + 0.5 * sin(_clock * 3.0)
-	draw_arc(NODES[from] + Vector2(0.5, 0.5), 14.0, 0.0, TAU, 40, Color(0.72, 0.84, 0.92, 0.25 + 0.45 * beat), 1.0)
+			_text(I18n.row_text(["Out of service", "暂停服务", "Hors service"]), Rect2(box.position + Vector2(0, 14), Vector2(120, 16)), Color("#8a4f4a").lerp(RED, _closed_flash))
+	# 本站：铜章外面一圈冷光，旁边写着你在这里
+	draw_arc(NODES[from] + Vector2(0.5, 0.5), 14.0, 0.0, TAU, 40, Color(0.72, 0.84, 0.92, 0.7), 1.0)
+	if from == "central":
+		_text(_here(), Rect2(118, 145, 100, 16), HERE_BLUE, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _row(line: int, name: Array, value: String, color: Color) -> void:
@@ -333,16 +410,25 @@ func _row(line: int, name: Array, value: String, color: Color) -> void:
 	_text(value, box, color, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
+## 屏上中间那行：[字, 数]。换票时写要补多少、退多少，旧票原价抵掉。
+func _fare_row() -> Array:
+	if pick == "":
+		return [["Fare", "票价", "Tarif"], "—"]
+	if _owned():
+		return [["Ticket", "车票", "Billet"], I18n.row_text(["In hand", "已买好", "En main"])]
+	if FARE.ticket.is_empty():
+		return [["Fare", "票价", "Tarif"], FARE.cash(FARE.price(from, pick))]
+	var due: int = FARE.due(from, pick)
+	return [["Refund", "退回", "Remboursé"] if due < 0 else ["Top-up", "补差价", "Supplément"], FARE.cash(absi(due))]
+
+
 func _draw_lcd() -> void:
 	var jolt := Vector2(roundf(sin(_shake * 26.0) * 3.0 * _shake), 0)
 	draw_set_transform(_base + jolt)
-	_text(FARE.stop_name(pick), Rect2(LCD.position + Vector2(4, 3), Vector2(LCD.size.x - 8, 16)), GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(FARE.stop_name(pick) if pick != "" else I18n.row_text(["Where to?", "选择目的地", "Où allez-vous ?"]), Rect2(LCD.position + Vector2(4, 3), Vector2(LCD.size.x - 8, 16)), GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	var short := owe and run < 0.0
-	var due: int = int(_paid.price) if run >= 0.0 else FARE.price(from, pick)
-	if _owned() and run < 0.0:
-		_row(1, ["Ticket", "车票", "Billet"], I18n.row_text(["In hand", "已买好", "En main"]), GOLD)
-	else:
-		_row(1, ["Fare", "票价", "Tarif"], FARE.cash(due), RED if short else PAPER)
+	var bill := _fare_row() if run < 0.0 else _bill
+	_row(1, bill[0], bill[1], RED if short else (GOLD if _owned() and run < 0.0 else PAPER))
 	var left := float(FARE.money())
 	if run >= 0.0:
 		left = lerpf(_before, _after, _ease(Vector2(COIN.y - 0.05, COIN.y + 0.35)))
@@ -352,13 +438,15 @@ func _draw_lcd() -> void:
 
 func _draw_key() -> void:
 	var down := run >= 0.0 and run < PRESS + 0.12
-	var off := run >= PRESS + 0.12
+	var off := run >= PRESS + 0.12 or (run < 0.0 and pick == "")
 	_cell("key", KEY.position, Vector2i(1 if down else (2 if off else 0), 0), KEY.size)
 	var words := ["Buy", "买票", "Acheter"]
 	if run < 0.0 and _owned():
 		words = ["Done", "拿好了", "C’est bon"]
 	elif owe and run < 0.0:
 		words = ["Ride now, pay later", "先坐后付", "Payer plus tard"]
+	elif run < 0.0 and pick != "" and not FARE.ticket.is_empty():
+		words = ["Swap ticket", "换票", "Échanger"]
 	_text(I18n.row_text(words), Rect2(KEY.position + Vector2(4, 7 if down else 4), Vector2(KEY.size.x - 8, 16)), DIM if off else (RED if owe and run < 0.0 else GOLD), HORIZONTAL_ALIGNMENT_CENTER)
 
 
@@ -369,8 +457,8 @@ func _draw_plate() -> void:
 	elif run >= 0.0:
 		_text(I18n.row_text(["E  Hurry up", "E  快一点", "E  Accélérer"]), box, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	else:
-		_text(I18n.row_text(["← →  Stop", "← →  选站", "← →  Choisir"]), box, Color("#c9a981"))
-		_text(I18n.row_text(["Esc  Leave", "Esc  离开", "Échap  Sortir"]), box, Color("#c9a981"), HORIZONTAL_ALIGNMENT_RIGHT)
+		_text(I18n.row_text(["←↑↓→  Stop", "←↑↓→  选站", "←↑↓→  Arrêt"]), box, Color("#c9a981"))
+		_text(I18n.row_text(["Esc  Leave", "Esc  离开", "Esc  Sortir"]), box, Color("#c9a981"), HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _draw_coin() -> void:

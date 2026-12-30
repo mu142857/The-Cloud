@@ -1,15 +1,16 @@
-"""地铁窗外的商业城：暗紫红的云、粉铜色的霭、退台带尖顶的金融楼、金楼、站台。由 oscar_metro_art.py 调用（mall）。
+"""地铁窗外的商业城：黑天、贴着楼顶的一截红光、退台带尖顶的金融楼、金楼、站台。由 oscar_metro_art.py 调用（mall）。
 
-颜色和楼的长法照 docs/奥斯卡商业城/定调/ 三张图（planets/tools/oscar_look/，只读，2026-12-29 抄来 block 和画板），
-金楼的轮廓照 docs/奥斯卡商业城/整张.png，站台照 planets/docs/奥斯卡商业城站台_红金定调.png。
-天和楼存成「第几档」：红 = 定调色阶的第几级 + 2，绿 = 第几扇窗，蓝 = 这扇窗暗一点。云边、霭边都画在图里，颜色表不再按高度变。
+作者 2026-12-29：「背景应该是红黑色，红色像是城市的光晕，天空还是这颗星球的黑色」。结构照 art/city/：头顶黑，只有楼顶那一截有光。
+楼的长法照 docs/奥斯卡商业城/定调/（planets/tools/oscar_look/，2026-12-29 抄来 block 和画板），
+金楼的轮廓照 docs/奥斯卡商业城/整张.png，站台和它窗外的天、楼直接取 oscar_central_tone.py 的定稿，车停稳那一屏和站台开场一格不差。
+天和楼存成「比黑天亮几档」：红 = 第几档 + 3，绿 = 第几扇窗，蓝 = 这扇窗暗一点。0 档就是黑天，1..8 档是城市的光。
+三站是同一片黑天，光的颜色不同，见 light()：商业城红、探监区灰、法务部冷灰绿。
 """
 import math
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-import oscar_metro_stone as st
 
 N = 12
 A1 = np.array([[.4122214708, .5363325363, .0514459929], [.2119034982, .6806995451, .1073969566], [.0883024619, .2817188376, .6299787005]])
@@ -90,27 +91,50 @@ class K:
 WIDE = 960
 
 
+GLOW = ["090e11", "0c0b10", "140b11", "210e15", "35131b", "4d1c22", "6b292a", "8a3932", "a64c3c"]      # 从天顶到楼顶，三边共用
+VOID = [(4, 6, 9), (6, 10, 13)]                                       # 比黑天还暗的云，作者 art/city/sky.png 里就有
+
+
+def light(name):
+    """城市的光，从黑天到紧贴楼顶那一窄条，9 档。明暗三站一样，只换颜色。"""
+    import oscar_metro_art as art
+    red = np.array([[int(h[i:i + 2], 16) for i in (0, 2, 4)] for h in GLOW], float)
+    if name == "central":
+        return red
+    out = [red[0]]; floor = lab(red)[0, 0] + .006
+    for i, l in enumerate(lab(red)[1:, 0], 1):
+        t = i / 8
+        c, h = (.011 - .003 * t, 228) if name == "visit" else (.012 + .012 * t, 215 - 50 * t)
+        out.append(np.array(art.lab(max(floor, l * (1 if name == "visit" else 1 - .1 * t)), art.ab(c, h)), float))
+    return np.array(out)
+
+
+def swell(seed, pts=9):
+    """横着一起一伏的曲线，-1..1，头尾接得上：楼密的地方光托得高。"""
+    g = rng(seed, 5); x = np.arange(WIDE) / WIDE * 2 * math.pi
+    v = sum(g.uniform(.5, 1) / k ** .55 * np.sin(k * x + g.uniform(0, 6.28)) for k in range(2, pts))
+    return v / np.abs(v).max()
+
+
 def sky():
-    """上头暗酒红，一层层亮到车顶上方的粉铜。云是一条条长的硬边，底下吃着城里的光。天不动，只画一屏，两边多留一点。"""
-    c = K(WIDE); r = rng(23); hz = 104
-    ys, ls = [0, hz * .35, hz * .7, hz, 270], [1.9, 2.8, 4.7, 7, 7.4]
-    c.put(np.ones((270, WIDE), bool), "sky", np.floor(np.interp(c.yy, ys, ls) + .5))
-    for i in range(1, 7):                                             # 每两档之间的边就是云的边
-        y = float(np.interp(i + .5, ls[:4], ys[:4])); x = -30
-        while x < WIDE:
-            w, h = r.uniform(50, 130), r.uniform(3, 9)
-            c.shade(c.area([(x, y), (x + w * .2, y - h * .6), (x + w * .55, y - h), (x + w, y - 1), (x + w * .8, y + 2), (x + w * .3, y + 3)]), .9)
-            x += w * r.uniform(.7, 1.5)
-    for k in range(18):                                               # 长云：暗的身子、亮的肚子
-        y = hz * r.uniform(.1, .86); x = -60 + k * 57 + r.uniform(-20, 20); w = r.uniform(80, 210); h = r.uniform(4, 11)
-        up = [(x + w * t, y - h * (math.sin(math.pi * t) ** .7) * (.7 + .5 * math.sin(t * 17 + k))) for t in np.linspace(0, 1, 12)]
-        c.shade(c.area(up + [(x + w * .8, y + h * .3), (x + w * .2, y + h * .25)]), -.9)
-        c.shade(c.area([(x + w * .1, y), (x + w * .9, y - 1), (x + w * .78, y + h * .32), (x + w * .24, y + h * .3)]), 1.5)
+    """头顶是这颗星球的黑天，光只贴着楼顶一截，高高低低。最亮的两档只剩一窄条。天不动。"""
+    c = K(WIDE); r = rng(23)
+    c.put(np.ones((270, WIDE), bool), "sky", 0)
+    up, fine = swell(7), swell(12, 26)
+    for i, (y, amp) in enumerate(((58, 20), (64, 19), (70, 18), (76, 16), (82, 14), (88, 12), (95, 9), (102, 6)), 1):
+        edge = y - amp * up - 1.6 * fine
+        edge = np.repeat(np.round(edge[::6]), 6)                      # 边是一段一段的平台，不是圆滑的弧
+        c.l[c.yy >= edge[None]] = i
+    for k in range(15):                                               # 长云：黑天里只比天暗一点；低的那几条，肚子吃着城里的光
+        x = -50 + k * 68 + r.uniform(-24, 24); y = r.uniform(12, 92); w = r.uniform(80, 190); h = r.uniform(3, 8)
+        top = [(x + w * t, y - h * (math.sin(math.pi * t) ** .7) * (.7 + .5 * math.sin(t * 17 + k))) for t in np.linspace(0, 1, 12)]
+        c.shade(c.area(top + [(x + w * .8, y + h * .3), (x + w * .2, y + h * .25)]), -1)
+        if y > 52: c.shade(c.area([(x + w * .1, y), (x + w * .9, y - 1), (x + w * .78, y + 2), (x + w * .24, y + 2)]), 2)
     return c
 
 
 def block(c, x, y0, w, y1, l, seed, win=(2, 3, 2, 3), lit=.4, glow=6.4, top=None, rib=True):
-    """一栋金融楼：正中一截最高，两边一级级退下来；竖线条的墙，窗一列列往上，亮着的成片。top：spire / dome / flat，不写就抽签。"""
+    """一栋金融楼：正中一截最高，两边一级级退下来；竖线条的墙，窗一列列往上。亮着的窗少，一小片一小片地聚着，lit 是平均几片。top：spire / dome / flat，不写就抽签。"""
     r = rng(seed, x, w); ww, wh, gx, gy = win; n = int(r.integers(1, 4)); parts = []
     for i in range(n, -1, -1):
         q = w * (1 - i * .2); dy = (n - i) * r.uniform(12, 26) * (w / 60)
@@ -119,19 +143,21 @@ def block(c, x, y0, w, y1, l, seed, win=(2, 3, 2, 3), lit=.4, glow=6.4, top=None
         a, t, q = round(a), round(t), round(q)
         c.rect(a, t, a + q, y1, "sky", l); c.rect(a, t, a + max(1, q // 14), y1, "sky", l + 1); c.rect(a + q - max(2, q // 7), t, a + q, y1, "sky", l - .8)
         c.rect(a - 1, t, a + q + 1, t + 1, "sky", l + 1.8); c.rect(a, t + 2, a + q, t + 3, "sky", l - .9)
-        if i == 0:
-            c.rect(a + 2, t + 1, a + q - 2, t + 2, "amber", glow - 1); c.shade(c.box(a, t + 3, a + q, t + 9), .7)
+        if i == 0 and r.random() < .3:
+            c.rect(a + 2, t + 1, a + q - 2, t + 2, "amber", 5)
     a0, q0 = round(parts[-1][0]), round(parts[-1][2]); pitch = ww + gx; k = (q0 - 6) // pitch; ox = a0 + (q0 - (k * pitch - gx)) // 2
+    patch = []
+    for _ in range(int(lit) + (r.random() < lit % 1)):
+        a, t = r.integers(0, max(1, k - 1)), y0 + 8 + r.uniform(0, 1) ** 1.3 * (150 - y0)
+        patch.append((a, a + r.integers(1, 4), t, t + (wh + gy) * r.integers(2, 5)))
     for i in range(k):
         X = ox + i * pitch
         Y = min((round(p[1]) for p in parts if p[0] + 2 <= X and X + ww <= p[0] + p[2] - 2), default=y1) + 6
         Y = y0 + ((Y - y0) // (wh + gy) + 1) * (wh + gy)
         if rib and i % 3 == 2: c.rect(X + ww + gx // 2, Y - 3, X + ww + gx // 2 + 1, y1, "sky", l + .8)
-        on = r.random() < lit
         while Y < y1:
-            if r.random() < .24: on = r.random() < lit
-            b = on and r.random() < .86
-            c.rect(X, Y, X + ww, Y + wh, "amber" if b else "sky", glow - (r.random() < .3) * 1.6 if b else l - 1.1)
+            b = any(a <= i <= z and t <= Y < u for a, z, t, u in patch) and r.random() < .8
+            c.rect(X, Y, X + ww, Y + wh, "amber" if b else "sky", glow if b and r.random() < .7 else 5 if b else l - 1.1)
             Y += wh + gy
     a, t, q = parts[0]; cx = round(a + q / 2); z = r.random()
     top = top or ("spire" if z < .5 else "dome" if z < .68 else "flat")
@@ -182,7 +208,7 @@ def pack(c, seed=1):
     """画板 → 档位图。窗：一扇一个号，小号先亮；屋檐的灯条和塔尖的灯一直亮着。"""
     import oscar_metro_art as art
     r = np.random.default_rng(seed)
-    lv = c.level() + 2; a = np.zeros((270, WIDE, 4), np.uint8); a[..., 0] = lv * 16 + 8
+    lv = np.clip(np.floor(c.l + .5) + 3, 1, 11).astype(int); a = np.zeros((270, WIDE, 4), np.uint8); a[..., 0] = lv * 16 + 8
     am = c.m == M["amber"]; g, n = art.groups(am)
     for i, (sy, sx) in enumerate(_boxes(g, n), 1):
         m = g[sy, sx] == i; h, w = m.shape
@@ -207,33 +233,77 @@ def _boxes(g, n):
 def bridge(c, x0, x1, y):
     """两栋楼之间的空中连廊：一排亮窗，上下各一道檐。"""
     c.rect(x0, y, x1, y + 8, "amber", 7)
-    for x in range(x0 + 3, x1, 4): c.rect(x, y, x + 1, y + 8, "sky", 2.4)
-    c.rect(x0 - 2, y - 2, x1 + 2, y, "sky", 5.4); c.rect(x0 - 2, y + 8, x1 + 2, y + 11, "sky", 2.6); c.rect(x0 - 2, y + 8, x1 + 2, y + 9, "sky", 5)
+    for x in range(x0 + 3, x1, 4): c.rect(x, y, x + 1, y + 8, "sky", 1)
+    c.rect(x0 - 2, y - 2, x1 + 2, y, "sky", 3.4); c.rect(x0 - 2, y + 8, x1 + 2, y + 11, "sky", 1.6); c.rect(x0 - 2, y + 8, x1 + 2, y + 9, "sky", 3)
+
+
+CAM = 280                                                            # 站台开场那一屏的左沿（oscar_central_tone.py 的 view(a, 280)）
+STOP = 420                                                           # 车停稳时屏幕左沿在站台长图里的位置
+
+
+def tone():
+    """站台定稿的画法。每次现取，那边改了，重跑一次就跟上。"""
+    import oscar_central_tone as t
+    return t
+
+
+def scenery():
+    """定稿里窗外的三层：天、远楼、近楼，按档位取出来，每层 960 宽；第 0 列就是车停稳时屏幕的左沿。
+    换场景时窗里的天和楼一格不差，全靠这三层。金楼夹在远楼和近楼之间。"""
+    t = tone(); t0, l0 = t.skyline, t.lamps_on
+    far, near = t.city()
+    try:                                                             # 同一片天，把楼拿掉再画一次
+        t.skyline = lambda r, spots: (t0(r, spots)[0], []); t.lamps_on = lambda *a, **k: None
+        bare, _ = t.city()
+    finally:
+        t.skyline, t.lamps_on = t0, l0
+    roll = lambda a: np.roll(np.pad(a, ((0, 0), (0, WIDE - a.shape[1]))), t.K - CAM, 1)
+    out = []
+    for p, on in ((bare, np.ones((270, t.W), bool)), (far, None), (near, None)):
+        if on is None:
+            boxes = t.skyline(None, t.FAR if p is far else t.NEAR)[1]; on = np.zeros((270, t.W), bool)
+            for x, w, y in boxes: on[max(0, y):, max(0, x):x + w] = True
+        v = np.clip(np.round(p.v), 0, 9).astype(int) + 3; c = p.m == t.COPPER
+        v[c] = np.where(p.v[c] > 6.7, 13, 14)                        # 远楼亮着的小窗：亮的、暗一点的
+        if p is near:                                                # 近楼的小灯是单独一张表（游戏里会明灭），照刚进站时亮着的那些画上，三档
+            for x, y, lamp, i in t.windows():
+                if lamp: v[y:y + 2, x:x + 2] = (14, 13, 1)[i]
+        a = np.zeros((270, WIDE, 4), np.uint8); k = roll(on.astype(int)) > 0
+        a[..., 0] = np.where(k, roll(v) * 16 + 8, 0); a[..., 3] = np.where(k, 255, 0); out.append(a)
+    return out
 
 
 def city(save):
-    save(pack(sky()), "mall_sky")
-    a = row((54, 92), 6.0, (16, 34), (1, 2, 2, 2), .2, 5.4, (-3, 10), 5); fog(a, 70, 60, 1.2, 5)
-    save(pack(a, 2), "mall_ridge")
-    a = row((40, 98), 5.0, (24, 46), (1, 2, 2, 2), .34, 7.2, (0, 14), 11, named=((196, 30, 40, 4.8, 3, "spire"), (560, 26, 44, 4.8, 8, "spire"))); fog(a, 80, 80, 1.7, 7)
-    save(pack(a, 3), "mall_far")
-    a = row((66, 128), 2.9, (34, 66), (2, 3, 2, 3), .42, 6.8, (4, 34), 23, keep=((300, 430), (118, 270)),
-            named=((300, 26, 60, 3, 77, "dome"), (388, 58, 44, 3.6, 13, "spire"), (820, 40, 52, 3.2, 21, "spire")))
-    bridge(a, 361, 388, 80); fog(a, 92, 80, 1.8, 9)
-    save(pack(a, 4), "mall_midfar")
-    a = row((88, 150), 1.6, (56, 92), (3, 5, 3, 4), .36, 6.6, (12, 60), 31, keep=((96, 262),), cap=("flat", "dome", "flat")); fog(a, 150, 80, .8, 11)
+    """站台那一屏里的楼照定稿；进站以前、离站以后才看得见的那几段，是自己另画的。"""
+    s, far, near = scenery()
+    save(s, "mall_sky")
+    under = lambda a, b: np.where(a[..., 3:] > 0, a, b)
+    save(np.zeros((270, WIDE, 4), np.uint8), "mall_ridge")           # 定稿没有这一层，留空
+    a = row((56, 92), 2.4, (22, 40), (1, 2, 2, 2), 1.6, 5, (0, 10), 11, keep=((-60, 372), (892, 990)), named=((560, 40, 40, 2.5, 8, "spire"),)); fog(a, 84, 36, 1.2, 7)
+    save(under(far, pack(a, 3)), "mall_far")
+    a = row((74, 112), 1.2, (30, 56), (2, 3, 2, 3), 2.6, 6.8, (4, 34), 23, keep=((-90, 376), (752, 990)),
+            named=((762, 60, 56, 1.4, 77, "dome"), (842, 64, 44, 1.6, 13, "spire")))
+    bridge(a, 817, 842, 84)
+    own = pack(a, 4); own[..., 0] = np.where((own[..., 3] > 0) & (own[..., 0] < 40), 40, own[..., 0])      # 档位 1 留给最亮的小灯
+    save(under(near, own), "mall_midfar")
+    a = row((88, 150), .9, (56, 92), (3, 5, 3, 4), 2.6, 6.6, (20, 70), 31, keep=((-90, 392), (850, 990)), cap=("flat", "dome", "flat"))
     save(pack(a, 5), "mall_mid")
 
 
-def table():
-    """商业城这一套的颜色：档位直接就是定调的色阶，不按高度变。返回 270×(16×6)。"""
+def table(name):
+    """商业城这一套图在某一站的光里是什么颜色：档位直接就是那一站的光，不按高度变。返回 270×(16×6)。"""
     out = np.zeros((270, 16 * 6, 4), np.uint8); out[..., 3] = 255
-    s, g = RAMP[M["sky"]], RAMP[M["amber"]]
+    s, g = light(name), RAMP[M["amber"]]
+    lit = {"central": (g[7], g[5]), "visit": ((158, 172, 176), (112, 122, 126)), "law": ((132, 164, 148), (84, 104, 95))}[name]
     for i in range(6):
         for v in range(16):
-            out[:, i * 16 + v, :3] = g[7] if v == 15 else g[5] if v == 0 else s[min(11, max(0, v - 2))]
-    for v in range(16):                                               # 路边的电杆、桥栏：最近，最暗，带一点酒红
-        out[:, 80 + v, :3] = s[max(0, min(3, (v - 4) // 2))]
+            if i < 5 and v in (12, 13, 14) or i == 3 and v == 1:      # 定稿的近楼剪影，和小窗的几档
+                q = tone().RAMP[tone().COPPER]; a = [tuple(int(c[n:n + 2], 16) for n in (1, 3, 5)) for c in tone().AMBER]
+                pick = {12: (18, 10, 16), 13: q[7] if i < 3 else a[1], 14: q[6] if i < 3 else a[0], 1: a[2]}[v]
+                out[:, i * 16 + v, :3] = pick if name == "central" else VOID[1] if v == 12 else lit[1]
+                continue
+            k = v - 3 if i < 5 else (v - 4) // 3                      # 路边的电杆、桥栏：最近，几乎是黑的
+            out[:, i * 16 + v, :3] = lit[0] if v == 15 else lit[1] if v == 0 else s[min(8, k)] if k >= 0 else VOID[max(0, k + 2)]
     return out
 
 
@@ -341,54 +411,57 @@ def gold(save):
 
 # ================================================================ 站台
 
-ARCH = [123 + 160 * i for i in range(5)]
-PIER = [43 + 160 * i for i in range(6)]
-SCONCE = [203, 523, 843]
-HANG = [123, 443]
-SLIT = 895                                                            # 最右头一扇窄拱窗，和站台里售票机上面那扇一样
-SIGN = [(214, 21), (694, 21)]
+ARCH = [130, 308]                                                     # 定稿那一屏左边接出来的一段：还是两扇大拱窗夹一盏壁灯
+SCONCE = [219, 411 + 60 + STOP - CAM]
+HANG = [339, 531 + 60 + STOP - CAM]
+SIGN = [(62, 21), (342 + 60 + STOP - CAM, 21)]                        # 两块吊牌正好隔 480
 
 
 def platform(save, people):
-    """从车里看出去的商业城站台：一面淡蓝磨光石墙，一扇接一扇的大拱窗，窗里就是红的天。柱子、檐口、站牌和出了车门那一屏一样。"""
-    p = st.Pic(); g = np.random.default_rng(21); B = st.box
-    edge = [14, 43] + [q for a in ARCH for q in (a - 40, a, a + 40, a + 80)] + [SLIT - 16, SLIT + 16, 946]
-    lamps = [(x, 71, 72, 30, 6.2) for x in SCONCE]
-    st.marble(p, edge, [11, 32, 53, 75, 98], 4.8, g, lamps)
-    st.marble(p, edge, [98, 126, 154, 182, 208], 4.2, g)
-    for x in ARCH:
-        st.window(p, x, 98, 68, 168, 24, (57,))
-    st.window(p, SLIT, 68, 25, 132, 12, (68, 100)); st.moulding(p, SLIT - 30, SLIT + 31, 132, (12, 8, 5, 2)); p.shade(B(SLIT - 28, 136, 58, 4), -1.6)
-    p.r(14, 166, 932, 42, st.MARBLE, 2.6); st.moulding(p, 14, 946, 164, (9, 6, 3, 1))
-    st.moulding(p, 14, 946, 196, (9, 6, 3)); p.r(14, 206, 932, 2, st.MARBLE, .6)
-    for i in range(0, 932, 40):                                       # 窗台下的石板，一块一块深浅不同
-        p.shade(B(14 + i, 168, 39, 28), float(g.uniform(-.4, .9))); p.shade(B(53 + i, 168, 1, 28), -1.4); p.shade(B(54 + i, 168, 1, 28), 1.2)
-    st.cornice(p, 10, 950)
-    for x in SCONCE: st.sconce(p, x, 71)
-    for x in PIER:
-        if x not in SCONCE: st.pilaster(p, x - 7, 14, 11, 208)
-    for x in (14, 934): st.pilaster(p, x, 12, 11, 208)                # 两头各收一根柱子
-    # 地面：磨光石，一道铜的安全线，横缝越近越宽
-    p.r(0, 208, 960, 62, st.STONE, 2.6); p.r(0, 208, 960, 1, st.STONE, 6); p.r(0, 209, 960, 2, st.STONE, 1.4)
-    for y, v in ((214, 1.6), (221, 1.6)): p.r(0, y, 960, 1, st.STONE, v); p.r(0, y + 1, 960, 1, st.STONE, 3.6)
-    for x in range(-20, 960, 48): p.line(x, 211, x - 14, 226, st.STONE, 1.6)
-    for x in ARCH: p.shade(st.mask([(x - 34, 210), (x + 34, 210), (x + 48, 226), (x - 20, 226)]), 1.2); p.red[B(x - 50, 210, 100, 16)] = .35
-    for x in SCONCE: p.shade(st.mask([(x - 14, 210), (x + 14, 210), (x + 22, 226), (x - 22, 226)]), 2); p.gold[B(x - 22, 210, 44, 16)] = .4
-    p.r(0, 226, 960, 1, st.COPPER, 10); p.r(0, 227, 960, 1, st.COPPER, 6); p.r(0, 228, 960, 42, st.MARBLE, .6)
-    for x in HANG: st.lamp(p, x)
-    for x, y in SIGN: sign(p, x, y)
-    a = np.zeros((270, 960, 3)); p.onto(a)
-    a = np.dstack([a, np.where(p.m > 0, 255, 0)]).astype(np.uint8)
-    for x, y in SIGN: number(a, "02", x + 3, y + 5)
+    """从车里看出去的商业城站台。车停稳时看见的那一屏，石墙、窗、吊灯、吊牌、行情板都直接取定稿；左右两头照同一套画法接出去。"""
+    t = tone()
+    h = t.hall(); t.sign(h); t.lamp(h, 531); h = h.moved(); side = t.side_wall()
+    img = np.zeros((t.H, t.W, 3)); h.onto(img); t.text(img, "02", 355 + t.K, 34, t.rgb("#d9a859")); t.numbers(img)
+    img[11:85, 231 + t.K:238 + t.K] *= .66; side.onto(img)
+    still = np.dstack([np.clip(img, 0, 255), np.where((h.m > 0) | (side.m > 0), 255, 0)]).round().astype(np.uint8)[:208, CAM - 1:]
+    keep = t.W, t.X, t.Y
+    try:                                                             # 同一套函数，画布换成 960 宽
+        t.W = 960; t.Y, t.X = np.mgrid[0:270, 0:960]
+        p = _wall(t)
+        a = np.zeros((270, 960, 3)); p.onto(a)
+        a = np.dstack([a, np.where(p.m > 0, 255, 0)]).round().astype(np.uint8)
+    finally:
+        t.W, t.X, t.Y = keep
+    number(a, "02", SIGN[0][0] + 3, SIGN[0][1] + 5)
     a[p.m == 0] = 0
+    a[:208, STOP - 1:STOP - 1 + still.shape[1]] = still
     people(a)
     a[:208, :10] = 0; a[:208, 950:] = 0
     save(a, "stop_central")
 
 
+def _wall(t):
+    p = t.Pic(); g = np.random.default_rng(21); B, C, S = t.box, t.COPPER, t.STONE
+    lamps = [(SCONCE[0], 71, 72, 30, 6.2)]; edge = [14, 43, 85, 130, 175, 219, 264, 308, 352, 395, 419]
+    for e in (edge, [880, 900, 923, 946]):
+        t.marble(p, e, [11, 32, 53, 75, 98], 4.8, g, lamps); t.marble(p, e, [98, 126, 154, 182, 208], 4.2, g)
+    for x in ARCH: t.window(p, x, 98, 82, 168, 25, (57,))
+    p.r(14, 166, 405, 42, t.MARBLE, 2.6); t.moulding(p, 14, 419, 164, (9, 6, 3, 1))
+    t.cornice(p, 10, 950); t.sconce(p, SCONCE[0], 71)
+    for x in (14, 934): t.pilaster(p, x, 12, 11, 208)                 # 两头各收一根柱子
+    # 地面：磨光石，一道铜的安全线，横缝越近越宽
+    p.r(0, 208, 960, 62, S, 2.6); p.r(0, 208, 960, 1, S, 6); p.r(0, 209, 960, 2, S, 1.4)
+    for y in (214, 221): p.r(0, y, 960, 1, S, 1.6); p.r(0, y + 1, 960, 1, S, 3.6)
+    for x in range(-20, 960, 48): p.line(x, 211, x - 14, 226, S, 1.6)
+    for x in SCONCE: p.shade(t.mask([(x - 14, 210), (x + 14, 210), (x + 22, 226), (x - 22, 226)]), 2); p.gold[B(x - 22, 210, 44, 16)] = .4
+    p.r(0, 226, 960, 1, C, 10); p.r(0, 227, 960, 1, C, 6); p.r(0, 228, 960, 42, t.MARBLE, .6)
+    t.lamp(p, HANG[0]); sign(p, *SIGN[0])
+    return p
+
+
 def sign(p, x, y, w=138, h=25):
     """吊牌：铜框、深色瓷面、左边一格站号。和站台定调图同一块。"""
-    C, F = st.COPPER, st.COOL
+    C, F = tone().COPPER, tone().COOL
     for q in (x + 20, x + w - 23):
         p.r(q, 11, 3, y - 11, C, 5); p.r(q, 11, 1, y - 11, C, 9); p.r(q - 3, y - 3, 9, 3, C, 7); p.r(q - 3, y - 3, 9, 1, C, 12)
     p.r(x, y, w, h, C, 7); p.r(x, y, w, 1, C, 13); p.r(x, y, 1, h, C, 11); p.r(x, y + h - 1, w, 1, C, 2); p.r(x + w - 1, y, 1, h, C, 4)

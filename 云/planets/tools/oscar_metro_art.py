@@ -207,7 +207,9 @@ def city():
 
 # ================================================================ 有档的画布
 
-RAMPS = dict(S=STONE, B=BRASS, W=WINE, G=GLASS, A=AMBER, I=IRON, M=MOSS, T=TUN, N=PAPER)
+WETS = ramp(14, 0.07, 0.62, 0.008, 0.015, 225, 180)                # 雨里的石头：冷灰，带一点绿
+VERD = ramp(len(BRASS), 0.12, 0.62, 0.012, 0.022, 200, 155)        # 雨里的旧铜：发灰发绿
+RAMPS = dict(V=VERD, L=WETS, S=STONE, B=BRASS, W=WINE, G=GLASS, A=AMBER, I=IRON, M=MOSS, T=TUN, N=PAPER)
 KEYS = list(RAMPS)
 
 
@@ -622,45 +624,48 @@ def poles():
 # ================================================================ 颜色表
 
 def table(name):
-    """一站的颜色表：左半边给鸽子笼那套图用，右半边给商业城那套图用。fog = 雾在每个高度多亮，air = 每层被雾吃掉多少，own = 楼自己多亮。"""
+    """一站的颜色表：左半边给鸽子笼那套图用，右半边给商业城那套图用（mall.table）。
+    三站头顶是同一片黑天 #090e11，只有楼顶那一截有光。fog = 光在每个高度多亮，air = 每层被光吃掉多少，own = 楼自己多亮。"""
     y = np.arange(270)
-    Y = [0, 24, 48, 66, 82, 98, 112, 126, 142, 158, 176, 210, 270]
-    if name == "central":      # 泛红的暮色，雾带偏玫瑰，窗是琥珀
-        fog = [.20, .235, .30, .37, .44, .485, .49, .47, .43, .37, .29, .18, .13]
-        hue = lambda L: (np.interp(L, [.08, .2, .32, .46], [.024, .046, .064, .078]), np.interp(L, [.08, .2, .32, .46], [345, 356, 372, 394]))
-        own, lit, dim = .175, (.74, .115, 70), (.56, .10, 56)
-        step = [.022, .012, .012, .013, .017, .02]
-    elif name == "visit":      # 灰，亮而没有颜色
-        fog = [.25, .275, .32, .375, .43, .47, .48, .46, .42, .36, .29, .20, .15]
-        hue = lambda L: (np.interp(L, [.08, .25, .45], [.007, .006, .010]), np.interp(L, [.08, .25, .45], [262, 245, 228]))
-        own, lit, dim = .225, (.70, .022, 215), (.55, .02, 220)
-        step = [.018, .012, .013, .015, .018, .02]
-    else:                      # 近黑的冷灰绿
-        fog = [.115, .14, .185, .25, .315, .37, .39, .375, .335, .28, .21, .14, .10]
-        hue = lambda L: (np.interp(L, [.06, .2, .3], [.008, .018, .023]), np.interp(L, [.06, .2, .3], [205, 178, 165]))
+    Y = [0, 40, 52, 66, 82, 98, 112, 126, 142, 158, 176, 210, 270]
+    ramp_ = ca.to_lab(np.round(mall.light(name)).astype(np.uint8)); dark = ramp_[0, 0]
+    ramp_ = ramp_[[0] + [i for i in range(1, 9) if ramp_[i, 0] > dark + .004]]      # 第 1 档比黑天还暗一点，查颜色时跳过
+    def tint(l):                                                      # 多亮 → 这一站的光在这个亮度是什么颜色
+        return (np.interp(l, ramp_[:, 0], ramp_[:, 1]), np.interp(l, ramp_[:, 0], ramp_[:, 2]))
+    if name == "central":      # 红
+        fog = [dark, dark, .19, .25, .33, .41, .46, .45, .40, .33, .26, .17, .13]
+        own, lit, dim = .15, (.74, .115, 70), (.56, .10, 56)
+        step = [.012, .012, .012, .013, .017, .02]
+    elif name == "visit":      # 灰
+        fog = [dark, dark, .20, .28, .38, .47, .52, .50, .42, .36, .29, .20, .15]
+        own, lit, dim = .20, (.70, .022, 215), (.55, .02, 220)
+        step = [.012, .012, .013, .015, .018, .02]
+    else:                      # 冷灰绿，最暗的一站
+        fog = [dark, dark, .18, .235, .31, .38, .415, .395, .335, .28, .21, .14, .10]
         own, lit, dim = .115, (.66, .045, 150), (.45, .035, 165)
-        step = [.013, .009, .010, .011, .014, .016]
-    F = np.round(np.interp(y, Y, fog) / .012) * .012                  # 雾分档，不是渐变
+        step = [.010, .009, .010, .011, .014, .016]
+    F = np.round(np.interp(y, Y, fog) / .012) * .012                  # 光分档，不是渐变
+    F[:40] = dark
+    high = np.round(np.interp(y, [0, 44, 100], [0, .25, 1]) * 5) / 5  # 楼越往上越沉进黑天里
     out = np.zeros((270, NLV * len(LAYERS), 4), np.uint8)
     air = dict(sky=1, ridge=.82, far=.64, midfar={"central": .40, "visit": .57, "law": .47}[name], mid=.13, pole=0.0)
     for i, ly in enumerate(LAYERS):
         for yy in range(270):
-            base = own * .62 if ly == "pole" else own + (F[yy] - own) * air[ly]
+            wall = min(own, .115) + (own - min(own, .115)) * high[yy]
+            base = wall * .62 if ly == "pole" else wall + (F[yy] - wall) * air[ly]
             for v in range(NLV):
                 if v == 15 or v == 0:                                  # 亮窗；0 = 亮窗里暗一点的那格
                     l, c, h = lit if v == 15 else dim
                     k = air[ly] * .75
-                    A, B = np.array([l, *ab(c, h)]), np.array([F[yy], *ab(*hue(F[yy]))])
+                    A, B = np.array([l, *ab(c, h)]), np.array([F[yy], *tint(F[yy])])
                     q = A + (B - A) * k
                     col = lab(q[0], q[1:])
                 else:
                     l = max(.035, base + (v - 8) * step[i])
-                    col = lab(l, ab(*hue(l)))
-                out[yy, i * NLV + v] = (*col, 255)
-    right = out
-    if name == "central":
-        right = mall.table()
-    return np.concatenate([out, right], 1)
+                    col = lab(l, tint(l))
+                if ly == "sky" and v == 8 and F[yy] <= dark + .013: col = mall.light(name)[0]      # 三站同一片黑天
+                out[yy, i * NLV + v] = (*[int(round(q)) for q in col], 255)
+    return np.concatenate([out, mall.table(name)], 1)
 
 
 def tables():
@@ -859,9 +864,23 @@ def folk():
 
 # ================================================================ 站台上的售票机、读卡器
 
-def kiosk():
+def soak(p, f, runs, ledges):
+    """法务部那台：石头换成冷灰绿，铜换成发绿的旧铜，再淋上雨。灯和纸不变。runs：(哪一列, 从哪, 到哪, 差几拍)，水顺着往下爬。"""
+    for a, b in (("S", "L"), ("B", "V")): p.k[p.k == KEYS.index(a)] = KEYS.index(b)
+    wet = np.isin(p.k, [KEYS.index("L"), KEYS.index("V")]) & ~p.fix
+    for x0, x1, y in ledges:                                          # 朝天的边积着水，最亮
+        p.shade(wet & p.box(x0, y, x1 - x0, 1), 2)
+    wide = np.floor((p.xx * .55 + p.yy) / 9) % 4 == 1                 # 路灯在湿石头上的一片斜反光
+    p.shade(wet & wide & (p.k == KEYS.index("L")), 1)
+    for x, y0, y1, o in runs:                                         # 一道连着的水痕，头上那滴最亮
+        p.shade(wet & p.box(x, y0, 1, y1 - y0), 2)
+        h = y0 + (y1 - y0) * ((f + o) % 4 + 1) // 4
+        p.shade(wet & p.box(x, max(y0, h - 5), 1, 5), 2); p.shade(wet & p.box(x, h - 1, 1, 1), 3)
+
+
+def kiosk(rain=False):
     """kiosk.png：14 格 52×80。0..3 待机（屏上一盏一盏走灯），4..7 有人走近（屏全亮，投币口亮），8..13 出票。机身 40×72。"""
-    frames = []
+    frames = []; tail = "_law" if rain else ""
     for f in range(14):
         p = Pic(52, 80)
         near, out = f >= 4, f >= 8
@@ -883,10 +902,10 @@ def kiosk():
         p.r(x + 8, y + 13, 24, 17, "G", 3 if near else 1)
         pts = [(20, 16), (20, 21), (11, 26), (29, 26)]
         for (a, b), (c, d) in (((20, 16), (20, 21)), ((20, 21), (11, 26)), ((20, 21), (29, 26)), ((11, 26), (29, 26))):
-            p.line(x + a, y + b, x + c, y + d, "A", 4 if near else 2, fix=True)
+            p.line(x + a, y + b, x + c, y + d, "A", 5 if near else 4 if rain else 2, fix=True)
         for i, (a, b) in enumerate(pts):
             on = near or f == i
-            p.r(x + a - 1, y + b - 1, 3, 3, "A", 7 if on else 3, True)
+            p.r(x + a - 1, y + b - 1, 3, 3, "A", 7 if on else 6 if rain else 3, True)
         for q in range(6):                                            # 玻璃反光：两块斜的
             p.shade(p.box(x + 27 - q, y + 13 + q, 3, 1), 2); p.shade(p.box(x + 24 - q, y + 13 + q, 1, 1), 2)
         if near:                                                      # 屏亮了，光落在下面的石头和铜上
@@ -908,8 +927,12 @@ def kiosk():
         # 底座
         p.r(x, 73, 40, 5, "S", 4); p.r(x, 73, 40, 1, "S", 9); p.r(x, 77, 40, 1, "S", 1); p.r(x + 34, 74, 6, 3, "S", 2)
         p.r(x + 4, 70, 32, 2, "B", 4); p.r(x + 4, 70, 32, 1, "B", 6)
+        if rain:
+            soak(p, f, [(x + 4, y + 12, y + 47, 0), (x + 19, y + 34, y + 50, 2), (x + 34, y + 20, y + 62, 1), (x + 36, y + 9, y + 40, 3), (x + 29, y + 62, y + 69, 0)],
+                 [(x + 2, x + 38, y + 6), (x + 6, x + 34, y + 11), (x + 5, x + 35, y + 50), (x, x + 40, 73)])
+            p.r(x + 8, y + 13, 24, 1, "A", 3 if near else 2, True); p.r(x + 8, y + 30, 24, 1, "A", 5 if near else 3, True); p.r(x + 10, y + 32, 20, 1, "A", 3 if near else 1, True)    # 屏的暖光落在下面那道沿上
         frames.append(p.out())
-    save(np.concatenate(frames, 1), "kiosk")
+    save(np.concatenate(frames, 1), "kiosk" + tail)
     # 门边的读卡器：10 格 16×30。0 等票，1 有票（灯绿），2..6 票插进去打孔，7..9 灯闪一下
     frames = []
     for f in range(10):
@@ -923,8 +946,9 @@ def kiosk():
             n = [7, 5, 3, 5, 8][f - 2]
             p.r(5, 17, 6, n, "N", 7, True); p.r(5, 17 + n - 1, 6, 1, "N", 5, True)
             if f >= 5: p.r(8, 17 + n - 3, 1, 1, "G", 0, True)
+        if rain: soak(p, f, [(4, 4, 24, 0), (11, 5, 13, 2)], [(2, 14, 1), (3, 13, 13), (2, 14, 25)])
         frames.append(p.out())
-    save(np.concatenate(frames, 1), "reader")
+    save(np.concatenate(frames, 1), "reader" + tail)
 
 
 # ================================================================ 整屏的售票机
@@ -1190,26 +1214,31 @@ def paper():
 # ================================================================ 一程的时间和位置：脚本和预览都读这一份
 
 def ride():
-    """位置都用「车开了多远」来量，单位像素；近处的东西在屏幕上的 x = 位置 - 开了多远。改这里，两边一起变。"""
+    """位置单位像素，往右是正。车停在起点时是 0，往右坐开到 end，往左坐开到 -end；近处的东西在屏幕上的 x = 位置 - 车的位置。
+    row 是三站从左到右的次序，和线路图一样，谁在右边就往哪边开。两边各一套站台和隧道的位置（right、left），图都不翻。
+    late：车门不在站台正中，往左开要多走这么远才离开站台，隧道、换楼、变色都跟着晚。改这里，脚本和预览一起变。"""
     V, TA, TB, CRUISE = 320.0, 2.6, 3.0, 7.0
     end = V * (TA / 2 + CRUISE + TB / 2)
     d = dict(
         _note="tools/oscar_metro_art.py 的 ride() 写的，别手改。speed 匀速（像素/秒）；ta 起步、tb 减速各几秒；total 全程几秒；end 开了多远停下。",
         speed=V, ta=TA, tb=TB, total=TA + CRUISE + TB, end=end,
-        stop_a=-420, stop_b=end - 420, stop_w=960,
-        mouth_in=620, tunnel=[692, 1540], mouth_out=1540, mouth_w=72,
+        row=["visit", "central", "law"], stop_a=-420, stop_w=960, mouth_w=72,
+        right=dict(late=0, stop_b=end - 420, tunnel=[692, 1540]),
+        left=dict(late=360, stop_b=-end - 420, tunnel=[-1420, -572]),
+        dark=[140, 1540],                                              # 开出多远（减掉 late）洞口露头、隧道走完
         swap=960,                                                      # 屏幕被隧道盖满时换一套楼
-        mix=[[0, 0.0], [620, 0.22], [1020, 0.5], [1612, 0.62], [end - 500, 1.0]],   # 颜色表从起点往终点挪多少
+        mix=[[0, 0.0], [620, 0.1], [1000, 0.45], [1540, 0.88], [1960, 1.0]],   # 颜色表从起点往终点挪多少：大头在隧道里换完，出洞就是下一站的光
         lit=dict(sky=0.0, ridge=0.0, far=.45, midfar=.75, mid=1.0, pole=0.0),   # 越远的窗亮得越少
         rates=dict(sky=0.0, ridge=.02, far=.06, midfar=.12, mid=.20, pole=1.0),
         tunnel_lamps=[[45, 1.0], [205, 0.62], [365, 0.9]],
         windows=[[36, 48], [56, 68], [86, 121], [132, 167], [178, 213], [224, 259], [270, 305], [330, 342], [350, 362], [382, 417], [428, 463], [474, 480]],
+        # wall：路边的电杆和矮墙画到站台里头多深为止（左头、右头），都收在柱子后面，停下来时不会忽然没了
         stops=dict(
-            central=dict(kind="mall", dens=.66, lamps=[[x, .62] for x in mall.SCONCE] + [[x + 1, .5] for x in mall.HANG], tint="#ffc878", sign=[mall.SIGN[0][0] + 29, 26], wall=12,
-                         mark=dict(img="gold", rate=.16, y=5, first=114, last=114, after="midfar")),
-            visit=dict(kind="cage", dens=.05, lamps=[[p + b + 42, .4] for b in (0, 480) for p in (70, 230, 390)], tint="#c9dbe2", sign=[229, 45],
+            central=dict(kind="mall", dens=.66, lamps=[[x, .62] for x in mall.SCONCE] + [[x + 1, .5] for x in mall.HANG], tint="#ffc878", sign=[mall.SIGN[0][0] + 29, 26], wall=[16, 16],
+                         mark=dict(img="gold", rate=.16, y=25, first=201, last=201, after="far")),
+            visit=dict(kind="cage", dens=.05, lamps=[[p + b + 42, .4] for b in (0, 480) for p in (70, 230, 390)], tint="#c9dbe2", sign=[229, 45], wall=[45, 115],
                        mark=dict(img="watch", rate=.26, y=24, first=288, last=288, after="mid")),
-            law=dict(kind="cage", dens=.055, lamps=[[p + b + q, .4] for b in (0, 480) for p in (30, 190, 350) for q in (-16, 41)], tint="#b4d3c2", sign=[229, 45],
+            law=dict(kind="cage", dens=.055, lamps=[[p + b + q, .4] for b in (0, 480) for p in (30, 190, 350) for q in (-16, 41) if p + b + q > 14], tint="#b4d3c2", sign=[229, 45], wall=[43, 116],
                      mark=dict(img="scales", rate=.26, y=14, first=118, last=118, after="mid"))))
     # 门口的窗格留给地板用：sweep.png 第 0 行的绿通道
     p = OUT / "sweep.png"
@@ -1238,6 +1267,6 @@ if __name__ == "__main__":
     if "folk" in todo:
         folk()
     if "machine" in todo:
-        kiosk()
+        kiosk(); kiosk(rain=True)
     if "panel" in todo:
         panel(); gears(); medals(); paper()

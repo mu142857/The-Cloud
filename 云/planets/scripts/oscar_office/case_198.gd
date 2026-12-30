@@ -1,0 +1,59 @@
+extends RefCounted
+## 第一单：还差一百九十八。对白照 docs/奥斯卡总站.md 的样稿，一个字没多写。
+##
+## 一单就是一张表，office.gd 从上往下一步一步演，加单照着这个写一份，再填进 office.gd 的 CASES。会的步骤：
+##   ["act", 动作]                         客户演一遍（tools/oscar_office_people.py 的 acts）
+##   ["say", "client" / "self", 三语, 样子]   说一句。样子：客户是动作名，主角是 hero.png 的 [行, 格]，可以不写
+##   ["bench"]                            摊开凭据，玩家动手。数和字在 BENCH 里
+##   ["ask", [[三语, 反应], …]]             给答复。反应：["end"] 对了，往下走；["say", …] 客户回一句；["renew"] 续卡那一下
+##   ["pay"]                              领报酬
+##   ["slips"]                            两张单子并排放
+##   ["chair"]                            玩家把椅子推到客户那边，两个人挤着坐
+##   ["next"]                             下一位见习律师推门进来，然后画面交给玩家
+const PAY := 300
+
+## 凭据摊在桌上的样子。纸带多长、一截多宽由 fee / save 算好写进 office.json，改了这里要重跑 oscar_office_export.py bench。
+const BENCH := {
+	"fee": 9999, "save": 99, "times": 99,
+	"by_hand": 3,                                              # 前几张要玩家自己撕、自己贴
+	"tape": ["Card fee  9,999", "卡费  9,999 元", "Adhésion  9,999"],
+	"renew": ["Renewal  9,999", "续卡  9,999 元", "Renouvellement  9,999"],
+	"coupon": ["Renew now", "立即续卡", "Renouveler"],
+	"terms": ["Terms", "会员条款", "Conditions"],
+	"cap": ["Max. 99 off each", "每次最多省 99", "99 max. par achat"],
+	"limit": ["99 uses only", "限用 99 次", "Limite : 99 achats"],
+	"saved": ["Total saved", "累计已省", "Total économisé"],
+	# 刷满以后会员卡的小屏轮着放这几页，每页两行
+	"pages": [
+		[["Congratulations!", "恭喜您！", "Félicitations !"], ["Saved 9,801", "累计已省 9,801", "Gagné : 9,801"]],
+		[["You are only", "距离回本", "Il ne manque"], ["198 short!", "仅差 198 元", "que 198 !"]],
+		[["Renew now", "立即续卡", "Renouveler"], ["9,999", "9,999 元", "9,999"]],
+	],
+	"gap": "198",
+	"bill": ["Invoice", "缴费单", "Facture"], "bill_sum": ["Lawyer  15,000", "律师费  15,000 元", "Avocat  15,000"],
+	"wage": ["Pay slip", "工资条", "Bulletin"], "wage_sum": ["Today  300", "今日  300 元", "Jour  300"],
+}
+
+const STEPS := [
+	["act", "take"],
+	["say", "client", ["Take a look for me. I bought everything they told me to. How am I still 198 short of breaking even?", "你帮我看看，我都照他们说的买了，怎么还差一百九十八才回本？", "Regardez-moi ça. J'ai acheté tout ce qu'ils disaient. Pourquoi il me manque encore 198 pour rentrer dans mes frais ?"]],
+	["bench"],
+	["say", "self", ["You saved 99 every time?", "你每次都省了九十九？", "Vous avez économisé 99 à chaque fois ?"], [10, 4]],
+	["say", "client", ["Of course. Do you know how many bottles of Big Oscar's Bathwater I've still got at home?", "对啊。你知道我家现在还有多少瓶大奥斯卡洗澡水吗？", "Bien sûr. Vous savez combien il me reste de bouteilles d'eau du bain du Grand Oscar, chez moi ?"]],
+	["say", "self", ["Then nobody's lost less than you.", "那你已经是亏得最少的了。", "Alors personne n'a perdu moins que vous."], [13, 6]],
+	["say", "client", ["So what do I do now?", "那我现在怎么办？", "Alors je fais quoi, maintenant ?"], "fret"],
+	["ask", [
+		[["Renew the card.", "续卡。", "Renouvelez la carte."], ["renew"]],
+		[["Buy two more bottles.", "再买两瓶洗澡水。", "Achetez encore deux bouteilles."], ["say", ["Two more and I'll have to move out.", "再买两瓶，我就得搬出去住了。", "Deux de plus et c'est moi qui déménage."]]],
+		[["Whatever you do, don't renew.", "千万别续卡。", "Surtout, ne renouvelez pas."], ["end"]],
+	]],
+	["say", "client", ["I paid fifteen thousand for a lawyer, and you tell me not to renew? That's your expertise?", "我花了一万五请律师，你就告诉我别续卡？你就这专业度？", "J'ai payé quinze mille pour un avocat, et vous me dites de ne pas renouveler ? C'est ça, votre expertise ?"], "roar"],
+	["pay"],
+	["say", "self", ["I only get three hundred.", "我只到手三百啊。", "Moi, je ne touche que trois cents."], [24, 2]],
+	["slips"],
+	["say", "client", ["Bring your chair over here.", "你把椅子搬过来。", "Apportez votre chaise par ici."], "wave"],
+	["say", "self", ["What for?", "干嘛？", "Pour quoi faire ?"], [21, 13]],
+	["say", "client", ["You sit on this side too.", "你也坐这边。", "Asseyez-vous de ce côté, vous aussi."], "talk0"],
+	["chair"],
+	["next"],
+]

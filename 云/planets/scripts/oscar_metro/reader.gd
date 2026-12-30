@@ -12,7 +12,7 @@ var _voice := AudioStreamPlayer.new()
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_tex = FARE.art("reader")
+	_tex = FARE.art("reader_law" if from == "law" else "reader")
 	_voice.bus = "SFX"
 	_voice.volume_db = -9.0
 	add_child(_voice)

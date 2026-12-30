@@ -24,7 +24,7 @@ var outside := OUTSIDE.new()
 var riders := RIDERS.new()
 var hero := Hero.new()
 var leaves: Array[Sprite2D] = []
-var straps := Sprite2D.new()
+var straps := Node2D.new()
 var light := Sprite2D.new()
 var drops := Node2D.new()
 var dim := ColorRect.new()
@@ -117,13 +117,11 @@ func _car() -> void:
 	var paint := ShaderMaterial.new()
 	paint.shader = SWEEP
 	light.material = paint
-	straps.centered = false
-	straps.texture = RIDERS.STRAPS
-	straps.region_enabled = true
-	straps.region_rect = Rect2(0, 0, 480, 14)
 	straps.position.y = 127
+	straps.draw.connect(_draw_straps)
 	add_child(straps)
 	riders.setup(from, to)
+	riders.way = outside.way
 	add_child(riders)
 	_doors()
 
@@ -256,13 +254,15 @@ func _process(delta: float) -> void:
 	var lamps: Array = outside.lamps()
 	(light.material as ShaderMaterial).set_shader_parameter("lamps", lamps[0])
 	(light.material as ShaderMaterial).set_shader_parameter("tint", lamps[1])
+	riders.pull = outside.pull()
 	riders.step(delta * rush, outside.speed, lamps)
-	straps.region_rect.position.x = 480 * (int(riders.clock * 10.0) % 16)
+	straps.queue_redraw()
 	drops.queue_redraw()
 	_hero_light(lamps)
 	var dark := 0.0
 	for b: Array in BLINKS:
-		if t >= b[0] and t < b[0] + b[1]:
+		var when: float = b[0] + outside.data.late / outside.data.speed      # 往左开晚一点进隧道，灯也晚一点闪
+		if t >= when and t < when + b[1]:
 			dark = b[2]
 	dim.color.a = dark
 	_walk(delta)
@@ -369,7 +369,7 @@ func _tell(delta: float) -> void:
 		_write(prompt, words, 236)
 	var show_it := words != "" and (_arrived() or seat < 0.0 or _told < 3.0)
 	prompt.modulate.a = move_toward(prompt.modulate.a, 1.0 if show_it else 0.0, delta * 5.0)
-	var next: bool = outside.gone > outside.data.mouth_out - 60.0 and t < outside.data.total - 3.2
+	var next: bool = outside.past > outside.data.dark[1] - 60.0 and t < outside.data.total - 3.2
 	plate.modulate.a = move_toward(plate.modulate.a, 1.0 if next else 0.0, delta * 3.0)
 
 
@@ -421,6 +421,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		_finger = event.position
 
 
+## 吊环：上头钉着，越往下被带得越远，起步往后甩，刹车往前甩。
+func _draw_straps() -> void:
+	for band: Array in [[0, 5, 0], [5, 4, 1], [9, 5, 2]]:
+		var off := RIDERS.lean(band[2], riders.pull)
+		straps.draw_texture_rect_region(RIDERS.STRAPS, Rect2(off, band[0], 480, band[1]), Rect2(480 * riders.frame(), band[0], 480, band[1]))
+
+
 ## 玻璃上的雨：一道道往后斜着淌，只画在窗框里。
 func _draw_drops() -> void:
 	var wet: float = outside.rain()
@@ -437,8 +444,8 @@ func _draw_drops() -> void:
 			if OUTSIDE.dice(n, 6.0) > wet:
 				continue
 			var y := fposmod(OUTSIDE.dice(n, 7.0) * 50.0 + t * (9.0 + 16.0 * OUTSIDE.dice(n, 8.0)), 50.0) - 8.0
-			var lean := 0.15 + 1.1 * float(outside.speed)
-			var x := OUTSIDE.dice(n, 9.0) * (box.size.x + 26.0) - y * lean
+			var lean := 0.15 + 1.1 * float(outside.speed) * outside.way
+			var x := OUTSIDE.dice(n, 9.0) * (box.size.x + 26.0) - (0.0 if outside.way > 0 else 20.0) - y * lean
 			var long := 3 + int(5.0 * OUTSIDE.dice(n, 10.0))
 			for j in long:
 				var p := Vector2(roundf(x - j * lean), roundf(y + j)) + box.position

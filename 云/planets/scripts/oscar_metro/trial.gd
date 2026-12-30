@@ -1,5 +1,5 @@
 extends Node2D
-## 试坐用的小站台：直接打开 planets/scenes/oscar_metro.tscn 就在这里。买票 → 刷票 → 上车 → 到下一站又回到这里，四条线路随便坐。
+## 试坐用的小站台：直接打开 planets/scenes/oscar_metro.tscn 就在这里。选站买票 → 刷票 → 上车 → 到下一站又回到这里，三站之间六个方向随便坐。
 ## 正式的站台不用它，那边的接法写在 docs/奥斯卡地铁_接线.md。这里的 _interact 就是接法的样子，可以照抄。
 const FARE := preload("res://planets/scripts/oscar_metro/fare.gd")
 const OUTSIDE := preload("res://planets/scripts/oscar_metro/outside.gd")
@@ -19,7 +19,6 @@ var prompt := Label.new()
 var veil := ColorRect.new()
 var back := OUTSIDE.new()
 var busy := false
-var _notice := 0.0
 var _voice := AudioStreamPlayer.new()
 
 
@@ -99,7 +98,6 @@ func _process(delta: float) -> void:
 	back.at(0.0)
 	back.time = now
 	kiosk.look(hero.position.x)
-	_notice = maxf(0.0, _notice - delta)
 	hero.dir = 0
 	prompt.visible = not busy
 	if busy or DevWarp.visible:
@@ -109,12 +107,10 @@ func _process(delta: float) -> void:
 	hero.fast = Input.is_key_pressed(KEY_SHIFT)
 	var to: String = FARE.ticket_to(here)
 	var words: String
-	if _notice > 0.0:
-		words = I18n.row_text(["No ticket. The machine is on the left", "还没有票，先去左边的售票机", "Pas de billet. Distributeur à gauche"])
-	elif _spot() == "kiosk":
+	if _spot() == "kiosk":
 		words = "E  " + kiosk.label()
 	elif _spot() == "train":
-		words = I18n.row_text(["E  Board for %s", "E  刷票上车  去%s", "E  Monter : %s"]) % FARE.stop_name(to) if to != "" else I18n.row_text(["E  Board", "E  上车", "E  Monter"])
+		words = I18n.row_text(["E  Board for %s", "E  刷票上车  去%s", "E  Monter : %s"]) % FARE.stop_name(to) if to != "" else I18n.row_text(["E  Choose a stop", "E  选站上车", "E  Choisir l’arrêt"])
 	else:
 		words = I18n.row_text(["%s     ← →  Walk", "%s     ← →  走动", "%s     ← →  Marcher"]) % FARE.stop_name(here)
 	prompt.text = words
@@ -146,12 +142,11 @@ func _interact(spot: String) -> void:
 	busy = true
 	if spot == "kiosk":
 		await kiosk.open()
-	else:
-		var to: String = await reader.punch()
-		if to == "":
-			_notice = 2.4
-		else:
-			await _board(to)
+	elif await kiosk.fetch():                                      # 没票就先开线路图，买完接着上车
+		var held: Dictionary = FARE.ticket.duplicate()
+		await _board(await reader.punch())
+		if FARE.trip.is_empty():                                   # 没走成，票还在手里
+			FARE.ticket = held
 	busy = false
 
 
@@ -166,5 +161,6 @@ func _board(to: String) -> void:
 	tween.tween_property(veil, "modulate:a", 1.0, 0.35)
 	await tween.finished
 	if not FARE.ride(self, here, to, true):
+		_doors(0.0)
 		veil.modulate.a = 0.0
 		hero.modulate.a = 1.0

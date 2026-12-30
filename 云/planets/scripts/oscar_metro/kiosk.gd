@@ -4,6 +4,7 @@ extends Node2D
 ##   kiosk.from = "central"; kiosk.position = Vector2(200, 218); add_child(kiosk)
 ## 每帧 kiosk.look(主角的 x)：走近屏就亮。kiosk.near(x) = 能不能按 E。
 ## 按 E：busy = true; await kiosk.open(); busy = false。界面自己接输入，Esc 也归它。
+## 车门口按 E：busy = true; if await kiosk.fetch(): 打孔上车。没票时开的是同一张图。
 const FARE := preload("res://planets/scripts/oscar_metro/fare.gd")
 const PANEL := preload("res://planets/scripts/oscar_metro/panel.gd")
 const CELL := Vector2(52, 80)
@@ -11,32 +12,38 @@ const REACH := 30.0
 
 @export_enum("central", "visit", "law") var from := "central"
 
+## 离多近能按 E。法务部放远一点，主角不站到机器前面就能买。
+@export var reach := REACH
+
 var panel: Control
 var _tex: Texture2D
 var _hot := false
 var _clock := 0.0
 var _out := -1.0                     # 小机器吐票的动画
+var _quit := false                   # 上一次是按 Esc 走开的
 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_tex = FARE.art("kiosk")
+	_tex = FARE.art("kiosk_law" if from == "law" else "kiosk")     # 法务部的街又黑又下雨，用冷灰绿、淋着水的那台
 
 
 func near(x: float) -> bool:
-	return absf(x - position.x) <= REACH
+	return absf(x - position.x) <= reach
 
 
 func look(x: float) -> void:
-	_hot = absf(x - position.x) <= REACH + 24.0
+	_hot = absf(x - position.x) <= reach + 24.0
 
 
 func busy() -> bool:
 	return is_instance_valid(panel)
 
 
-## 提示里写的字。
+## 提示里写的字。手里有票时写明还能改主意，原票抵掉。
 func label() -> String:
+	if FARE.ticket_to(from) != "":
+		return I18n.row_text(["Change destination", "换目的地", "Changer de destination"])
 	return I18n.row_text(["Ticket machine", "自动售票机", "Distributeur"])
 
 
@@ -56,11 +63,20 @@ func open() -> bool:
 	panel.from = from
 	layer.add_child(panel)
 	var bought: bool = await panel.done
+	_quit = panel.quit
 	layer.queue_free()
 	panel = null
 	if bought:
 		_out = 0.0
 	return bought
+
+
+## 车门、地铁口用：手里没票就在原地开同一张图。true = 有票了，接着打孔上车；false = 按 Esc 走开，留在站台。
+func fetch() -> bool:
+	if FARE.ticket_to(from) != "":
+		return true
+	await open()
+	return FARE.ticket_to(from) != "" and not _quit
 
 
 func _process(delta: float) -> void:
