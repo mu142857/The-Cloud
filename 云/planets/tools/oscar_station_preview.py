@@ -142,7 +142,7 @@ def central(cam=280,hx=None,hy=218,left=False,people=True,t=2.,stairs=False,alph
     for x,y,on,i in json.loads((ROOT/c/'windows.json').read_text()):
         if on and 0<=x-k<479:v.a[y:y+2,x-k:x-k+2]=((221,149,67),(236,175,86),(245,198,113))[i]
     v.put(load(c+'stage.png'),-cam,0);q=load('art/flashback/train_car.png')[:,:343][:,::-1];v.put(q,291-cam,85);v.put(load(c+'wall.png'),-cam,0)
-    text(v,'商业城',483-cam,33,(239,198,128));text(v,'出站',110-cam,32,(251,230,184))
+    text(v,'金融街',483-cam,33,(239,198,128));text(v,'出站',110-cam,32,(251,230,184))
     for i,h in enumerate((3,6,4,8,5)):
         x=709+i*4-cam
         if 0<=x<479:v.a[148-h:148,x:x+2]=(228,170,94)

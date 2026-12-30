@@ -10,6 +10,8 @@ const HALL := preload("res://planets/scripts/oscar_hall.gd")
 const FARE := preload("res://planets/scripts/oscar_metro/fare.gd")
 const SHADE := preload("res://planets/scripts/oscar_metro/out.gdshader")
 const DATA := "res://planets/art/oscar/metro/ride.json"
+## 车外的灯照进车里染成 car/lut.png 的第几行：隧道和金融街是黄灯，探监区白灯，法务街雨夜的冷灯
+const TINTS := {"": 17, "central": 17, "visit": 16, "law": 15}
 const ORDER := ["sky", "ridge", "far", "midfar", "mid", "pole"]
 
 var data := {}
@@ -18,7 +20,8 @@ var to := "law"
 var way := 1                         # 1 往右开，-1 往左开
 var gone := 0.0                      # 车开了多远
 var past := 0.0                      # 同上，减掉往左开时多走的那截站台：隧道、换楼、变色照这个算
-var pos := 0.0                       # 车在哪：gone 带上方向
+var pos := 0.0                       # 画面左沿在哪：gone 带上方向，再加上车厢里镜头挪了多少
+var look := 0.0                      # 车厢里的镜头离停稳那一格挪了多少（0 = 和站台开场一格不差，往左是负的）
 var speed := 0.0                     # 0..1
 var mixing := 0.0
 var time := 0.0
@@ -38,6 +41,8 @@ func setup(a: String, b: String) -> void:
 	data = JSON.parse_string(FileAccess.get_file_as_string(DATA))
 	way = 1 if data.row.find(to) > data.row.find(from) else -1
 	data.merge(data["right" if way > 0 else "left"])
+	if way < 0:                                                 # 镜头最多往左偏 240，往左开时换楼要早一点，整屏才都在隧道里
+		data.swap -= 204.0
 	for i in ORDER.size():
 		var id: String = ORDER[i]
 		var node := Node2D.new()
@@ -102,7 +107,7 @@ func at(t: float) -> void:
 	time = t
 	gone = distance(t)
 	past = gone - data.late
-	pos = gone * way
+	pos = gone * way + look
 	speed = smoothstep(0.0, data.ta, t) * smoothstep(0.0, data.tb, data.total - t)
 	mixing = 0.0
 	for i in data.mix.size() - 1:
@@ -135,17 +140,17 @@ func at(t: float) -> void:
 	_rain.queue_redraw()
 
 
-## 屏幕附近最亮的四盏灯：[Vector3(屏幕 x, 多亮, 0) × 4, 颜色]。
+## 屏幕附近最亮的四盏灯：[Vector3(屏幕 x, 多亮, 染成哪一行) × 4, 最近那盏的颜色]。
 func lamps() -> Array:
 	var near: Array[Dictionary] = []
 	for l in _lamps:
 		var x: float = l.x - pos
 		if x > -160.0 and x < 640.0:
-			near.append({"x": x, "power": l.power, "tint": l.tint})
+			near.append({"x": x, "power": l.power, "tint": l.tint, "row": TINTS[l.stop]})
 	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return absf(a.x - 240.0) < absf(b.x - 240.0))
 	var out := PackedVector3Array()
 	for i in 4:
-		out.append(Vector3(near[i].x, near[i].power, 0.0) if i < near.size() else Vector3(-999, 0, 0))
+		out.append(Vector3(near[i].x, near[i].power, near[i].row) if i < near.size() else Vector3(-999, 0, 0))
 	return [out, near[0].tint if not near.is_empty() else Color.WHITE]
 
 
