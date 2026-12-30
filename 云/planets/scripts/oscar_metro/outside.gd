@@ -135,14 +135,19 @@ func distance(t: float) -> float:
 	return data.end if t >= data.total else motion(t).x
 
 
+## 慢的时候先不糊：照实算不到三格多，画面还是清楚的，再往上平平地追上去，十格以后照实算。不然字和细杆刚起步就散了。
+func ease_in(reach: float) -> float:
+	return reach * smoothstep(2.5, 10.0, reach)
+
+
 ## 一秒走 v 格的东西糊多长
 func smear(v: float) -> float:
-	return minf(CAP, v / SHUTTER)
+	return minf(CAP, ease_in(v / SHUTTER))
 
 
 ## 楼糊多长。照实算，最快时中楼也只有十来格，看着还是清楚的；所以越快越往上加，冲出隧道那会儿整座城是一道道横条，慢下来再看清。
 func city(id: String, rate: float) -> float:
-	return minf(CAP, fast * rate / SHUTTER * (1.0 + MORE.get(id, 0.0) * smoothstep(500.0, 2100.0, fast)))
+	return minf(CAP, ease_in(fast * rate / SHUTTER * (1.0 + MORE.get(id, 0.0) * smoothstep(500.0, 2100.0, fast))))
 
 
 ## 地标糊多长，只看车速。离站进站时慢，一直是清楚的；隔一站那趟冲过金融街，金楼从头到尾和近旁的楼一样拖成硬边横条。
@@ -216,6 +221,7 @@ func at(t: float) -> void:
 	var plane := _near.material as ShaderMaterial
 	var close := _closest()
 	plane.set_shader_parameter("stop", _pic("stop_" + stops[close]))
+	plane.set_shader_parameter("stop_soft", _pic("stop_" + stops[close] + "_soft"))
 	plane.set_shader_parameter("stop_x", data.halts[close] + data.stop_a - here)
 	var bore := Vector2(99999.0, 99999.0)
 	for b: Array in data.tunnels:
@@ -476,7 +482,7 @@ func _in_bore(x: float) -> bool:
 
 ## 信号灯：慢的时候是一粒圆灯，快了拖成一道彩线，两头细中间粗。x、y 是灯的左上角
 func _signal(x: float, y: float, id: String) -> void:
-	var reach := smear(fast) * (1.6 if fast > 200.0 else 1.0)
+	var reach := smear(fast) * (1.0 + 0.6 * smoothstep(150.0, 300.0, fast))
 	var far := floorf(reach / 2.0)
 	if x + far < -8.0 or x - far > 488.0:
 		return

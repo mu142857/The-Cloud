@@ -91,7 +91,7 @@ def box(a, L):
 def indexed(idx, lut, col, dens, L, shift, seed, grain=14., steps=False):
     """档位图：shift 列起铺满一屏。out.gdshader 同一套。lut：270×?×4；col：这层在颜色表第几格起。
     steps：路边和对面轨道，档位是一级级亮上去的，直接平均档位；楼的档位不是，平均颜色再挑同一行最近的那档。"""
-    H, W = idx.shape[:2]; n = int(np.ceil(max(L, 1))); k = int(L // 2) if L > 1 else 0; full = idx; idx = idx[:, (np.arange(-k, 480 - k + n - 1) + int(shift)) % W]; Y = np.arange(H)[:, None]; on = idx[..., 3] > 0; lv = (idx[..., 0] // 16).astype(int); win = (idx[..., 1] > 0) & (idx[..., 1] <= dens * 255) & on; pal = lut[:, col:col + 16, :3].astype(np.float32); hv = np.where(idx[..., 2] > 127, 0, 15)
+    H, W = idx.shape[:2]; n = int(np.ceil(max(L, 1))); k = int(L // 2) if L > 1 else 0; full = idx; idx = idx[:, (np.arange(-k, 480 - k + n - 1) + int(shift)) % W]; Y = np.arange(H)[:, None]; on = idx[..., 3] > 0; rod = on & (idx[..., 2] > 0) if steps and L > 1 else np.zeros_like(on); on = on & ~rod; lv = (idx[..., 0] // 16).astype(int); win = (idx[..., 1] > 0) & (idx[..., 1] <= dens * 255) & on; pal = lut[:, col:col + 16, :3].astype(np.float32); hv = np.where(idx[..., 2] > 127, 0, 15)
     if L <= 1: return np.dstack([pal[Y, np.where(win, hv, lv)], on * 255.])
     def mean(q):
         q = q.astype(np.float32)
@@ -99,21 +99,54 @@ def indexed(idx, lut, col, dens, L, shift, seed, grain=14., steps=False):
     if L > 32 and not steps:
         P, _, m, st = picks(L); X = np.arange(480) + int(shift); X0 = X - k - back(X, L, st) - int(shift) + k + 3; idx = full[:, (np.arange(-k - 3, 480 - k + n) + int(shift)) % W]; on = idx[..., 3] > 0; lv = (idx[..., 0] // 16).astype(int); win = (idx[..., 1] > 0) & (idx[..., 1] <= dens * 255) & on; hv = np.where(idx[..., 2] > 127, 0, 15)
         def mean(q): q = q.astype(np.float32); return sum(q[:, X0 + i] for i in P) / m
-    a, w = mean(on & ~win), mean(win); T = gate(L, np.arange(480) + int(shift), seed); tot = a + w; bar = np.where(T < .5, .5 - (.5 - T) * .348, T) if steps else T; lit = w > bar * np.maximum(tot, 1e-6)
+    a, w = mean(on & ~win), mean(win); T = gate(L, np.arange(480) + int(shift), seed); tot = a + w; free = 1 - mean(rod) if steps else 1.; bar = np.where(T < .5, .5 - (.5 - T) * .348, T) if steps else T; lit = w > bar * np.maximum(tot, 1e-6)
     if steps: q = pal[Y, np.where(lit, 15, np.clip(np.floor(mean(lv * (on & ~win)) / np.maximum(a, 1e-6) + (T - .5) * grain + .5), 1, 14).astype(int))]
     else:
         avg = np.where(lit[..., None], mean(pal[Y, hv] * win[..., None]) / np.maximum(w, 1e-6)[..., None], mean(pal[Y, lv] * (on & ~win)[..., None]) / np.maximum(a, 1e-6)[..., None]) + ((T - .5) * grain)[..., None]
         q = pal[Y, np.argmin(np.stack([((avg - pal[:, None, i]) ** 2).sum(-1) for i in range(16)]), 0)]
-    return np.dstack([q, (tot > bar) * 255.])                             # 电杆这种细东西，糊到只剩三成就整根没了，不留一摞悬空的短横。门槛是按比例挤到三成以上，不是一刀切：一刀切会有好多行在同一列一起断，成一条竖边
+    seen = (tot > bar * free) & (tot > 1e-6)
+    if steps: me = full[:, (np.arange(480) + int(shift)) % W]; stay = (me[..., 3] > 0) & (me[..., 2] // 16 > int(L * .29)); q = np.where(stay[..., None], pal[Y, me[..., 0] // 16], q); seen |= stay      # 杆子：不糊，越快越细，收到没有为止，不会断成一摞悬空的短横
+    return np.dstack([q, seen * 255.])                                    # 门槛是按比例挤到三成以上，不是一刀切：一刀切会有好多行在同一列一起断，成一条竖边
 
 
-def nearest(w, L, wx, seed, grain=0.):
+def nearest(w, L, wx, seed, grain=0., rough=1.):
     """彩色图：平均完，从自己糊进去的那几格里挑颜色最近的一格，所以不会冒出图里没有的颜色。near.gdshader、mark.gdshader。
     grain：一条条深浅差多少。地标的窗和柱子上下对得很齐，不加这个，换颜色的地方也会上下对齐，成了竖纹"""
     k = int(L // 2); H, W = w.shape[:2]; n = int(np.ceil(L)); P = range(n); part = [1.0] * (n - 1) + [L - n + 1]; pad = np.zeros((H, 100, 4), np.float32); w = np.concatenate([pad, w, pad], 1); X0 = np.arange(W) + 100 - k; at_ = lambda i: w[:, X0 + i]
     T = gate(L, wx, seed, H); s = sum(at_(i) * e for i, e in zip(P, part)) / L; a = s[..., 3] / 255; c = s[..., :3] / np.maximum(a, 1e-6)[..., None] + ((T - .5) * grain)[..., None]; best = np.full((H, W), 1e9, np.float32); o = np.zeros((H, W, 3), np.float32)
     for i in P: q = at_(i); d = ((q[..., :3] - c) ** 2).sum(-1) + (q[..., 3] < 1) * 1e8; m = d < best; best[m] = d[m]; o[m] = q[..., :3][m]
-    return np.dstack([o, (a > T) * 255.])
+    return np.dstack([o, (a > .5 + (T - .5) * rough) * 255.])
+
+
+INKCUT = 24.0                                                          # 站台糊到这么长以后，细竖笔不再单独算
+
+
+def strokes(a, W=2, D=26):
+    """站台图拆成两张：没有细竖笔的底子，和单独的细竖笔。一两格宽、和左右都不一样的才算。
+    直接糊的话，每格挑最接近平均色的那个，细竖笔总是少数，会整根被底色吃掉，横笔却留着：4 成了倒过来的 T。
+    细竖笔的 alpha：255 是字，拖成横条；128 是杆子、窗棂、框边、人身上的高光，只宽一点点"""
+    on = a[..., 3] > 0; c = np.where(on[..., None], a[..., :3].astype(int), -400); far = lambda k: np.abs(c - np.roll(c, k, 1)).max(-1) > D; m = np.zeros(on.shape, bool)
+    for w in range(1, W + 1):
+        for l in range(1, w + 1): m |= far(l) & far(l - w - 1)
+    m &= on; H, w = on.shape; X = np.arange(w); Y = np.arange(H)[:, None]; P = np.maximum.accumulate(np.where(~m, X, -1), 1); Q = np.minimum.accumulate(np.where(~m, X, 9999)[:, ::-1], 1)[:, ::-1]
+    dl = np.where(P < 0, 9999, X - P); dr = np.where(Q >= w, 9999, Q - X); one, two = (a[Y, np.where(k, P, Q).clip(0, w - 1)] for k in (dl <= dr, dl > dr)); fill = np.where(((one[..., 3] == 0) & (two[..., 3] > 0) & (np.maximum(dl, dr) <= 2))[..., None], two, one)      # 墙边上的细边：底子算墙的，不算窗洞的
+    k = m & (np.abs(np.where(fill[..., 3:] > 0, fill[..., :3].astype(int), -400) - c).max(-1) > D // 2 + 4); base = a.copy(); base[k] = fill[k]; base[base[..., 3] == 0] = 0
+    e = k.copy()
+    for q in (1, 2, 3): e |= np.any([np.roll(k, i, 0) for i in range(1, q + 1)], 0) & np.any([np.roll(k, i - q - 1, 0) for i in range(1, q + 1)], 0)      # 被横档隔开三行以内的接上
+    def run(e):
+        n = np.zeros((H + 1, w + 2), int)
+        for y in range(H): n[y + 1, 1:-1] = np.where(e[y], 1 + np.maximum(np.maximum(n[y, :-2], n[y, 2:]), n[y, 1:-1]), 0)
+        return n[1:, 1:-1]
+    ink = np.zeros_like(a); ink[k] = a[k]; flat = (one[..., 3] > 0) & (two[..., 3] > 0) & (np.abs(one[..., :3].astype(int) - two[..., :3]).max(-1) <= D)
+    ink[k & (~flat | (run(e) + run(e[::-1])[::-1] - 1 >= 16)), 3] = 128; return base, ink      # 两边底色一样、又不长的才是字；人身上的一道高光两边不一样，拖长了会成一顶白帽子
+
+
+def drag(ink, L, wx, seed):
+    """细竖笔往两边拖：字按行拖得长短不一，杆子只宽一点点。糊到 14 格以后一行行让给底子，24 格时全没了。near.gdshader"""
+    H, W = ink.shape[:2]; r = (gate(31., wx, seed, H) - .5) / .92 + .5; X = np.arange(W); Y = np.arange(H)[:, None]; o = np.zeros((H, W, 4), np.float32); keep = r >= ss(14, INKCUT, L)
+    for v, wide in ((128, 1 + (L - 1) * .22), (255, 1 + (L - 1) * (1 + (r - .5) * ss(2, 6, L)))):
+        on = np.abs(ink[..., 3] - v) < 9; P = np.maximum.accumulate(np.where(on, X, -999), 1); Q = np.minimum.accumulate(np.where(on, X, 9999)[:, ::-1], 1)[:, ::-1]; p = np.where(X - P <= np.floor(wide / 2), X - P, 9999); q = np.where(Q - X <= np.floor((wide - 1) / 2), Q - X, 9999); near = np.where(p <= q, P, Q); hit = (np.minimum(p, q) < 9999) & keep; o[hit] = ink[Y, near.clip(0, W - 1)][hit]; o[hit, 3] = 255
+    return o
 
 
 # ================================================================ 离窗最近的两层：路边（和站台一样快）、对面轨道（慢一半）
@@ -125,16 +158,19 @@ SIGNALS = [[1112, 71, "g"], [1112, 81, "r"]]                          # 路边�
 
 class Lv:
     """档位画布：1 最暗 14 最亮，横着接得上"""
-    def __init__(s, w): s.w = w; s.a = np.zeros((270, w), int); s.on = np.zeros((270, w), bool); s.hot = np.zeros((270, w), bool); s.Y, s.X = np.mgrid[:270, :w]
+    def __init__(s, w): s.w = w; s.a = np.zeros((270, w), int); s.on = np.zeros((270, w), bool); s.hot = np.zeros((270, w), bool); s.rod = np.zeros((270, w), int); s.Y, s.X = np.mgrid[:270, :w]
     def r(s, x, y, w, h, v):
-        c = np.arange(x, x + w) % s.w; y0, y1 = max(0, y), min(270, y + h); s.a[y0:y1, c] = v; s.on[y0:y1, c] = True
+        c = np.arange(x, x + w) % s.w; y0, y1 = max(0, y), min(270, y + h); s.a[y0:y1, c] = v; s.on[y0:y1, c] = True; s.rod[y0:y1, c] = 0
+    def pole(s, x, y, w, h):
+        """把这一块标成杆子：不参加糊，车越快它越细。存的是收掉几格以后这一列才没有（从两边往中间收）"""
+        for i in range(w): c = (x + i) % s.w; s.rod[y:y + h, c] = np.where(s.on[y:y + h, c], min(2 * i + 1, 2 * (w - 1 - i)) + 1, 0)
     def up(s, x, y, w, h, d):
         c = np.arange(x, x + w) % s.w; q = s.a[y:y + h, c]; s.a[y:y + h, c] = np.where(s.on[y:y + h, c], np.clip(q + d, 1, 14), q)
     def rope(s, x0, x1, y0, y1, sag, v):
         last = None
         for x in range(x0, x1 + 1):
             t = (x - x0) / (x1 - x0); q = round(y0 + (y1 - y0) * t + 4 * sag * t * (1 - t)); a = q if last is None else min(q, last); b = q if last is None else max(q, last); s.r(x, a + (last is not None and q > last), 1, max(1, b - a), v); last = q
-    def png(s): o = np.zeros((270, s.w, 4), np.uint8); o[..., 0] = s.a * 16 + 8; o[..., 1] = s.hot; o[..., 3] = 255; o[~s.on] = 0; return o
+    def png(s): o = np.zeros((270, s.w, 4), np.uint8); o[..., 0] = s.a * 16 + 8; o[..., 1] = s.hot; o[..., 2] = s.rod * 16; o[..., 3] = 255; o[~s.on] = 0; return o
 
 
 def plates(p, x, y, w, h, seed, base, face=0):
@@ -190,9 +226,9 @@ def lane():
     r = np.random.default_rng(31)
     for i, x in enumerate(range(322, 612, 9)):
         if i in (17, 18): continue
-        p.r(x, 114, 2, 33, 6); p.r(x, 114, 1, 33, 8); p.r(x, 111, 1, 3, 9); p.r(x - 1, 113, 3, 1, 8)
-    [p.r(476 + (j > 9) + (j > 17) + (j > 24), 120 + j, 2, 1, 7) for j in range(27)]
-    for x in (316, 412, 508, 604): p.r(x, 110, 6, 37, 7); p.r(x, 110, 1, 37, 10); p.r(x + 5, 110, 1, 37, 4); p.r(x - 1, 107, 8, 3, 9); p.r(x - 1, 107, 8, 1, 12)
+        p.r(x, 114, 2, 33, 6); p.r(x, 114, 1, 33, 8); p.r(x, 111, 1, 3, 9); p.r(x - 1, 113, 3, 1, 8); p.pole(x, 111, 2, 7); p.pole(x, 120, 2, 19); p.pole(x, 141, 2, 5)
+    [(p.r(476 + (j > 9) + (j > 17) + (j > 24), 120 + j, 2, 1, 7), p.pole(476 + (j > 9) + (j > 17) + (j > 24), 120 + j, 2, 1)) for j in range(26) if j not in (19, 20)]
+    for x in (316, 412, 508, 604): p.r(x, 110, 6, 37, 7); p.r(x, 110, 1, 37, 10); p.r(x + 5, 110, 1, 37, 4); p.r(x - 1, 107, 8, 3, 9); p.r(x - 1, 107, 8, 1, 12); p.pole(x - 1, 107, 8, 3); p.pole(x, 110, 6, 8); p.pole(x, 120, 6, 19); p.pole(x, 141, 6, 5)
     # 板墙：旧波纹铁皮，每张宽窄不一，有一张翘了角
     x = 1534
     for i, w in enumerate((31, 24, 36, 28, 22, 33, 30)):
@@ -213,7 +249,8 @@ def lane():
     # 信号柱：站在缺口里，后头是城。两只灯罩朝着来车，帽檐挑出去；红绿两粒由脚本点亮，快了拖成彩线
     x = 1110; p.r(x, 62, 5, 95, 7); p.r(x, 62, 1, 95, 11); p.r(x + 4, 62, 1, 95, 4); p.r(x - 4, 150, 13, 4, 6); p.r(x - 4, 150, 13, 1, 10); p.r(x - 4, 64, 13, 26, 4); p.r(x - 4, 64, 13, 1, 9); p.r(x - 4, 64, 1, 26, 8)
     for y in (69, 79): p.r(x - 1, y, 7, 7, 2); p.r(x - 3, y - 2, 11, 2, 8); p.r(x - 3, y - 2, 11, 1, 11)
-    for y in range(96, 148, 8): p.r(x + 5, y, 6, 1, 6); p.r(x + 11, y - 1, 1, 9, 6)
+    for y in range(96, 148, 8): p.r(x + 5, y, 6, 1, 6); p.r(x + 11, y - 1, 1, 9, 6); p.pole(x + 11, y - 1, 1, 9)
+    p.pole(x, 90, 5, 60)
     # 接触网的杆，480 一根；两根线一直连着
     for k in range(4):
         X = 90 + 480 * k + (0, -34, -28, 16)[k]; N = 90 + 480 * (k + 1) + (-34, -28, 16, 0)[k]
@@ -221,7 +258,7 @@ def lane():
         p.r(X - 3, 52, 6, 218, 4); p.r(X - 3, 52, 1, 218, 8); p.r(X + 2, 52, 1, 218, 2); p.r(X - 26, 72, 52, 3, 5); p.r(X - 26, 72, 52, 1, 9); p.r(X - 26, 94, 52, 2, 5); p.r(X - 26, 94, 52, 1, 8)
         for i in range(20): p.r(X - 23 + i, 94 - i, 2, 1, 5); p.r(X + 21 - i, 94 - i, 2, 1, 5)
         for x in (X - 24, X + 22): p.r(x, 75, 3, 5, 9); p.r(x, 96, 3, 2, 9)
-        rr = np.random.default_rng(k); [p.r(X - 3, int(y), int(rr.integers(3, 7)), 1, 7) for y in np.cumsum(rr.integers(11, 23, 9)) + 56]
+        rr = np.random.default_rng(k); [p.r(X - 3, int(y), int(rr.integers(3, 7)), 1, 7) for y in np.cumsum(rr.integers(11, 23, 9)) + 56]; [p.pole(X - 3, y, 6, h) for y, h in ((52, 20), (75, 19), (96, 174))]
     return p.png()
 
 
@@ -235,7 +272,7 @@ def deck():
     p.r(0, 128, DECK, 2, 9); p.r(0, 128, DECK, 1, 12); p.r(0, 130, DECK, 1, 4); p.r(0, 131, DECK, 1, 5)
     for i, x in enumerate((38, 93, 162, 214, 290, 341, 402, 471, 525, 598, 650, 719, 781, 836, 905, 962, 1030, 1084, 1150, 1217, 1262, 1330, 1391)): p.r(x, 139, 3, 16, 8); p.r(x, 139, 1, 16, 9); p.r(x + 3, 139, 2, 16, 4)
     for x in (120, 430, 742, 1066, 1372): p.r(x, 158, 26, 112, 6); p.r(x, 158, 3, 112, 8); p.r(x + 21, 158, 5, 112, 4); p.r(x - 5, 158, 36, 5, 7); p.r(x - 5, 158, 36, 1, 10); p.r(x - 3, 163, 32, 2, 3)
-    for x in (262, 820, 1180): p.r(x, 100, 3, 29, 6); p.r(x, 100, 1, 29, 9); p.r(x - 9, 104, 21, 2, 6); p.r(x - 9, 104, 21, 1, 9); [p.r(x + a, 101, 2, 3, 8) for a in (-8, 9)]
+    for x in (262, 820, 1180): p.r(x, 100, 3, 29, 6); p.r(x, 100, 1, 29, 9); p.r(x - 9, 104, 21, 2, 6); p.r(x - 9, 104, 21, 1, 9); [p.r(x + a, 101, 2, 3, 8) for a in (-8, 9)]; p.pole(x, 100, 3, 4); p.pole(x, 106, 3, 22)
     x = 560; p.r(x, 108, 40, 20, 7); p.r(x, 108, 40, 1, 11); p.r(x, 105, 42, 3, 6); p.r(x - 1, 105, 43, 1, 10); p.r(x + 37, 109, 3, 19, 4); p.r(x + 6, 113, 11, 8, 3); p.r(x + 24, 113, 8, 15, 4); p.r(x + 7, 114, 9, 6, 12); p.hot[114:120, x + 7:x + 16] = True      # 道班房，亮着一扇窗
     return p.png()
 
@@ -267,8 +304,8 @@ def snap():
 
 
 def eight(a):
-    """路边、对面轨道每 8 列先平均好：R 档位 ×17，G 亮着的窗占多少，B 盖住多少。糊得长也只要取二十来次"""
-    on = a[..., 3] > 0; hot = on & (a[..., 1] > 0); q = np.dstack([(a[..., 0] // 16) * (on & ~hot) * 17., hot * 255., on * 255.]); c = np.cumsum(np.concatenate([np.zeros_like(q[:, :1]), q, q[:, :8]], 1), 1); o = np.full(a.shape, 255, np.uint8); o[..., :3] = np.round((c[:, 8:8 + a.shape[1]] - c[:, :a.shape[1]]) / 8); return o
+    """路边、对面轨道每 8 列先平均好：R 档位 ×17，G 亮着的窗占多少，B 盖住多少，A 杆子占多少（255 没有，127 全是）。糊得长也只要取二十来次"""
+    rod = a[..., 2] > 0; on = (a[..., 3] > 0) & ~rod; hot = on & (a[..., 1] > 0); q = np.dstack([(a[..., 0] // 16) * (on & ~hot) * 17., hot * 255., on * 255., 255. - rod * 128.]); c = np.cumsum(np.concatenate([np.zeros_like(q[:, :1]), q, q[:, :8]], 1), 1); o = np.zeros(a.shape, np.uint8); o[...] = np.round((c[:, 8:8 + a.shape[1]] - c[:, :a.shape[1]]) / 8); return o
 
 
 def lit_part(tun):
@@ -288,11 +325,14 @@ def dice(i, k): return np.modf(np.modf(np.sin(i * 12.9898 + k * 78.233) * 43758.
 def lerp(a, b, t): return a + (b - a) * t
 
 
-def smear(v): return min(CAP, v / SHUTTER)
+def easy(L):
+    """慢的时候先不糊：照实算不到三格多，画面还是清楚的，再往上平平地追上去，十格以后照实算。不然字和细杆刚起步就散了"""
+    return L * ss(2.5, 10, L)
+def smear(v): return min(CAP, easy(v / SHUTTER))
 MORE = dict(far=4.4, midfar=3.0, mid=3.4)
 def city(v, ly, r):
     """楼那几层糊多长。照实算，最快时中楼也只有十来格，看着还是清楚的；所以越快越往上加，冲出隧道那会儿整座城是一道道横条，慢下来再看清。楼脊和天不加"""
-    return min(CAP, v * r / SHUTTER * (1 + MORE.get(ly, 0) * ss(500, 2100, v)))
+    return min(CAP, easy(v * r / SHUTTER * (1 + MORE.get(ly, 0) * ss(500, 2100, v))))
 def mark(v, rate):
     """地标糊多长，只看车速。离站进站时慢，一直是清楚的；隔一站那趟冲过金融街，金楼从头到尾和近旁的楼一样拖成硬边横条"""
     return min(CAP, v * rate / SHUTTER * (1 + MARK * ss(600, 1500, v))) * ss(600, 900, v)
@@ -327,10 +367,10 @@ def pic(n):
 
 def near_plane(s, ip, L, Lt):
     """站台、隧道、洞口在同一个平面上，当成一张长图来糊。返回颜色和盖住没有"""
-    pad = 250; X = np.arange(-pad, 480 + pad) + ip; o = np.zeros((270, len(X), 5), np.float32); tun = np.zeros(len(X), bool)
+    pad = 250; X = np.arange(-pad, 480 + pad) + ip; o = np.zeros((270, len(X), 5), np.float32); ink = np.zeros((270, len(X), 4), np.float32); fine = 1 < L <= INKCUT; tun = np.zeros(len(X), bool)
     for n, h in zip(s["stops"], s["S"]["halts"]):
         q = X - (h - 420); m = (q >= 0) & (q < 960)
-        if m.any(): a = pic("stop_" + n)[:, q[m]]; on = a[..., 3:] > 0; o[:, m, :3] = a[..., :3] * on; o[:, m, 3:4] = on; stop = n
+        if m.any(): a = _c.setdefault("fine" + n, strokes(pic("stop_" + n))) if fine else None; ink[:, m] = a[1][:, q[m]] if fine else 0; a = (a[0] if fine else pic("stop_" + n))[:, q[m]]; on = a[..., 3:] > 0; o[:, m, :3] = a[..., :3] * on; o[:, m, 3:4] = on; stop = n
     for a, b in s["S"]["tunnels"]:
         m = (X >= a) & (X < b); q = pic("tunnel")[:, (X[m] - a) % 480]; o[:, m, :3] = q[..., :3]; o[:, m, 3] = 1; o[:, m, 4] = _c.setdefault("lit", lit_part(pic("tunnel")))[:, (X[m] - a) % 480]; tun |= (X >= a - 72) & (X < b + 72)
         for m, q in (((X >= a - 72) & (X < a), X - a + 72), ((X >= b) & (X < b + 72), b + 71 - X)):
@@ -345,13 +385,14 @@ def near_plane(s, ip, L, Lt):
     if tv.any():
         g = np.clip((c + ((T - .5) * 26)[..., None] * (tv[None] & (Lt > 60))[..., None]) // 16, 0, 15).astype(int); q = _c.setdefault("snap", snap())[g[..., 1], g[..., 2] * 16 + g[..., 0], :3].astype(float); same = np.abs(c - mid).max(-1) < 1.5; q = np.where(same[..., None], mid, q)
     if not tv.all():
-        z = nearest(np.dstack([o[..., :3], o[..., 3] * 255]).astype(np.float32)[:, pad - 60:pad + 540], L, X[pad - 60:pad + 540], 6)[:, 60:540] if L > 1 else np.dstack([mid, o[:, view, 3] * 255])
+        z = nearest(np.dstack([o[..., :3], o[..., 3] * 255]).astype(np.float32)[:, pad - 60:pad + 540], L, X[pad - 60:pad + 540], 6, 0, ss(14, INKCUT, L))[:, 60:540] if L > 1 else np.dstack([mid, o[:, view, 3] * 255])
+        if fine: k = drag(ink, L, X, 6)[:, view]; z = np.where((k[..., 3:] > 0) & ~tv[None, :, None], k, z)
         if not tv.any(): return z
         q = np.where(tv[None, :, None], q, z[..., :3])
     lam = f[..., 4] * min(9.5, 1 + max(0, Lt - 14) * .055) + (T - .5) * .25                        # 灯：糊开以后还亮着，连成一条
     if Lt > 1:
         for lo, col in LINE: m = tv[None] & (lam > lo) & (f[..., 4] > 0) & ~same; q[m] = col
-    return np.dstack([q, (f[..., 3] > T) * 255.])
+    return np.dstack([q, np.where(tv[None], f[..., 3] > T, z[..., 3] > 0) * 255.] if not tv.all() else [q, (f[..., 3] > T) * 255.])
 LINE = [(.16, (150, 92, 48)), (.34, (206, 138, 70)), (.52, (242, 190, 112)), (.72, (255, 226, 164))]
 
 
@@ -425,7 +466,7 @@ def signals(o, s, ip, hp, hide, v):
     """信号灯：慢的时候是一粒圆灯，快了拖成一道彩线，两头细中间粗"""
     if hide is None: P = [(a + 300 + 1130 * k, y, c) for a, b in s["S"]["tunnels"] for k in range(int((ip - 400 - a) // 1130), int((ip + 900 - a) // 1130) + 1) if 0 <= k and a + 300 + 1130 * k < b - 40 for y, c in (((118, "g"),) if k % 3 else ((118, "r"),))]
     else: P = [(x + LANE * k, y, c) for x, y, c in SIGNALS for k in range((ip - 400) // LANE, (ip + 900) // LANE + 1)]; P = [q for q in P if not any(x0 <= q[0] < x1 for x0, x1 in hide)]
-    L = smear(v) * 1.6 if v > 200 else smear(v)
+    L = smear(v) * (1 + .6 * ss(150, 300, v))
     for i, (x, y, c) in enumerate(P):
         x -= ip; y += hp; far = int(L // 2); bar = lambda e, y0, h, col: o.__setitem__((slice(y0, y0 + h), slice(max(0, x - far + e), max(0, min(480, x + far + 5 - e)))), col)
         if x + far < -8 or x - far > 488: continue
@@ -449,5 +490,5 @@ def bake(d):
     """往 ride.json 那份字典里加路程，画好路边两层和隧道的快图。站台、楼、隧道原来的图一张都不改"""
     r = routes(); n = r["next"]; d.update(total=n["total"], end=n["end"], speed=n["top"], calm=n["calm"], dark=n["dark"][0], routes=r, deckrate=DECKRATE, signals=SIGNALS)
     save = lambda a, k: Image.fromarray(a).save(OUT / (k + ".png")); a, b = lane(), deck()
-    save(a, "lane"); save(eight(a), "lane_soft"); save(b, "deck"); save(eight(b), "deck_soft"); save(soft(pic("tunnel")), "tunnel_soft"); save(snap(), "tunnel_snap"); [save(lane_lut(k), "lut_lane_" + k) for k in d["row"]]
+    save(a, "lane"); save(eight(a), "lane_soft"); save(b, "deck"); save(eight(b), "deck_soft"); save(soft(pic("tunnel")), "tunnel_soft"); save(snap(), "tunnel_snap"); [save(np.concatenate(strokes(pic("stop_" + k))), "stop_" + k + "_soft") for k in d["row"]]; [save(lane_lut(k), "lut_lane_" + k) for k in d["row"]]
     return d

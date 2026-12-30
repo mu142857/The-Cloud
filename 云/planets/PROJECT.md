@@ -73,6 +73,7 @@
 - 验证：两个 shader 套壳当 C++ 编过，和离线版逐格比，轮廓几乎一样，颜色差在四舍五入；六个方向开车前和停稳都是 0 格不同。`gt_headless.sh` 无窗口跑过六个方向，脚本没报错。别的会话在游戏里坐过两趟，没报错。没听声音，没测手机。
 - 站台定稿后重出了 `stop_central.png`、`stop_visit.png`（只跑 `mall.platform` 和 `brick.platform`，城市和颜色表没动）。对位检查：`python -B tools/oscar_metro_trip_sheet.py 对位`。
 - 实拍后改了金楼和站牌字的软边：新 `scripts/oscar_metro/mark.gdshader`（算法同 `oscar_metro_fast.py` 的 `nearest()`）。站牌的字先写进一张 `SubViewport` 小图再糊。远楼 `MORE` 从 1.4 改 4.4。脚本无窗口跑过；这一版还没开窗口看过。逐帧拼图：`python -B tools/oscar_metro_trip_sheet.py 冲站`。
+- 实拍后改了行情板数字缺竖笔：刚起步先不糊（`ease_in()`），站台的细竖笔单独存成 `art/oscar/metro/stop_<站>_soft.png`、单独拖，路边的铁栅和电杆不糊只变细。站台图换了要重跑 `python -B tools/oscar_metro_art.py ride` 再导入。停稳对位 0 格，脚本无窗口跑过，画面没开窗口看过。
 - 整趟离线看：`python -B tools/oscar_metro_trip.py 片 central law 输出.mp4`；量频闪：`tools/oscar_metro_flicker.py`。
 
 ### 2026-12-30 · Claude · 奥斯卡星折跃站的接头和拼缝（只改了画图脚本和定调图，没进游戏）

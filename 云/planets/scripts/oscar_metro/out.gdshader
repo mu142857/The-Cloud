@@ -60,10 +60,12 @@ void fragment() {
 		float on = 0.0;
 		float win = 0.0;
 		float rise = 0.0;
+		float rod = 0.0;                                      // 杆子占几格：不算进来，也不占分母
 		if (steps) {
 			for (int j = 0; j < 14 && i + 8 < n; j++) {
 				if (!gone(sx + float(i - k) + 3.5)) {
-					vec3 e = texelFetch(eight, ivec2((p.x - k + i + w) % w, p.y), 0).rgb;
+					vec4 e = texelFetch(eight, ivec2((p.x - k + i + w) % w, p.y), 0);
+					rod += (1.0 - e.a) * 255.0 / 128.0 * 8.0;
 					rise += e.r * 120.0;                      // 255 / 17 × 8 列
 					win += e.g * 8.0;
 					on += (e.b - e.g) * 8.0;
@@ -84,7 +86,9 @@ void fragment() {
 			vec4 q = texelFetch(TEXTURE, ivec2((p.x - k + i + w) % w, p.y), 0);
 			if (q.a > 0.5 && !gone(sx + float(i - k))) {
 				int level = int(floor(q.r * 255.0 / 16.0));
-				if (q.g > 0.002 && q.g <= lit) {
+				if (steps && q.b > 0.03) {
+					rod += part;
+				} else if (q.g > 0.002 && q.g <= lit) {
 					win += part;
 					if (!steps) {
 						hot += ink(q.b > 0.5 ? 0 : 15, p.y) * part;
@@ -101,8 +105,8 @@ void fragment() {
 			i += hop;
 		}
 		float bar = gate(reach, origin + sx, p.y, salt);
-		float least = steps && bar < 0.5 ? 0.5 - (0.5 - bar) * 0.348 : bar;      // 电杆这种细东西，糊到只剩三成就整根没了，不留一摞悬空的短横。按比例挤上去，不一刀切，不然好多行在同一列一起断，成一条竖边
-		here = on + win > least * count;
+		float least = steps && bar < 0.5 ? 0.5 - (0.5 - bar) * 0.348 : bar;      // 糊到只剩三成就没了。按比例挤上去，不一刀切，不然好多行在同一列一起断，成一条竖边
+		here = on + win > least * (count - rod) && on + win > 0.001;
 		if (here) {
 			bool shine = win > least * (on + win);
 			if (steps) {
@@ -119,6 +123,11 @@ void fragment() {
 					}
 				}
 			}
+		}
+		// 铁栅、电杆：不糊，越快越细，从两边往中间收到没有，不会断成一摞悬空的短横
+		if (steps && t.a > 0.5 && !gone(sx) && int(floor(t.b * 255.0 / 16.0)) > int(floor(reach * 0.29))) {
+			here = true;
+			c = ink(int(floor(t.r * 255.0 / 16.0)), p.y);
 		}
 	}
 	COLOR = vec4(c, here ? 1.0 : 0.0);

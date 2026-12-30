@@ -1,10 +1,12 @@
 shader_type canvas_item;
 // 站台、隧道、洞口：在同一个平面上，一张铺满屏幕的方块一起画，这样横着糊开时接头处不漏。
 // 站台：平均完，从糊进来的那几格里挑颜色最近的一格。隧道：先平均好的 tunnel_soft 每 16 列取一次，再查 tunnel_snap 归到原来的颜色。都不会冒出图里没有的灰。
+// 站台上一两格宽的竖笔（字、窗棂、灯线）单独存在 stop_soft 里，不参加挑颜色，不然总被底色吃掉：字按行往两边拖成横条，杆子只宽一点点。糊到 24 格以后不再单独算。
 // 隧道灯另算：灯亮，在眼睛里留得久，glow 比 reach 长得多，最快时正好三盏一轮，连成一条不闪的亮线。算法和 tools/oscar_metro_fast.py 的 near_plane() 一样。
 render_mode unshaded;
 #include "res://planets/scripts/oscar_metro/smear.gdshaderinc"
 uniform sampler2D stop : filter_nearest;
+uniform sampler2D stop_soft : filter_nearest;  // 上半张：去掉细竖笔的底子；下半张：细竖笔，alpha 255 是字，128 是杆子
 uniform sampler2D tunnel : filter_nearest;
 uniform sampler2D tunnel_soft : filter_nearest;
 uniform sampler2D tunnel_snap : filter_nearest;
@@ -29,7 +31,7 @@ float bulb(int x, int y, vec3 c) {
 }
 
 // 平面上的一格。a：颜色和有没有；lamp：是不是灯
-vec4 plane(float x, int y, out float lamp) {
+vec4 plane(float x, int y, bool fine, out float lamp) {
 	lamp = 0.0;
 	vec4 c = vec4(0.0);
 	if (x >= bore.x && x < bore.y) {
@@ -41,17 +43,56 @@ vec4 plane(float x, int y, out float lamp) {
 	} else if (x >= bore.y && x < bore.y + 72.0) {
 		c = texelFetch(mouth, ivec2(71 - int(x - bore.y), y), 0);
 	} else if (x >= stop_x && x < stop_x + 960.0) {
-		c = texelFetch(stop, ivec2(int(x - stop_x), y), 0);
+		if (fine) {
+			c = texelFetch(stop_soft, ivec2(int(x - stop_x), y), 0);
+		} else {
+			c = texelFetch(stop, ivec2(int(x - stop_x), y), 0);
+		}
 	}
 	return c.a > 0.5 ? vec4(c.rgb, 1.0) : vec4(0.0);
+}
+
+// 这一格有没有被哪一笔拖到。先找最近的字，没有再找杆子
+vec4 stroke(float x, int y) {
+	vec4 found = vec4(0.0);
+	float r = (gate(31.0, origin + x, y, 6) - 0.5) / 0.92 + 0.5;
+	if (r < smoothstep(14.0, 24.0, reach)) {
+		return found;
+	}
+	float word = 1.0 + (reach - 1.0) * (1.0 + (r - 0.5) * smoothstep(2.0, 6.0, reach));
+	float rod = 1.0 + (reach - 1.0) * 0.22;
+	for (int d = 0; d < 19; d++) {
+		if (float(d) > floor(max(word, rod) / 2.0)) {
+			break;
+		}
+		for (int side = 0; side < 2; side++) {
+			float q = x - stop_x + (side == 0 ? -float(d) : float(d));
+			if (q < 0.0 || q >= 960.0) {
+				continue;
+			}
+			vec4 c = texelFetch(stop_soft, ivec2(int(q), y + 270), 0);
+			bool letter = c.a > 0.9;
+			if (c.a < 0.3 || (!letter && found.a > 0.5)) {
+				continue;
+			}
+			if (float(d) <= floor(((letter ? word : rod) - float(side)) / 2.0)) {
+				found = vec4(c.rgb, 1.0);
+				if (letter) {
+					return found;
+				}
+			}
+		}
+	}
+	return found;
 }
 
 void fragment() {
 	float x = floor(at.x + 0.001);
 	int y = int(floor(at.y + 0.001));
 	float lamp;
-	vec4 mid = plane(x, y, lamp);
 	bool deep = x >= bore.x - 72.0 && x < bore.y + 72.0;
+	bool fine = !deep && reach > 1.0 && reach <= 24.0;
+	vec4 mid = plane(x, y, false, lamp);
 	float L = deep ? glow : reach;
 	vec4 o = mid;
 	if (L > 1.0) {
@@ -70,7 +111,7 @@ void fragment() {
 					shine += texelFetch(tunnel_soft, ivec2(c, y + 270), 0).r * 16.0;
 				} else {                                      // 洞口附近，四格取一次就够
 					for (int m = 0; m < 4; m++) {
-						sum += plane(q + float(m) * 4.0 + 1.0, y, one) * 4.0;
+						sum += plane(q + float(m) * 4.0 + 1.0, y, false, one) * 4.0;
 						shine += one * 4.0;
 					}
 				}
@@ -79,11 +120,14 @@ void fragment() {
 		}
 		for (int j = 0; j < 100 && i < n; j++) {
 			float part = i == n - 1 ? L - float(n - 1) : 1.0;
-			sum += plane(x + float(i - k), y, one) * part;
+			sum += plane(x + float(i - k), y, fine, one) * part;
 			shine += one * part;
 			i++;
 		}
 		float bar = gate(deep ? glow : reach, origin + x, y, 6);
+		if (!deep) {
+			bar = 0.5 + (bar - 0.5) * smoothstep(14.0, 24.0, reach);      // 细竖笔还在时墙边是齐的，不然两头碰不上，漏出一列小孔
+		}
 		o.a = sum.a > bar * L ? 1.0 : 0.0;
 		vec3 mean = sum.rgb / max(sum.a, 0.0001);
 		if (o.a < 0.5) {
@@ -112,13 +156,19 @@ void fragment() {
 		} else {
 			float best = 9.0;
 			for (int j = 0; j < 100 && j < n; j++) {
-				vec4 q = plane(x + float(j - k), y, one);
+				vec4 q = plane(x + float(j - k), y, fine, one);
 				float d = dot(q.rgb - mean, q.rgb - mean) + (1.0 - q.a) * 8.0;
 				if (d < best) {
 					best = d;
 					o.rgb = q.rgb;
 				}
 			}
+		}
+	}
+	if (fine) {
+		vec4 s = stroke(x, y);
+		if (s.a > 0.5) {
+			o = s;
 		}
 	}
 	COLOR = o;
