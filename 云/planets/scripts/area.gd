@@ -528,6 +528,17 @@ func _find_crossings() -> void:
 					_crossings.get_or_add(i, []).append([x.x, j])
 					_crossings.get_or_add(j, []).append([x.x, i])
 
+## 窑坡有两处路是从后面穿过的。只把她和脚下的影子放到对应的画层后面，
+## 让前面的瓦脊和棚檐按原图轮廓挡住她；从屋顶走、进窑或走窑下的街都不受影响。
+func crossing_z(path: int, x: float) -> int:
+	if not _crossings.has(path): return 0
+	for c in _crossings[path]:
+		if absf(c[0] - x) > 96.0: continue
+		match TOWN.real(floor_paths[c[1]].a):
+			"sand_yaopo/窑棚顶左": return int(stream.z_of.lower) - 1 - chen_z
+			"sand_yaopo/窑背脚": return int(stream.z_of.main) - chen_z
+	return 0
+
 ## player.gd 每个物理帧叫一次：stood = 脚下那条（在空中是 -1）
 func pass_crossings(pos: Vector2, stood: int, thru := -1) -> void:
 	var now := {}

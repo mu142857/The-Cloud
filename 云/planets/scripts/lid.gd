@@ -157,15 +157,15 @@ func look_up() -> float:
 	if not kiln.inside and back.x < 16.0 and not jars.any(func(j): return j.at in ["push", "tip", "in"]):
 		lower = smoothstep(-42.0, -14.0, back.y + back.x * 0.353) * (1.0 - smoothstep(0.0, 16.0, back.x))
 	var street := minf(0.0, p.y - home.y - foot - float(spec.rim) - 10.0)
-	# 灯心上方有 56 像素机身和天线，再留 6 像素。喷烟前先抬，飞碟坐稳才落。
-	var rise: float = p.y - home.y - float(spec.sit[1]) + 62.0 - foot
+	# 落座时天线顶端到门槛共 259 像素。起飞后在天线上方多留 6 像素。喷烟前先抬，飞碟坐稳才落。
+	var rise: float = p.y - home.y - float(spec.sit[1]) + 56.0 - foot
 	var extra := 0.0
 	if state == POP:
 		extra = float(spec.more) * smoothstep(0.0, 0.5, st) * (1.0 - smoothstep(1.2, 2.2, st))
 	elif state == ROUND:
 		var ready := smoothstep(float(spec.rattle), float(spec.all), t)
 		var flying := 1.0 - smoothstep(float(spec.home[1]), float(spec.home[1]) + 0.8, t)
-		extra = (float(spec.sit[1]) - float(spec.aim[1])) * maxf(ready, flying)
+		extra = (float(spec.sit[1]) - float(spec.aim[1]) + 6.0) * maxf(ready, flying)
 	elif state in [BUILD, HOLD]:
 		extra = 9.0 * smoothstep(0.0, 0.45, st) if state == BUILD else 9.0
 	var up := clampf(rise, -20.0, float(q[2])) + extra
@@ -212,10 +212,6 @@ func tilt() -> int:
 	if t < float(spec.puff): return roundi(most * (1.0 - _bump(t)))
 	if t > float(spec.rattle): return int(most) if fmod(t, 0.2) < 0.1 else 1
 	return roundi(most * (1.0 - smoothstep(float(spec.rise[0]), float(spec.rise[1]), t) * (1.0 - smoothstep(float(spec.home[0]), float(spec.home[1]), t))))
-
-## 烟囱口的砖沿在世界坐标多高：机身低过它的那几行不画，才像陷在里头。INF = 整个都画
-func rim() -> float:
-	return INF if state == GONE or state == POP and st > 0.06 else home.y + float(spec.rim)
 
 ## 正往外喷
 func blowing() -> bool:
@@ -798,8 +794,12 @@ func _step_smoke(dt: float) -> void:
 			if not (spec.pop.gaps as Array).any(func(g: Array) -> bool: return _run > float(g[0]) and _run < float(g[1])): _puff("trail", false)
 	_flow("dust", (6.0 if _kiln != null else 9.0) * (1.0 - smoothstep(float(spec.pop.thud) + 0.5, float(spec.pop.sec), st)) if state == POP and st > float(spec.pop.thud) else 0.0, false, dt)
 
+# 灯罩坐在砖沿上，烟仍从烟囱口喷出。
+func _chimney() -> Vector2:
+	return Vector2(float(spec.sit[0]), float(spec.rim))
+
 func _flow(from: String, many: float, hard: bool, dt: float) -> void:
-	var at: Vector2 = _v(spec.sit) if from in ["top", "trail", "dust"] else wall.crack(0) if from == "crack" else jiao.seam(0) if from == "seam" else _v(spec.door) if from == "jet" else _v(spec[from])
+	var at: Vector2 = _chimney() if from in ["top", "trail", "dust"] else wall.crack(0) if from == "crack" else jiao.seam(0) if from == "seam" else _v(spec.door) if from == "jet" else _v(spec[from])
 	if many <= 0.0 or absf(area.origin.x + 240.0 - home.x - at.x) > FAR or absf(area.origin.y + 135.0 - home.y - at.y) > 330.0:
 		_owe[from] = 0.0
 		return
@@ -816,7 +816,7 @@ func _puff(from: String, hard: bool) -> void:
 	var q := {"age": 0.0, "row": 1 if (hard or from == "trail") and _rng.randf() < 0.6 else 0, "front": _rng.randf() < 0.45, "n": _rng.randi() % 8}
 	match from:
 		"top":                                               # 又粗又直的一根
-			q["p"] = _v(spec.sit) + Vector2(r.call(-9.0, 9.0), 2.0)
+			q["p"] = _chimney() + Vector2(r.call(-9.0, 9.0), 2.0)
 			q["v"] = Vector2(r.call(-14.0, 14.0), r.call(-330.0, -170.0))
 			q["drag"] = 1.5
 			q["up"] = 26.0
@@ -880,7 +880,7 @@ func _big(from: String, hard: bool) -> void:
 	var r := func(a: float, b: float) -> float: return _rng.randf_range(a, b)
 	var way: float = -1.0 if _rng.randf() < 0.5 else 1.0
 	var flat: bool = _rng.randf() < 0.5
-	var at: Vector2 = _v(spec.sit) if from == "top" else _drag if from == "trail" else _v(spec.pop.dust) if from == "dust" else _v(spec[from])
+	var at: Vector2 = _chimney() if from == "top" else _drag if from == "trail" else _v(spec.pop.dust) if from == "dust" else _v(spec[from])
 	var q := {"age": 0.0, "big": true, "row": int(flat), "front": _rng.randf() < 0.45, "drag": 1.7, "up": 17.0, "life": r.call(0.9, 1.5), "foot": at.y}
 	match from:
 		"top":                                               # 又粗又直的一根

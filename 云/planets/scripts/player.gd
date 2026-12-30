@@ -192,6 +192,7 @@ func knock(dir: int) -> void:
 
 # ---------------------------------------------------------------- 物理
 func place(p: Vector2) -> void:
+	look.z_index = 0
 	look.cancel_hide()
 	locked = false
 	wind = 0.0
@@ -231,6 +232,7 @@ func _physics_process(dt: float) -> void:
 		state = "air"
 		if sim_on: _sim_prev = sim.duplicate()
 		look.position.y = 0.0
+		look.z_index = 0
 		if carry_fn.is_valid(): carry_fn.call()
 		return
 	_hide_keys()
@@ -247,6 +249,7 @@ func _physics_process(dt: float) -> void:
 	if (state == "ground") != was_ground: lift += sank - sink          # 陡坡上离地、落地：贴坡的那几像素慢慢收，脚不闪一下
 	was_ground = state == "ground"
 	if look:
+		if state != "air": look.z_index = area.crossing_z(on_path, position.x) if state == "ground" else 0
 		look.position.y = roundf(lift + sink)
 		look.tick(dt)
 

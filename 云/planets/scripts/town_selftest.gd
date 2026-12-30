@@ -70,6 +70,7 @@ func run() -> void:
 		if a.begins_with("--slice="): slice = Vector2i(int(a.substr(8).get_slice("/", 0)), int(a.get_slice("/", 1)))
 	rest = where != "home"
 	if "joins" in only: await _joins()
+	if "kiln" in only: await _kiln_crossings()
 	if "pause" in only: await _pause()
 	if main.area.gou and ("walk" in only or "steps" in only): main.open_up("lg_sluice")
 	if only.is_empty() or "walk" in only: await _walk()
@@ -1249,6 +1250,57 @@ const Z := "sand_zhenxi/"
 const H := "sand_huaishu/"
 const Y := "sand_yaopo/"
 const T := "sand_tukeng/"
+
+## 同一个交点，走后面的路要被挡住，走屋顶必须在前。停下来再走也不能换层。
+func _kiln_crossings() -> void:
+	var a: Node2D = main.area
+	var origin: Vector2 = a.v(a.nodes[Y+"窑口"]) - Vector2(338,662)
+	for route in [
+			["上街东口",210,312,274,"down","up",int(a.stream.z_of.lower)-1],
+			["窑棚顶左",209,340,274,"right","left",a.chen_z],
+			["坯棚门口",912,1040,989,"right","left",int(a.stream.z_of.main)],
+			["窑背脚",911,989,966,"right","left",a.chen_z]]:
+		var idx: int = a.floor_paths.find_custom(func(fp): return fp.a == a.key(Y+route[0]))
+		ok(idx >= 0, "找不到窑坡的路 "+route[0])
+		if idx < 0: continue
+		for reverse in [false,true]:
+			var x: float = origin.x + route[2 if reverse else 1]
+			var end: float = origin.x + route[1 if reverse else 2]
+			var key: String = route[5 if reverse else 4]
+			for fast in [false,true]:
+				await _stand(x,a.path_y(idx,x,origin.y))
+				main.snap_cam()
+				var keys := {key:true, "run":fast}
+				var why := ""
+				var pause_pending: bool = not fast
+				for i in 150:
+					p.sim = keys
+					await f(1)
+					if pause_pending and absf(p.position.x - origin.x - route[3]) < 3:
+						p.sim = {}
+						await f(12)
+						pause_pending = false
+					if p.on_path != idx or p.z_index + look.z_index != route[6]:
+						why = "在 %s 换到 %s，画层 %s" % [p.feet()-origin,p.on_path,p.z_index + look.z_index]
+						break
+					if (p.position.x - end) * (-1 if reverse else 1) >= -5: break
+					if i == 149: why = "没走到"
+				p.sim = {}
+				ok(not pause_pending and why == "", "窑坡 %s 按 %s 快走 %s %s" % [route[0],key,fast,why])
+
+	# 从后面起跳，落在前面的顶上，再按下回到原路。
+	for pair in [["上街东口","窑棚顶左",282],["坯棚门口","窑背脚",983]]:
+		var rear: int = a.floor_paths.find_custom(func(fp): return fp.a == a.key(Y+pair[0]))
+		var x: float = origin.x + pair[2]
+		await _stand(x,a.path_y(rear,x,origin.y))
+		ok(p.on_path == rear and look.z_index < 0, "没站到后面 "+pair[0])
+		p.sim = {"jump":true}
+		await f(24)
+		p.sim = {}
+		await f(32)
+		ok(p.on_path >= 0 and a.floor_paths[p.on_path].a == Y+pair[1] and look.z_index == 0, "没跳上 "+pair[1])
+		await _press_once("down",15)
+		ok(p.on_path == rear and look.z_index < 0, "没落回 "+pair[0])
 
 ## --towntest=joins。由合图后的真实接头取点，覆盖没写同名节点的街界。
 func _joins() -> void:
