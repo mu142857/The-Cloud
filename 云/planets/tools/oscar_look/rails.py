@@ -56,7 +56,7 @@ def east():
     """广场东到会员厅"""
     ox, oy = 2760, 940; c = room(2040, 700); X = lambda n: (L.N[n][0] - ox, L.N[n][1] - oy); h = lambda a, b, n: GR.handrail(c, *X(a), *X(b), n)
     MA.rail(c, *X("高台东脚"), *X("高台东"), 15); MA.rail(c, *X("金街梯脚"), *X("金街梯头"), 16); h("会员街西", "金街东", 11); h("办公廊西", "金廊东", 7); h("卸货东", "卸货梯口", 15); MA.escalator(c, X("扶梯东脚"), X("扶梯东口"))
-    fence(c, 3330 - ox, 3428 - ox, 1170 - oy + 2); fence(c, 3470 - ox, 4180 - ox, 1170 - oy + 2, 15, 60); [lifthead(c, 4600 - ox, t - oy, b - oy) for t, b in ((1258, 1374), (1072, 1154))]
+    fence(c, 3330 - ox, 3428 - ox, 1170 - oy + 2); fence(c, 3470 - ox, 4180 - ox, 1170 - oy + 2, 15, 60); [lifthead(c, 4600 - ox, t - oy, b - oy) for t, b in ((1258, 1374), (1072, 1154))]; GR.railend(c, 3764 - ox, L.N["金檐东"][1] - oy + 3)
     return c, ox, oy
 def sky():
     """天桥靠我们这边的扶手，跟着桥面起伏；金檐到楼顶、天台那几段梯子的扶手"""

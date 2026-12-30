@@ -126,7 +126,7 @@ def old_street():
     # 快梯屋顶：一座铜顶的亭子罩着井口；往东一级矮墙，两盆柏树，一张长椅
     c.m[c.cut(470, 0, 730, R)] = 0; slab(c, 464, 660, R, 11); x = 500; cage(c, x, R - 92, R, 27, False); c.rect(x - 33, R - 100, x + 34, R - 90, "copper", 4.8); molding(c, x - 32, x + 33, R - 102, ((2, 8.4, 3), (4, 5.4, 1), (2, 7, 2)), "copper", cast=3); a = c.disc(x + .5, R - 102, 31, 27) & (yy < R - 102); u = (xx - x) / 31; c.put(a, "copper", 4.6 + np.select([u < -.6, u < -.2, u < .25, u < .6], [2, 1.2, 0, -1], -2)); [c.shade(a & (np.abs(u - k * np.sqrt(np.clip(1 - ((R - 102 - yy) / 27) ** 2, 0, 1))) < .035), -1.6) for k in (-.66, -.3, .1, .5, .8)]; c.rect(x - 2, R - 136, x + 3, R - 128, "gold", 7); c.oval(x + .5, R - 139, 3, 3, "gold", 9)
     balustrade(c, 540, 640, R, 18, "stone", 4.4, 8, 200); cypress(c, 552, R, 46, 9, 21); bench(c, 592, R); c.m[c.cut(704, 0, 730, 330)] = 0; c.m[c.cut(700, G - 40, 730, F + 22)] = 0
-    slab(c, 0, 700, F, 15); return c, 0, oy
+    slab(c, 0, 700, F, 15); stopper(c, 38, F, 44); return c, 0, oy
 def bench(c, x, y):
     c.rect(x - 20, y - 11, x + 21, y - 8, "wood", 6); c.rect(x - 20, y - 11, x + 21, y - 10, "wood", 9); [(c.rect(x - 20, y - q, x + 21, y - q + 3, "wood", 5), c.rect(x - 20, y - q, x + 21, y - q + 1, "wood", 7.6)) for q in (24, 18)]
     for q in (-18, 16): c.rect(x + q, y - 25, x + q + 2, y, "copper", 5); c.rect(x + q, y - 25, x + q + 1, y, "copper", 8); c.line([(x + q, y - 17), (x + q + (6 if q < 0 else -5), y - 17)], "copper", 7)

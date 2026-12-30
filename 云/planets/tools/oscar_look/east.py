@@ -171,7 +171,7 @@ def gallery():
     c.rect(left, B - 176, left + 2, B, "stone", 5.6); c.shade(c.box(left - 4, B - 176, left, B), -.9)      # 拍卖行那栋的楼角：餐厅的屋面和檐口顶到这儿为止
     for x in (3434, 3764): column(c, X(x), t, B, 18, "stone", 4.6, True, "gold", .1)
     # 屋顶
-    MA.deck(c, X(3408), X(3780), E, 12, 31, 4.3, ends=(1, 0), low=False); c.m[c.cut(X(3408), 0, X(3626), E)] = 0; skylight(c, X(3540), E, 56, 30); balustrade(c, X(3486), X(3500), E, 18, "stone", 4.4, 8, 200); balustrade(c, X(3600), X(3626), E, 18, "stone", 4.4, 8, 200); cypress(c, X(3612), E, 52, 10, 41); ladder(c, X(3700), R - 14, E); c.m[c.cut(X(3692), R - 16, X(3709), R - 1)] = c.m[c.cut(X(3692), R - 16, X(3709), R - 1)]
+    MA.deck(c, X(3408), X(3780), E, 12, 31, 4.3, ends=(1, 0), low=False); c.m[c.cut(X(3408), 0, X(3626), E)] = 0; skylight(c, X(3540), E, 56, 30); balustrade(c, X(3486), X(3500), E, 18, "stone", 4.4, 8, 200); balustrade(c, X(3600), X(3626), E, 18, "stone", 4.4, 8, 200); cypress(c, X(3612), E, 52, 10, 41); balustrade(c, X(3722), X(3774), E, 20, "stone", 4.6, 8, 200); ladder(c, X(3700), R - 14, E); c.m[c.cut(X(3692), R - 16, X(3709), R - 1)] = c.m[c.cut(X(3692), R - 16, X(3709), R - 1)]
     slab(c, X(3604), X(4166), R, 33, 4.4); ladder(c, X(3700), R - 14, R + 24)
     balustrade(c, X(3722), X(3868), R, 20, "stone", 4.6, 8, 140); balustrade(c, X(4052), X(4141), R, 20, "stone", 4.6, 8, 200); x = X(3960); stone(c, x - 72, R - 26, x + 73, R, 4.6, 36, 14, 4, sheen=(), vein=.2); molding(c, x - 78, x + 79, R - 32, ((2, 8.4, 3), (3, 5.6, 2), (2, 7, 0)), cast=3); c.rect(x - 72, R - 4, x + 73, R - 2, "gold", 6.6); bronze_bull(c, x, R - 32); lamppost(c, X(3740), R, 92); lamppost(c, X(4100), R, 92)
     c.m[B:] = 0; return c, ox, oy

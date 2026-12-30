@@ -325,15 +325,23 @@ def street():
 
 # ================================================================ 四、广场   主角：喷泉和它后头的金楼。西半边让给天
 G_ = L.MID
-def cypress(c, x, y, h, w=9, seed=0, lit=1):
+def railend(c, x, y, w=15):
+    """走廊走到头：石栏杆转到我们这边来收住的那方石墩。画在主角前面那一层，人走到头，半个身子在它后头，看得出是被它拦下的；后面那段栏杆归屋顶画"""
+    t = y - 28; x1 = x + w; c.rect(x, t, x1, y, "stone", 4.8); c.rect(x, t, x + 2, y, "stone", 7.4); c.rect(x1 - 4, t, x1, y, "stone", 2.8)
+    molding(c, x, x1, t - 4, ((2, 8.6, 1), (2, 6, 0)), cast=2); molding(c, x, x1, y - 4, ((1, 7, 1), (3, 4.4, 1)), cast=0)
+def stopper(c, x, y, seed=0):
+    """路到头的地方：一方石墩顶着一盆小柏树，看得出过不去。墩子和高台上那几方一个做法"""
+    w = 8; t = y - 20; c.dim(x + w, t + 3, x + w + 3, y, -1); c.rect(x - w, t, x + w, y, "stone", 4.8); c.rect(x - w, t, x - w + 2, y, "stone", 7.4); c.rect(x + w - 4, t, x + w, y, "stone", 2.8); molding(c, x - w, x + w, t - 3, ((2, 8.6, 1), (2, 6, 0)), cast=2); molding(c, x - w, x + w, y - 4, ((1, 7, 1), (3, 4.4, 1)), cast=0)
+    cypress(c, x, t - 3, 34, 7, seed, 1, .68)
+def cypress(c, x, y, h, w=9, seed=0, lit=1, pot=.9):
     """石盆里修得又细又高的柏树：一层层往上贴的叶片，朝光那边亮。每棵高矮胖瘦不同"""
-    r = rng(seed, x); b = y - 14; v = np.clip((yy - (b - h)) / h, 0, 1); pr = w * np.sin(np.pi * np.clip(v * .8 + .06, 0, 1)) ** .8; wob = np.repeat(r.uniform(-1, 1, c.h // 3 + 1), 3)[:c.h][:, None]; u = (xx + .5 - x) / np.maximum(1, pr) * lit; a = (yy >= b - h) & (yy < b) & (np.abs(xx + .5 - x) < pr + wob)
+    r = rng(seed, x); b = y - (14 if pot > .8 else 10); v = np.clip((yy - (b - h)) / h, 0, 1); pr = w * np.sin(np.pi * np.clip(v * .8 + .06, 0, 1)) ** .8; wob = np.repeat(r.uniform(-1, 1, c.h // 3 + 1), 3)[:c.h][:, None]; u = (xx + .5 - x) / np.maximum(1, pr) * lit; a = (yy >= b - h) & (yy < b) & (np.abs(xx + .5 - x) < pr + wob)
     c.put(a, "hedge", 1 + (u > -.35) + (u > .3)); row = 0; Y = b
     while Y > b - h:                                                    # 叶片：从下往上一排排叠，尖朝上
         q = float(w * math.sin(math.pi * min(1, max(0, ((Y - b + h) / h) * .8 + .06))) ** .8); n = max(1, round(q / 2.6)); o = (row % 2) * .5
         for i in range(-n, n + 1): px = x + (i + o) * q / n; f = (px - x) / max(1, q) * lit; k = c.area([(px - 2.2, Y), (px - .6, Y - 8), (px + .8, Y - 9), (px + 2, Y)]) & a; c.put(k, "hedge", np.clip(round(1.9 + f * 1.1 + r.uniform(-.6, .6)), 1, 3)); f > .55 and r.random() < .5 and c.put(k & ((xx - px) * lit > 0), "hedge", 5)
         Y -= 3.4; row += 1
-    urn(c, x, y, .9)
+    urn(c, x, y, pot)
 def ticker(c, x, y):
     """行情牌：一根四方铜柱顶着一块深色的牌，牌上三行字。字会翻，归 life 画"""
     c.rect(x - 4, y - 58, x + 5, y, "copper", 4.6); c.rect(x - 4, y - 58, x - 2, y, "copper", 7.6); c.rect(x + 2, y - 58, x + 5, y, "copper", 3); molding(c, x - 9, x + 10, y - 6, ((2, 8, 1), (4, 5, 1)), "copper", cast=0)

@@ -299,7 +299,7 @@ func _update_prompt() -> void:
 	if not busy and not prompt.visible and player.state == "ground" and gaze <= 0.05 and not player.hands:
 		for q: Array in facts.signs:
 			if player.position.x >= q[0] and player.position.x <= q[1] and absf(player.position.y - q[2]) < 6.0:
-				say = word("mall_" + str(q[3]))
+				say = "" if lang == 0 and q.size() > 5 else word("mall_" + str(q[3]))   # 第六个：墙上的中文招牌就在跟前，中文不再弹一遍
 				over = [(q[0] + q[1]) / 2.0, q[4]] if q.size() > 4 else []
 		if say == "" and _at_stairs() and _act_here().is_empty(): say = "E  " + word("mall_platform")
 		if say == "" and _gazed < 2 and _can_gaze(): say = word("mall_look")
