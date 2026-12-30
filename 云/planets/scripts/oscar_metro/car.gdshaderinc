@@ -1,7 +1,7 @@
 // 车厢里一格的颜色。图是数据，不是颜色：材料、第几档、朝哪边，由 tools/oscar_car/bake.py 装箱，灯在这里现打，最后查色阶取整，所以全是硬边。
 // 和 tools/oscar_car/shot.py 的 warm()、outer()，kit.py 的 arr() 是同一套算法，tools/oscar_car/check.py 拿两边的图逐格比。改一处要改两处。
 uniform sampler2D ramps : filter_nearest;
-uniform vec3 lamps[4];            // 车外的灯：x 世界位置，y 多亮，z 染成 ramps 的第几行
+uniform vec3 lamps[8];            // 车外的灯，前四盏跟着走，后四盏是快起来以后停在窗前的：x 世界位置，y 多亮，z 染成 ramps 的第几行
 uniform float power = 1.0;        // 棚顶灯的电压，过道岔时往下掉
 uniform float gain = 1.0;         // 车外的光收多少，近景收得少
 uniform bool ground = false;      // 有没有地板：窗影一格格落在地上
@@ -54,7 +54,7 @@ vec3 car_color(vec4 a, vec4 b, vec2 at, bool mirrored) {
 		vec2 n = b.rg * 2.0 - 1.0;
 		bool flat_floor = ground && at.y >= 231.0;
 		float best = 0.0;
-		for (int i = 0; i < 4; i++) {
+		for (int i = 0; i < 8; i++) {
 			if (lamps[i].y <= 0.0) {
 				continue;
 			}

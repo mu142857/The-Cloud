@@ -17,10 +17,12 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import oscar_metro_art as art  # noqa: E402
 import oscar_station_preview as pv  # noqa: E402
+import oscar_metro_fast as fast  # noqa: E402
 
 M = ROOT / "planets/art/oscar/metro"
 DOC = ROOT / "docs/奥斯卡地铁"
 D = json.loads((M / "ride.json").read_text())
+D.update({k: D["routes"]["next"][k] for k in ("right", "left")})                # 不带站名问路程的，都当相邻两站
 FONT = ImageFont.truetype(str(ROOT / "fonts/PixelFont_ui.ttf"), 14)
 NAMES = dict(terminal=("Star Terminal", "折跃站", "Terminal stellaire"), central=("Financial Street", "金融街", "Rue de la Finance"),
              visit=("Visiting Hall", "探监区", "Parloir"), law=("Law Street", "法务街", "Rue des Avocats"))
@@ -38,22 +40,16 @@ def ss(a, b, x):
     t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
 
 
-def distance(t):
-    ta, tb, v = D["ta"], D["tb"], D["speed"]
-    if t <= 0: return 0.0
-    if t < ta:
-        u = t / ta; return v * ta * (u ** 3 - u ** 4 / 2)
-    if t < D["total"] - tb: return v * (ta / 2 + t - ta)
-    w = min(1, max(0, (D["total"] - t) / tb)); return D["end"] - v * tb * (w ** 3 - w ** 4 / 2)
+def route(a, b): return D["routes"]["skip" if abs(D["row"].index(a) - D["row"].index(b)) > 1 else "next"]
+def distance(t): return fast.at(D["routes"]["next"]["curve"], t)[0]
 
 
 def heading(a, b): return 1 if D["row"].index(b) > D["row"].index(a) else -1
 
 
-def pull(t, w):
-    """车里的东西往哪边倒，和 outside.gd 的 pull() 一样。"""
-    u, v = min(1, max(0, t / D["ta"])), min(1, max(0, (D["total"] - t) / D["tb"]))
-    return 4 * w * (v * (1 - v) - u * (1 - u))
+def pull(t, w, r=None):
+    """车里的东西往哪边倒，和 outside.gd 的 pull() 一样，照加速度算。"""
+    return -w * min(1, max(-1, fast.at((r or D["routes"]["next"])["curve"], t)[2] / 300))
 
 
 def lean(most, force): v = most * min(1, max(-1, force)); return int(np.sign(v) * np.floor(abs(v) + .5))
@@ -67,13 +63,6 @@ def bend(s, bands, force):
         o[y:e, max(0, k):s.shape[1] + min(0, k)] = s[y:e, max(0, -k):s.shape[1] - max(0, k)]
         if k < 0 and s.shape[1] == 480: o[y:e, k:] = s[y:e, k:]
     return o
-
-
-def mixing(g):
-    m = 0
-    for (a, p), (b, q) in zip(D["mix"], D["mix"][1:]):
-        if g >= a: m = p + (q - p) * min(1, max(0, (g - a) / (b - a)))
-    return m
 
 
 def over(o, s, x=0, y=0):
@@ -108,70 +97,17 @@ def strip(o, a, shift, y=0):
     over(o, s[:, :480], 0, y)
 
 
-def lamps_all(a, b):
-    out = []; T = D["right" if heading(a, b) > 0 else "left"]
-    for stop, start in ((a, D["stop_a"]), (b, T["stop_b"])):
-        for x, p in D["stops"][stop]["lamps"]: out.append((start + x, p, hexc(D["stops"][stop]["tint"]), stop))
-    x = T["tunnel"][0]
-    while x < T["tunnel"][1]:
-        out += [(x + l, w, hexc("#ffb868"), "") for l, w in D["tunnel_lamps"] if x + l < T["tunnel"][1] - 10]
-        x += 480
-    return out
+def words(lang):
+    def put(o, n, x, y, reach):                                          # 站牌上的字也跟着糊
+        c = np.array(hexc(dict(central="#efc680", visit="#ded4be", law="#a9c4b4")[n])); s = NAMES[n][lang]; im = Image.new("1", (110, 20)); d = ImageDraw.Draw(im); d.fontmode = "1"; w = int(FONT.getlength(s)); d.text(((104 - w) // 2, 0), s, font=FONT, fill=1); m = np.zeros((20, 110 + 200), np.float32); m[:, 100:210] = np.asarray(im); m = fast.box(m[..., None], reach)[..., 0] if reach > 1 else m; m = np.minimum(1, m * (1 if reach < 3 else 1.6)); a, b = max(0, x - 100), min(480, x + 210); y = int(y)
+        if b > a: v = o[y:y + 20, a:b]; v += (c - v) * m[:, a - x + 100:b - x + 100, None]
+    return put
 
 
-def outside(a, b, t, lang=1):
-    o = np.zeros((270, 480, 3)); go = distance(t); way = heading(a, b); T = D["right" if way > 0 else "left"]
-    past = go - T["late"]; mx = mixing(past); g = go * way                # g 是车在哪，往右为正
-    v = ss(0, D["ta"], t) * ss(0, D["tb"], D["total"] - t)
-    sa, sb = D["stops"][a], D["stops"][b]
-    lit = sa["dens"] + (sb["dens"] - sa["dens"]) * mx
-    here, st = (a, sa) if past < D["swap"] else (b, sb)
-    sm = mx if st["kind"] != "jail" else float(sb["kind"] == "jail")     # 探监区不掺别站的颜色
-    lut = np.round(pic("lut_" + a) * (1 - sm) + pic("lut_" + b) * sm).astype(np.uint8)
-    hop = -1 if v > .2 and go % 214 < 14 else 0
-    for ly in art.LAYERS:
-        y = hop if ly in ("midfar", "mid", "pole") else 0
-        if ly == "pole":
-            we, ea = (sa, sb) if way > 0 else (sb, sa); ends = (D["stop_a"], T["stop_b"])
-            x0 = max(0, round(min(ends) + D["stop_w"] - we["wall"][1] - g)); x1 = min(480, round(max(ends) + ea["wall"][0] - g))
-            if x0 < x1:
-                q = art.paint(pic("poles"), lut, ly, 0, st["kind"]); q = np.roll(q, -(round(g if here == a else g - D["end"] * way) % 480), 1); over(o, q[:, x0:x1], x0, y)
-            continue
-        if ly == "sky": over(o, art.paint(pic(st["kind"] + "_sky"), lut, ly, 0, st["kind"])); continue
-        sh = (g if here == a else g - D["end"] * way) * D["rates"][ly]
-        strip(o, art.paint(pic(st["kind"] + "_" + ly), lut, ly, lit * D["lit"][ly], st["kind"]), round(sh) + st.get("phase", {}).get(ly, 0), y)
-        mk = st["mark"]
-        if mk["after"] == ly:
-            x = round(mk["first"] - g * mk["rate"] if here == a else mk["last"] + (D["end"] * way - g) * mk["rate"])
-            if mk["img"]: over(o, pic(mk["img"]), x, mk["y"])
-            if here == "visit":                                       # 岗楼画在监楼那层里，这里只有它的探照灯
-                pv.sweep_light(o, x, t)
-        if ly == "mid":
-            wet = (1 - mx if a == "law" else 0) + (mx if b == "law" else 0)
-            for i in range(int(170 * wet)):
-                fall = 300 + 90 * dice(i, 1); y0 = (dice(i, 2) * 300 + t * fall) % 300 - 15; x0 = (dice(i, 3) * 560 - g * .55 - t * 46) % 560 - 40
-                d = np.array([-(46 + way * v * D["speed"] * .55), fall]); d = d / np.hypot(*d) * (6 + 5 * dice(i, 4)); n = int(max(abs(d)))
-                al = .30 + .25 * dice(i, 5)
-                for j in range(n + 1):
-                    x, y1 = int(round(x0 + d[0] * j / n)), int(round(y0 + d[1] * j / n))
-                    if 0 <= x < 480 and 0 <= y1 < 270: o[y1, x] = o[y1, x] * (1 - al) + np.array((153, 184, 171)) * al
-    for s, st0 in ((a, D["stop_a"]), (b, T["stop_b"])): over(o, pic("stop_" + s), round(st0 - g), hop)
-    x = T["tunnel"][0]
-    while x < T["tunnel"][1]:
-        over(o, pic("tunnel")[:, :int(min(480, T["tunnel"][1] - x))], round(x - g), hop); x += 480
-    over(o, pic("mouth"), round(T["tunnel"][0] - D["mouth_w"] - g), hop); over(o, pic("mouth")[:, ::-1], round(T["tunnel"][1] - g), hop)
-    for s, st0 in ((a, D["stop_a"]), (b, T["stop_b"])):
-        for k in (0, 1):
-            tx, ty = D["stops"][s]["sign"]; x = st0 + k * 480 + tx - g
-            if -110 < x < 480: text(o, NAMES[s][lang], round(x), ty + hop, 104, dict(central="#efc680", visit="#ded4be", law="#a9c4b4")[s], 1)
-    for lx, p, tint, s in lamps_all(a, b):
-        x = round(lx - g)
-        if s in ("", "central", "visit") or x < -70 or x > 550: continue
-        for q in (1, .55): add(o, [(x - 5 * q, 50), (x + 5 * q, 50), (x + 34 * q, 212), (x - 34 * q, 212)], tint, .055)
-    for s, st0 in ((a, D["stop_a"]), (b, T["stop_b"])):               # 探监区：和站台上那盏灯同一个光锥
-        for l in D["stops"][s].get("cone", []): pv.shaft(o, pic("jail_beam"), round(st0 + l - g), 70)
-    near = sorted([(lx - g, p, tint) for lx, p, tint, _ in lamps_all(a, b) if -160 < lx - g < 640], key=lambda l: abs(l[0] - 240))[:4]
-    return o, past, v, mx, near
+def outside(a, b, t, lang=1, look=0, hurry=1.0):
+    """窗外一整屏，oscar_metro_fast.window()。相邻两站的路程走 distance()，别的脚本会换掉它来挪镜头。"""
+    r = route(a, b); far = r is D["routes"]["skip"]; o, s = fast.window(D, a, b, t, look, hurry, None if far else distance(t), words(lang)); near = [(x - s["pos"], p, c) for x, p, c, _ in fast.stand_lamps(D, s) + fast.tunnel_lamps(D, s) if -160 < x - s["pos"] < 640]
+    return o, s["past"], s["speed"], min(1, s["total"]) if a == "law" or not far else max(0, s["total"] - 1), sorted(near, key=lambda l: abs(l[0] - 240))[:4]
 
 
 def riders(o, a, b, near, clock, t):
@@ -363,7 +299,7 @@ def grid(ims, cols, k=2, pad=6, bg=(18, 12, 16)):
     return s
 
 
-TIMES = (1.5, 4.0, 7.4, 11.2)                # 离站、隧道、中途、进站
+TIMES = (3.0, 7.0, 18.2, 28.0)                # 离站、隧道、中途、进站
 LINES = (("central", "visit"), ("visit", "law"), ("law", "central"))
 
 
@@ -375,7 +311,7 @@ def sheet(path=None):
     grid(ims, 4, 2).save(path or DOC / "车厢_窗外.png")
 
 
-MOMENTS = (1.95, 5.4, 7.7, 11.3, 12.6)       # 离站、出隧道、中途、进站、停稳
+MOMENTS = (3.4, 14.0, 18.6, 28.0, 32.0)      # 离站、隧道里最快、刚冲出来、进站、停稳（相邻两站）
 
 
 def both():
@@ -384,7 +320,7 @@ def both():
     for a, b in (("central", "law"), ("visit", "central"), ("visit", "law")):
         for x, y in ((a, b), (b, a)):
             late = D["right" if heading(x, y) > 0 else "left"]["late"] / D["speed"]
-            ims += [frame(x, y, t + (late if i < 3 else 0), hx=330 if i == 0 else 346 if i > 2 else None, seat=310 if i in (1, 2) else None) for i, t in enumerate(MOMENTS)]
+            ims += [frame(x, y, t + (late if i < 3 else 0), hx=330 if i == 0 else 346 if i > 2 else None, seat=310 if i in (1, 2) else None) for i, t in enumerate(MOMENTS if route(x, y) is D["routes"]["next"] else (3.4, 12.0, 18.45, 38.0, 42.0))]
     grid(ims, 5, 2).save(DOC / "车窗外_去和回.png")
 
 
@@ -409,7 +345,7 @@ def names():
     import oscar_law_gate as gate
     T = D["total"]; zh_en_fr = (1, 0, 2); py = lambda a: Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
     grid([panel(f, p, lang=q) for f, p in (("central", "law"), ("law", None), ("visit", "central")) for q in zh_en_fr], 3, 2).save(DOC / "改名_线路图.png")
-    ims = [frame(a, b, t, lang=q, hx=346) for a, b, t in (("visit", "central", 7.7), ("visit", "central", T), ("central", "law", 7.7), ("central", "law", T)) for q in zh_en_fr]
+    ims = [frame(a, b, t, lang=q, hx=346) for a, b, t in (("visit", "central", 18.6), ("visit", "central", T), ("central", "law", 18.6), ("central", "law", T)) for q in zh_en_fr]
     grid(ims, 3, 2).save(DOC / "改名_站牌.png")
     grid([py(gate.street(c, mode="new", lang=q)) for c in (0, 960) for q in zh_en_fr], 3, 2).save(DOC / "改名_法务街门头.png")
 

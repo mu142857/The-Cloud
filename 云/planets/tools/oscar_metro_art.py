@@ -1201,18 +1201,10 @@ def paper():
 def ride():
     """位置单位像素，往右是正。车停在起点时是 0，往右坐开到 end，往左坐开到 -end；近处的东西在屏幕上的 x = 位置 - 车的位置。
     row 是三站从左到右的次序，和线路图一样，谁在右边就往哪边开。两边各一套站台和隧道的位置（right、left），图都不翻。
-    late：车门不在站台正中，往左开要多走这么远才离开站台，隧道、换楼、变色都跟着晚。改这里，脚本和预览一起变。"""
-    V, TA, TB, CRUISE = 320.0, 2.6, 3.0, 7.0
-    end = V * (TA / 2 + CRUISE + TB / 2)
+    late：车门不在站台正中，往左开要多走这么远才离开站台，隧道、换楼、变色都跟着晚。改 oscar_metro_fast.py 里的 NEXT、SKIP，脚本和预览一起变。"""
     d = dict(
-        _note="tools/oscar_metro_art.py 的 ride() 写的，别手改。speed 匀速（像素/秒）；ta 起步、tb 减速各几秒；total 全程几秒；end 开了多远停下。",
-        speed=V, ta=TA, tb=TB, total=TA + CRUISE + TB, end=end,
+        _note="tools/oscar_metro_art.py 的 ride() 写的，别手改。路程、速度、隧道、换楼、变色在 oscar_metro_fast.py 里定，写进 routes：next 是相邻两站，skip 是隔一站。",
         row=["visit", "central", "law"], stop_a=-420, stop_w=960, mouth_w=72,
-        right=dict(late=0, stop_b=end - 420, tunnel=[692, 1540]),
-        left=dict(late=360, stop_b=-end - 420, tunnel=[-1420, -572]),
-        dark=[140, 1540],                                              # 开出多远（减掉 late）洞口露头、隧道走完
-        swap=960,                                                      # 屏幕被隧道盖满时换一套楼
-        mix=[[0, 0.0], [620, 0.1], [1000, 0.45], [1540, 0.88], [1960, 1.0]],   # 颜色表从起点往终点挪多少：大头在隧道里换完，出洞就是下一站的光
         lit=dict(sky=0.0, ridge=0.0, far=.45, midfar=.75, mid=1.0, pole=0.0),   # 越远的窗亮得越少
         rates=dict(sky=0.0, ridge=.02, far=.06, midfar=.12, mid=.20, pole=1.0),      # 从后往前一层比一层快；站里 mark 那座地标的 rate 要夹在它前后两层中间，不然后面的会跑到前面去
         tunnel_lamps=[[45, 1.0], [205, 0.62], [365, 0.9]],
@@ -1232,6 +1224,8 @@ def ride():
         a[0, x0:x1, 1] = 255
     a[0, :, 3] = 255; a[0, :, 0] = 0
     Image.fromarray(a).save(p)
+    import oscar_metro_fast as fast
+    fast.bake(d)
     (OUT / "ride.json").write_text(json.dumps(d, ensure_ascii=False, indent=1) + "\n")
 
 

@@ -1,7 +1,7 @@
 extends Node2D
 ## 奥斯卡星地铁的车厢，2026-12-29；2026-12-30 车厢里重画（docs/奥斯卡地铁/车厢重画/说明.md），流程没动。
 ## 作者：「然后呢，你就可以进入车站的车厢，然后呢，窗外过一些动画，然后呢，你就到了下一站，就有点像空洞骑士的鹿角站」
-## 上车 → 关门 → 离站 → 隧道 → 天色变过去 → 进站 → 开门，走到右边那扇门口按 E 下车。行车 12.6 秒，按住空格快进到进站。
+## 上车 → 关门 → 离站 → 隧道 → 天色变过去 → 进站 → 开门，走到右边那扇门口按 E 下车。相邻两站 32 秒，隔一站 42 秒，一路越开越快再慢下来；按住空格快进到进站。
 ## 车厢宽 720，镜头跟着主角在 0 到 240 之间走。停在 240 时窗外和站台开场那一屏一格不差，门正好在下车的地方。
 ## 车厢里的图是数据，灯在 car.gdshaderinc 里现打；装箱用 tools/oscar_car/bake.py，位置在 car.json。
 ## 从哪到哪读 fare.gd 的 trip。直接打开这个场景时没有 trip，就进试坐的小站台（trial.gd），买票上车一整套都能走。
@@ -19,14 +19,13 @@ const CAR := "res://planets/art/oscar/metro/car/car.json"
 const FLOOR_Y := 228.0
 const DOOR := 552.0                  # 只开右边这扇。左边那扇上头是线路灯条
 const HOLE := Rect2(525, 82, 54, 146)
+const SPOTS := [84.0, 263.0, 390.0, 637.0]      # 四扇窗的中线
 const FAR := 240.0                   # 镜头最右
 const NEAR := 1.35                   # 近景比车厢快多少，镜头在 130 时和定调图一样
 const SEAT_Y := 210.0                # 坐下时脚底该在的高度：大衣下摆刚好搭在椅面上，触手垂下来
 const START := -1.35                 # 门还开着
 const SHUT := Vector2(-0.70, -0.15)
 const RUSH := 4.0
-## 灯闪：[第几秒, 多久, 暗多少]
-const BLINKS := [[4.10, 0.06, 0.62], [4.24, 0.05, 0.40], [4.38, 0.12, 0.75], [8.70, 0.05, 0.35]]
 const LIT := Color8(249, 224, 160)   # 牌子上的字、线路灯条上亮着的灯
 
 var from := ""
@@ -57,6 +56,8 @@ var hud := CanvasLayer.new()
 var prompt := Label.new()
 var rail := AudioStreamPlayer.new()
 var tube := AudioStreamPlayer.new()
+var hum := AudioStreamPlayer.new()    # 快起来才听见的第二层轮轨声
+var wind := AudioStreamPlayer.new()
 var rain := AudioStreamPlayer.new()
 var voice := AudioStreamPlayer.new()
 var rush := 1.0
@@ -278,13 +279,14 @@ func _write(label: Label, words: String, y: float) -> void:
 # ---------------------------------------------------------------- 声音
 
 func _sounds() -> void:
-	for pair: Array in [[rail, "rail"], [tube, "tube"], [voice, ""], [rain, ""]]:
+	for pair: Array in [[rail, "rail"], [hum, "rail"], [tube, "tube"], [voice, ""], [rain, ""], [wind, ""]]:
 		var p: AudioStreamPlayer = pair[0]
 		p.bus = "SFX"
 		add_child(p)
 		if pair[1] != "":
 			_loop(p, FARE.sound(pair[1]))
 	voice.volume_db = -8.0
+	_loop(wind, preload("res://planets/audio/sfx/amb_wind.wav"))
 	if from == "law" or to == "law":
 		_loop(rain, preload("res://audio/sfx/rain_loop.wav"))
 
@@ -318,20 +320,28 @@ func _once(at: float, name: String) -> void:
 func _mix(delta: float) -> void:
 	var air := 1.0 - veil.modulate.a
 	var deep: float = outside.inside()
+	# 轮轨声两层：慢的一层从停到半速，快的一层从三成速度接上来，中间一段两层叠着，换过去听不出接头
+	var go: float = outside.speed
+	var low := smoothstep(0.0, 0.08, go) * (1.0 - 0.75 * smoothstep(0.35, 0.8, go))
+	var high := smoothstep(0.25, 0.75, go)
+	rail.pitch_scale = 0.6 + 0.9 * minf(go, 0.7)
+	hum.pitch_scale = 1.05 + 0.85 * go
+	tube.pitch_scale = 0.8 + 0.45 * go
+	wind.pitch_scale = 0.9 + 0.5 * go
 	for pair: Array in [
-		[rail, outside.speed * 0.42 * (1.0 - deep * 0.45)],
-		[tube, outside.speed * 0.5 * deep],
+		[rail, low * 0.42 * (1.0 - deep * 0.35)],
+		[hum, high * 0.30 * (1.0 - deep * 0.25)],
+		[tube, smoothstep(0.0, 0.5, go) * 0.5 * deep],
+		[wind, smoothstep(0.35, 1.0, go) * 0.30 * (1.0 - deep * 0.4)],
 		[rain, outside.rain() * 0.16 * (1.0 - deep * 0.85)]
 	]:
 		var p: AudioStreamPlayer = pair[0]
 		if p.playing:
 			p.volume_db = linear_to_db(maxf(0.001, lerpf(db_to_linear(p.volume_db), pair[1] * air, 1.0 - exp(-delta * 7.0))))
-			if p == rail:
-				p.pitch_scale = 0.72 + 0.28 * outside.speed
 
 
 func _exit_tree() -> void:
-	for p: AudioStreamPlayer in [rail, tube, rain, voice]:
+	for p: AudioStreamPlayer in [rail, hum, tube, wind, rain, voice]:
 		p.stop()
 
 
@@ -347,7 +357,7 @@ func _process(delta: float) -> void:
 	var total: float = outside.data.total
 	# 快进：按住空格，或者手指按住上半边。进站那几秒总是原速
 	var hold := Input.is_key_pressed(KEY_SPACE) or (_finger.y < 112.0 and _held > 0.2)
-	var want := RUSH if hold and t > 0.0 and t < total - outside.data.tb - 0.5 else 1.0
+	var want := RUSH if hold and t > 0.0 and t < total - outside.data.calm else 1.0
 	rush = move_toward(rush, want, delta * 9.0)
 	t += delta * rush
 	if _finger != Vector2.INF:
@@ -361,15 +371,16 @@ func _process(delta: float) -> void:
 	_once(total + 0.2, "doors")
 	_once(total - 2.6, "chime")
 	power = 1.0
-	for b: Array in BLINKS:
-		var when: float = b[0] + outside.data.late / outside.data.speed      # 往左开晚一点进隧道，灯也晚一点闪
-		if t >= when and t < when + b[1]:
+	for b: Array in outside.data.blinks:                             # 刚进隧道灯闪两下：[第几秒, 多久, 暗多少]
+		if t >= b[0] and t < b[0] + b[1]:
 			power = 1.0 - b[2]
 	_walk(delta)
 	_look(delta)
+	outside.rush = rush
 	outside.at(clampf(t, 0.0, total))                              # 先定镜头再画窗外，两边才在同一格
 	outside.time = t
 	riders.pull = outside.pull()
+	riders.shake = outside.shake()
 	riders.step(delta * rush, outside.speed)
 	_glow()
 	for node: Node2D in [straps, drops, pane, ghost, board, shadow, drip]:
@@ -380,7 +391,10 @@ func _process(delta: float) -> void:
 
 ## 灯：车外的跟着窗外走，棚顶的一直在。车厢、人、玻璃、主角都从这里拿。
 func _glow() -> void:
-	var lamps: Array = outside.lamps()
+	var spots := []                                                 # 车外太快时，灯改从每扇窗稳稳照进来
+	for x: float in SPOTS:
+		spots.append(x - roundf(cam))
+	var lamps: Array = outside.lamps(spots)
 	var out := PackedVector3Array()
 	var best := Vector3(-999, 0, 0)
 	for l: Vector3 in lamps[0]:
@@ -391,7 +405,7 @@ func _glow() -> void:
 	for paint: ShaderMaterial in [_paint, _paint_folk, _paint_near, _paint_ghost]:
 		paint.set_shader_parameter("lamps", out)
 		paint.set_shader_parameter("power", power)
-	var dark: float = clampf((outside.past - outside.data.dark[0] - 120.0) / 160.0, 0.0, 1.0) * clampf((outside.data.dark[1] - outside.past) / 200.0, 0.0, 1.0)
+	var dark: float = outside.gloom()
 	_dark = dark
 	_paint_ghost.set_shader_parameter("strength", 0.15 + 0.40 * dark)
 	_paint_glint.set_shader_parameter("strength", 0.15 + 0.40 * dark)
@@ -488,7 +502,7 @@ func _tell(delta: float) -> void:
 			words = I18n.row_text(["E  %s", "E  下车  %s", "E  Descendre : %s"]) % FARE.stop_name(to)
 		else:
 			words = I18n.row_text(["← →  To the doors", "← →  走到门口", "← →  Vers les portes"])
-	elif t < outside.data.total - outside.data.tb:
+	elif t < outside.data.total - outside.data.calm:
 		if seat >= 0.0:
 			words = I18n.row_text(["Hold Space  Skip ahead", "按住空格  快进", "Maintenir Espace  Avancer"])
 		elif _free_seat() >= 0.0:
@@ -561,7 +575,7 @@ func _draw_straps() -> void:
 	for i in car.straps.size():
 		var x: float = car.straps[i][0]
 		var n: int = car.straps[i][1]
-		var a: float = 2.6 * sin(riders.clock * 5.2 * outside.way + i * 0.55) + 0.78 * sin(riders.clock * 8.3 + i * 1.7) + riders.pull * 7.0
+		var a: float = 2.6 * sin(riders.clock * 5.2 * outside.way + i * 0.55) + 0.78 * sin(riders.clock * 8.3 + i * 1.7) + (riders.pull * 0.8 + riders.shake * 0.16) * 7.0
 		straps.draw_texture_rect_region(_straps, Rect2(x - 2, y0, 5, 5), Rect2(x - 2, 0, 5, 5))
 		var y := 0
 		while y < n - 11:
@@ -599,13 +613,19 @@ func _draw_drops() -> void:
 		for i in int((w[1] - w[0]) / 9.0):
 			k += 1
 			var y := fposmod(OUTSIDE.dice(k, 6.0) * 130.0 + t * (12.0 + 18.0 * OUTSIDE.dice(k, 7.0)), 130.0) + 48.0
-			var slant: float = 0.12 + 0.9 * outside.speed * outside.way * (0.7 + 0.4 * OUTSIDE.dice(k, 8.0))
-			var x: float = w[0] - 10.0 + OUTSIDE.dice(k, 9.0) * (w[1] - w[0] + 50.0) - (y - 60.0) * slant * 0.5
+			# 车越快，风把水吹得越平：一行一段短横，接着上一行，不断开
+			var slant: float = 0.12 + (0.9 * minf(1.0, outside.fast / 320.0) + 5.0 * smoothstep(300.0, 2600.0, outside.fast)) * outside.way * (0.7 + 0.4 * OUTSIDE.dice(k, 8.0))
 			var long := 5 + int(10.0 * OUTSIDE.dice(k, 10.0))
-			for j in long:
-				var p := Vector2(roundf(x + j * slant), roundf(y - j))
-				if p.x >= w[0] + 5.0 and p.x < w[1] - 5.0 and p.y >= 60.0 and p.y < 162.0:
-					drops.draw_rect(Rect2(p, Vector2.ONE), Color(0.66, 0.776, 0.73, (0.62 if j == 0 else 0.30 * (1.0 - float(j) / long)) * wet))
+			var rows := maxi(2, int(long / maxf(1.0, absf(slant) * 0.45)))
+			var x: float = w[0] - 10.0 + OUTSIDE.dice(k, 9.0) * (w[1] - w[0] + 50.0) - clampf((y - 60.0) * slant * 0.5, -60.0, 60.0)
+			for j in rows:
+				var x0 := roundf(minf(x + j * slant, x + (j + 1) * slant))
+				var x1 := maxf(x0 + 1.0, roundf(maxf(x + j * slant, x + (j + 1) * slant)))
+				x0 = maxf(x0, w[0] + 5.0)
+				x1 = minf(x1, w[1] - 5.0)
+				var row := roundf(y - j)
+				if x1 > x0 and row >= 60.0 and row < 162.0:
+					drops.draw_rect(Rect2(x0, row, x1 - x0, 1), Color(0.66, 0.776, 0.73, (0.62 if j == 0 else 0.30 * (1.0 - float(j) / rows)) * wet))
 
 
 ## 右门上的「下一站」，左门上的线路灯条。整句放得下就一直亮着，放不下就轮流亮「下一站」和站名。
