@@ -69,7 +69,7 @@ var car_here := false                  # 轿厢停在这层
 var walk_to := NAN
 var look_at_lift := false
 var ticket: bool:
-	get: return get_tree().has_meta(LIFT.TICKET)
+	get: return is_inside_tree() and get_tree().has_meta(LIFT.TICKET)      # 换场景那一帧已经不在树里了
 var _door := 0                         # 折门开合的编号，新的一次顶掉旧的
 var _swift := 1.0                      # 检查的时候整个跑快一点
 var _checking := false
