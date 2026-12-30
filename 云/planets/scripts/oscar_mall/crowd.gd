@@ -1,13 +1,13 @@
 extends Node2D
 ## 商业城里的路人（外星人、动物，少数赶路的律师）、喷泉的水、扶梯会走的梯级。都只是背景，不挡路。
-## 图是 tools/oscar_look/pack.py 出的：站着的一人两格（平时、吸气），朝向和受光画死在图里；来回走的一人八格，
+## 图是 tools/oscar_look/pack.py 出的：站着的一人八格（喘一口气、重心换边），朝向和受光画死在图里；来回走的一人十二格，
 ## 上下两份光（左边来、右边来），folk.gdshader 按最近的灯掺。步子跟着走的路程换格，脚不打滑。
 
 const PICS := "res://planets/art/oscar/mall/"
 const FOLK := preload("res://planets/art/oscar/mall/路人.png")
 const WALKERS := preload("res://planets/art/oscar/mall/赶路.png")
 const LIGHT := preload("res://planets/scripts/oscar_mall/folk.gdshader")
-const BREATH := 0.34                        # 一秒喘几口
+const BREATH := 0.27                        # 一秒喘几口，各人快慢差一点
 var spec: Dictionary
 var glow: Dictionary                        # 背后的天光落到哪儿、有几成：{cell 一格几像素, warm, rows 一格一个字}
 var steps: Dictionary
@@ -58,7 +58,7 @@ func _draw() -> void:
 	var cols := int(spec.cols)
 	for s: Array in spec.stand:             # [第几个人, x, 脚底, 朝哪边（画死在图里）, 是不是站在敞廊上]
 		if not _seen(s[1], s[2]): continue
-		var n := int(s[0]) * int(spec.idle) + int(fposmod(clock * BREATH + s[1] * 0.37, 1.0) < 0.42)
+		var n := int(s[0]) * int(spec.idle) + int(fposmod(clock * BREATH * (1.0 + fposmod(s[1] * 0.13, 0.4)) + s[1] * 0.37, 1.0) * int(spec.idle))
 		draw_texture_rect_region(FOLK, Rect2(Vector2(s[1] - size.x / 2.0, s[2] + 1.0 - size.y), size), Rect2(Vector2(n % cols, n / cols) * size, size), Color(0, 0, 1))
 	size = Vector2(spec.walk_cell[0], spec.walk_cell[1])
 	for m: Array in spec.movers:            # [走几像素换一格, 第几行, 从, 到, 脚底（-1 = 桥上）, 多快, 起点]

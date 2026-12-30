@@ -3,28 +3,27 @@ import numpy as np
 from PIL import Image
 from . import stage, cast, folk, fore as FR, lifts, stir, light as LI, depth as D, gold, jets, goods
 from oscar_mall import layout as L
-COLS, IDLE, WALK = 16, 2, 8
+COLS, IDLE, WALK = 16, 8, 12
 LEDGE = (1272, 1478, 1578)                                              # 铺子上头的敞廊、擦鞋的石台：有人站，主角走不到
-def breathe(im):
-    """吸气那一格：腰以上往下沉一行，腰上少一行；脚不动"""
-    a = np.array(im); ys = np.nonzero(a[..., 3].any(1))[0]; k = int(ys[0] + (ys[-1] - ys[0]) * .56); b = a.copy(); b[ys[0] + 1:k + 1] = a[ys[0]:k]; b[ys[0]] = 0; return Image.fromarray(b)
 def trim(ims):
     """所有格子裁成一样大：以脚底正中为准左右对称"""
     w = h = 0
     for im in ims: x0, y0, x1, y1 = im.getbbox(); w = max(w, 48 - x0, x1 - 48); h = max(h, 98 - y0)
     w = (w + 1) * 2; return w, h + 1, [im.crop((48 - w // 2, 98 - h, 48 + w // 2, 99)) for im in ims]
 def stand(st):
-    """站着的人：一人两格（平时、吸气），朝向、受光、背后天光照出来的那条暖边都画死在图里"""
+    """站着的人：一人八格（喘一口气、重心换边），朝向、受光、背后天光照出来的那条暖边都画死在图里"""
     ims = []
-    for k, x, y, face, lit, warm in cast.STAND: im = folk.person(k, 0, face, lit, warm, .1, .5).image(); ims += [st.rim(q, x, y) for q in (im, breathe(im))]
+    for k, x, y, face, lit, warm in cast.STAND: ims += [st.rim(folk.person(k, (i / IDLE, True), face, lit, warm, .1, .5).image(), x, y) for i in range(IDLE)]
     w, h, ims = trim(ims); o = Image.new("RGBA", (w * COLS, h * ((len(ims) + COLS - 1) // COLS))); [o.paste(im, (n % COLS * w, n // COLS * h)) for n, im in enumerate(ims)]
     return o, [w, h], [[n, x, y, face, int(y in LEDGE)] for n, (k, x, y, face, lit, warm) in enumerate(cast.STAND)]
 def walkers():
-    """来回走的：一行一个人八格。上半张光从左边来，下半张光从右边来，folk.gdshader 按最近的灯掺"""
+    """来回走的：一行一个人十二格。上半张光从左边来，下半张光从右边来，folk.gdshader 按最近的灯掺"""
     mv = cast.movers(); names = sorted({q[0] for q in mv}); ims, step = [], {}
     for lit in "lr":
         for n in names:
-            for i in range(WALK): f = folk.person(n, (i / WALK,), 1, lit, .4, .1, .5); ims.append(f.image()); step[n] = getattr(f, "A", 6.8) * 4 / WALK
+            for i in range(WALK): f = folk.person(n, (i / WALK,), 1, lit, .4, .1, .5); ims.append(f.image())
+    from folk3d.stride import Gait, WALK as HOW
+    for n in names: h = HOW[n.rstrip("0123456789")]; step[n] = Gait(h["hip"], h["stride"]).step * .76 / WALK      # 踩着的脚不打滑
     w, h, ims = trim(ims); o = Image.new("RGBA", (w * WALK, h * len(names) * 2)); [o.paste(im, (n % WALK * w, n // WALK * h)) for n, im in enumerate(ims)]
     return o, [w, h], [[round(step[k], 2), names.index(k), a, b, -1 if y is None else y, v, p, 0] for k, a, b, y, v, p in mv]
 def dry(main):
