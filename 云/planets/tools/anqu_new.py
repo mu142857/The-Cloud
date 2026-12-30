@@ -35,7 +35,7 @@ K, W = Z["开闸"], Z["浪头"]
 assert K["一共"] == 25 == len(K["闸板往上提"]) and K["毫秒"] == 100 and len(W["左上角"]) == W["帧"] == 18 == len(W["前沿x"]), "开闸的拍数变了，sluice.gd 跟着改"
 assert (Z["喷"]["帧"], Z["涨水"]["帧"], Z["退水"]["帧"], Z["沟落"]["帧"], Z["漏水"]["帧"], Z["开闸水光"]["帧"]) == (16, 8, 10, 9, 8, 8)
 sluice = dict(flag="lg_sluice", sec=2.4, beat=0.1, up=K["闸板往上提"], fall=[7, 0.9], front=W["前沿x"], crest=W["左上角"], gate=[4838, 4872],
-              pics={k: column(k) for k in ("闸板", "漏水", "开闸光", "开闸水光", "沟落", "涨水", "退水", "浪头", "喷")})
+              pics={k: column(k) for k in ("闸板", "漏水", "开闸光", "开闸水光", "沟落", "涨水", "退水", "浪头", "喷", "余_水", "余_石")})
 
 line = D["water"]["main"]
 DAY = ["morning", "noon", "afternoon", "evening"]

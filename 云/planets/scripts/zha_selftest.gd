@@ -105,6 +105,7 @@ func _open() -> void:
 		t.ok(s.nodes["浪头"].visible == (b >= 2 and b < 20) and (not s.nodes["浪头"].visible or s.nodes["浪头"].position == a.v(s.spec.crest[b - 2])), "第 %d 拍浪头不对" % b)
 		t.ok(s.nodes["涨水"].visible == (b >= 3 and b < 15) and s.nodes["退水"].visible == (b >= 15), "第 %d 拍涨水、退水不对" % b)
 		t.ok(not s.nodes["漏水"].visible, "第 %d 拍板缝还在漏" % b)
+		t.ok(s._back.visible == (b < 20) and s._fore.visible == (b < 20), "第 %d 拍漏水、泥石、叶子的收尾不对" % b)
 		if b < 10: t.ok(tub.x == from, "第 %d 拍盆就动了" % b)
 		t.ok(p.frozen == (now < 2.4), "第 %.2f 秒人该%s" % [now, "站着" if now < 2.4 else "能动了"])
 		t.ok(s.is_open() == (now >= 2.4), "第 %.2f 秒记没记住开了，不对" % now)
@@ -130,3 +131,4 @@ func _after() -> void:
 
 func _only(names: Array, when: String) -> void:
 	for n in s.ORDER: t.ok(s.nodes[n].visible == (n in names), "%s的时候 %s %s" % [when, n, "不该画" if s.nodes[n].visible else "没画"])
+	t.ok(not s._back.visible and not s._fore.visible, "%s的时候还画着开闸头一秒的东西" % when)

@@ -879,6 +879,30 @@
      4733,
      730
     ]
+   },
+   "余_水": {
+    "pic": "res://planets/art/newlook/anqu/余_水.png",
+    "cells": 8,
+    "size": [
+     112,
+     75
+    ],
+    "at": [
+     4726,
+     705
+    ]
+   },
+   "余_石": {
+    "pic": "res://planets/art/newlook/anqu/余_石.png",
+    "cells": 14,
+    "size": [
+     112,
+     75
+    ],
+    "at": [
+     4726,
+     705
+    ]
    }
   }
  }

@@ -3,6 +3,7 @@ extends Node2D
 ## 数和图在 data/maps/sand_qu_new.json 的 sluice 里，tools/anqu_new.py 照 云/art/sand_town/逆光/暗渠/水闸/位置.json 出的。under.gd 建它，坐标跟它一样，从暗渠的左上角算。
 ##   up 每拍闸板提多高（一拍 100 毫秒）  front 浪头前沿每拍在哪  crest 浪头那张图每拍的左上角（两样都从第 2 拍起）
 ##   fall [几像素, 几秒]：闸外头（凉沟）的水，开闸后匀着落这么多   gate [闸板右边, 木盆挡在闸外时停在哪]
+## 开闸头一秒：漏水那张一按下去就藏掉，里头的东西由 _ebb 接着画：漏水从上往下断，板前的泥石没进水里，叶子等浪推到了才走（图是 云/tools/sand_town/land/接头/拼缝_开闸第一拍.py 拆的）。
 ## 绞盘在凉沟那边（lianggou.gd）：摇它就叫 pull()，凉沟的水面每帧读 head()，两边一起落。闸外的水凉沟自己画，沟落那几张就不放了。
 ## 先看效果：启动参数加 --开闸，人走到渠头 2 秒后它自己开一次，这一趟不写存档。
 
@@ -10,7 +11,15 @@ const NEAR := Vector2(900, 500)      # 离画面多近开始读图
 const BEHIND := 1                    # 闸板在主层的后面
 const LIGHT := 6                     # 从主层算：光在水下面（和小物件同一层，排在后面），水在 7
 const WATER := 7
-const ORDER := ["闸板", "开闸光", "漏水", "开闸水光", "沟落", "涨水", "退水", "浪头", "喷"]      # 从后往前
+const ORDER := ["闸板", "开闸光", "漏水", "开闸水光", "沟落", "涨水", "退水", "浪头", "喷", "余_水", "余_石"]      # 从后往前。余_ 那两张不直接放，_ebb 拿来画
+const STIR := 0.1                    # 开闸第几秒闸板动，漏水从这时候起断
+const BED := 0.05                    # 余_石 一格几秒
+const SIDE := 4800.0                 # 从这往右、水线底下的，凉沟的水面盖在上头，得画到它前面
+const SHORE := 762.0                 # 这儿的水线
+const ENDS := [[4726, 5, 0.03], [4731, 11, 0.0], [4742, 8, 0.05], [4750, 13, 0.02], [4763, 7, 0.06], [4770, 17, 0.01], [4808, 26, -0.04]]      # 漏下来的几股：[从哪一列起, 几列宽, 晚几秒断]。最后一股是闸板脚挤出来的
+const FOAM := [[4732.0, 4792.0, 0.36], [4798.0, 4827.0, 0.16]]      # 水花：[从, 到, 第几秒起平下去]
+const DRIFT := [[4695, 762, 30, 26, 22.0], [4620, 788, 21, 13, 12.0]]      # 水上漂着的两丛叶子：[在哪, 多大, 跟在浪头后面几格]
+const CLUMPS := [[4804, 745, 21, 7, [[0, 0], [-1, 0], [1, 2]]], [4835, 745, 11, 7, [[0, 0], [0, 1], [1, 4]]]]      # 闸口两丛叶子：[在哪, 多大, 按下去、第 0.1 秒、第 0.15 秒各挪几格]。第 2 拍起是「浪头」里那几片
 
 var under: Node2D
 var main: Node
@@ -22,6 +31,8 @@ var _told := false                   # 这一趟的 flag 记过了
 var _asked := {}
 var _wait := 2.0 if "--开闸" in OS.get_cmdline_user_args() else -1.0
 var _shone := -1.0
+var _back: Node2D                    # 开闸头一秒剩下的那些：浪后头的一半
+var _fore: Node2D                    # 凉沟水面前头的一半
 
 func build(u: Node2D, s: Dictionary) -> void:
 	under = u
@@ -45,6 +56,8 @@ func build(u: Node2D, s: Dictionary) -> void:
 			p.material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 		add_child(p)
 		nodes[n] = p
+	_back = _sheet(nodes["漏水"].get_index() + 1, z + WATER)
+	_fore = _sheet(-1, z + WATER + 1)
 	_show()
 
 # ---------------------------------------------------------------- 开闸
@@ -131,6 +144,72 @@ func _show() -> void:
 	_put("浪头", b - 2 if b >= 2 and b < 20 else -1)
 	if b >= 2 and b < 20: nodes["浪头"].position = area.v(spec.crest[b - 2])
 	_put("喷", b - 1 if b >= 1 and b < 17 else -1)
+	_put("余_水", -1)
+	_put("余_石", -1)
+	for p: Node2D in [_back, _fore]:
+		p.visible = b >= 0 and b < 20
+		p.material = nodes["漏水"].material
+		if p.visible: p.queue_redraw()
+
+# ---------------------------------------------------------------- 开闸头一秒，原来漏水那张里的东西各去哪
+func _sheet(at: int, z: int) -> Node2D:
+	var p := Node2D.new()
+	p.z_index = z
+	p.visible = false
+	add_child(p)
+	if at >= 0: move_child(p, at)
+	p.draw.connect(_ebb.bind(p, at < 0))
+	return p
+
+func _ebb(on: Node2D, fore: bool) -> void:
+	var i := int(area.stream._sway / 0.1) % 8
+	var b := beat()
+	if fore:
+		for q: Array in DRIFT: _leaf(on, i, q, _ride(q, b))
+	elif b < 2:
+		for q: Array in CLUMPS: _leaf(on, i, q, area.v(q[4][0 if _t < STIR else 1 if _t < STIR + BED else 2]))
+	var bed := int(maxf(_t - STIR, 0.0) / BED + 0.0001) + (1 if _t >= STIR else 0)
+	if bed < int(spec.pics["余_石"].cells): _bit(on, "余_石", bed, Rect2(area.v(spec.pics["余_石"].at), area.v(spec.pics["余_石"].size)), fore)
+	var top := float(spec.pics["余_水"].at[1])
+	for q: Array in ENDS:                                  # 从上往下断：断口越落越快
+		var fell := maxf(_t - STIR - float(q[2]), 0.0) if _t >= STIR else 0.0
+		var from: float = (top if q[0] < 4790 else SHORE - 10.0) + roundf(60.0 * fell + 250.0 * fell * fell) if fell > 0.0 else top
+		if from < SHORE + 6.0: _bit(on, "余_水", i, Rect2(q[0], from, q[1], SHORE + 6.0 - from), fore)
+	for q: Array in FOAM:                                  # 水花一行行从两头收短，上头的先没
+		var left := 1.0 - clampf((_t - float(q[2])) / 0.3, 0.0, 1.0)
+		for y in range(int(SHORE) + 6, int(SHORE) + 18):
+			var k := clampf(left * 1.5 - 0.5 * (int(SHORE) + 17 - y) / 11.0, 0.0, 1.0) if left < 1.0 else 1.0
+			var half: float = (q[1] - q[0]) * 0.5 * k
+			if half < 1.0: continue
+			var mid: float = (q[0] + q[1]) * 0.5 + (0.0 if left == 1.0 else 5.0 * sin(y * 2.4))
+			var a := maxf(roundf(mid - half), q[0])
+			_bit(on, "余_水", i, Rect2(a, y, minf(roundf(mid + half), q[1]) - a, 1), fore)
+
+## 画一块，照暗渠的坐标。凉沟水面盖着的那半归前头那层，别的归后头那层
+func _bit(on: Node2D, n: String, k: int, r: Rect2, fore: bool) -> void:
+	var tex: Texture2D = nodes[n].texture
+	if tex == null: return
+	var q: Dictionary = spec.pics[n]
+	var at: Vector2 = area.v(q.at)
+	r = r.intersection(Rect2(at, area.v(q.size)))
+	var parts: Array[Rect2] = [r.intersection(Rect2(SIDE, SHORE, 400, 400))] if fore else [r.intersection(Rect2(0, 0, SIDE, 2000)), r.intersection(Rect2(SIDE, 0, 400, SHORE))]
+	for c in parts: if c.has_area(): on.draw_texture_rect_region(tex, c, Rect2(c.position - at + Vector2(0, k * float(q.size[1])), c.size))
+
+## 叶子还是「漏水」里那几片，挪到哪画到哪
+func _leaf(on: Node2D, i: int, q: Array, by: Vector2) -> void:
+	var tex: Texture2D = nodes["漏水"].texture
+	if tex == null: return
+	var from: Dictionary = spec.pics["漏水"]
+	var size := Vector2(q[2], q[3])
+	on.draw_texture_rect_region(tex, Rect2(Vector2(q[0], q[1]) + by, size), Rect2(Vector2(q[0], q[1]) - area.v(from.at) + Vector2(0, i * float(from.size[1])), size))
+
+## 水上那两丛：浪头过来以前不动，过来了抬一下，跟在后头漂走
+func _ride(q: Array, b: int) -> Vector2:
+	if b < 2: return Vector2.ZERO
+	var mid: float = q[0] + q[2] * 0.5
+	var head := _front(b)
+	if head > mid: return Vector2.ZERO
+	return Vector2(minf(head + float(q[4]) - mid, 0.0), -5.0 if head > mid - 40.0 else -4.0).round()
 
 ## 开闸的光归会动的太阳光画（这一块填好了光），还是当图画（--nosun，或者这一块先不开）
 func by_sun() -> bool:
