@@ -58,6 +58,10 @@
 
 ## 5. 改动记录（新的写在最上面）
 
+### 2026-12-30 · Claude · 奥斯卡地铁路程加长，越开越快，窗外糊成横条
+- 相邻两站 32 秒，隔一站 42 秒，中间那站冲过去不停。成片、速度图、亮度曲线在 `docs/奥斯卡地铁/越开越快/`。
+- 停稳那一屏和原来 0 格不同，离线比的。脚本无窗口跑完六个方向没报错，别的会话在游戏里坐过两趟。细节见 [planets/PROJECT.md](planets/PROJECT.md) 改动记录。
+
 ### 2026-12-30 · Claude · 砂岩星的人物关节：警察、居民、主角的胳膊重画
 - 65 位里 55 位有毛病（胳膊像一根管子贴在身上、肘是圆头），都改了：肩从身子里长出来，肘有骨点，弯里有褶，手腕收细。帧数、大小、脚底、json 没变，脸和配色没动。
 - 图：`planets/art/patrol/`、`planets/art/hero/hero.png`、`ride.png`、`art/characters/empire_*`。脚本：`tools/beings/kit.py` 新增 `joint()`，`formal.py`、`tou.py`、`pai.py`、`pai3.py`、`tools/empire_folk_art.py`，主角是 `_design/caught_sim.py`、`soot_sim.py`。

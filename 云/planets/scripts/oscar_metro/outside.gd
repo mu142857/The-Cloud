@@ -2,7 +2,7 @@ extends Node2D
 ## 车窗外面。at(t) 给一个时间，就画那一刻：离站、隧道、出隧道、进站，全是 t 的函数，没有随机、没有累加，快进和预览都用同一套。
 ## 2026-12-30 路程加长：相邻两站 32 秒，隔一站 42 秒。一直在加速或者减速，最快一秒 2760 格，窗外从清楚一点点糊成横条。
 ## 远近八层：天、楼脊、远楼、中楼、近楼、对面轨道、路边（墙、铁栅、电杆），最前面是站台和隧道。每站另有一座地标：金楼、岗楼、天平。岗楼画在监楼那一层里，这里只补它的探照灯。
-## 每层拖影的长度 = 这一层一秒走几格 ÷ 30。天和地标不糊，楼脊只糊一点，路边糊得最长。糊的算法在 smear.gdshaderinc，Python 那份在 tools/oscar_metro_fast.py。
+## 每层拖影的长度 = 这一层一秒走几格 ÷ 30。天不糊，楼脊只糊一点，路边糊得最长；地标离站进站时清楚，冲过中间站时和楼一样糊。糊的算法在 smear.gdshaderinc，Python 那份在 tools/oscar_metro_fast.py。
 ## 隔一站的那趟，中间那站不停，从站台前面冲过去。站和站之间总隔着一条隧道，屏幕被隧道盖满的那一刻换楼，看不见接缝。
 ## 探监区和站台用同一套窗外（tools/oscar_visit_brick.py），停稳那一屏和站台开场一格不差。
 ## 楼用作者的 art/city 拆成档位（见 tools/oscar_metro_art.py），颜色从起点那站的表挪到终点那站的表。
@@ -12,13 +12,14 @@ const HALL := preload("res://planets/scripts/oscar_hall.gd")
 const FARE := preload("res://planets/scripts/oscar_metro/fare.gd")
 const SHADE := preload("res://planets/scripts/oscar_metro/out.gdshader")
 const NEAR := preload("res://planets/scripts/oscar_metro/near.gdshader")
+const MARK := preload("res://planets/scripts/oscar_metro/mark.gdshader")
 const DATA := "res://planets/art/oscar/metro/ride.json"
 ## 车外的灯照进车里染成 car/lut.png 的第几行：隧道和金融街是黄灯，探监区白灯，法务街雨夜的冷灯
 const TINTS := {"": 17, "central": 17, "visit": 16, "law": 15}
 const ORDER := ["sky", "ridge", "far", "midfar", "mid", "deck", "lane"]
 const SHUTTER := 30.0
 const CAP := 96.0                    # 一层最多糊这么长
-const MORE := {"far": 1.4, "midfar": 3.0, "mid": 3.4}      # 楼糊得比照实算的多几倍，见 city()
+const MORE := {"far": 4.4, "midfar": 3.0, "mid": 3.4}      # 楼糊得比照实算的多几倍，见 city()
 const GLOW := 480.0                  # 隧道灯最多糊这么长：三盏一轮，正好一样亮
 const PULL := 300.0                  # 加速度到这么大，人就仰到头
 const SEEN := Rect2(0, 50, 480, 120) # 车窗露出来的那一条。快起来只画这里，省一大半
@@ -47,6 +48,7 @@ var _layers: Array[Node2D] = []
 var _marks := {}
 var _near := Node2D.new()
 var _signs := Node2D.new()
+var _words: Array[Dictionary] = []  # 站牌上的字，快起来用的那份：{stop, x（在站台图里第几列）, node}
 var _beams := Node2D.new()
 var _rain := Node2D.new()
 var _lamps: Array[Dictionary] = []
@@ -86,6 +88,8 @@ func setup(a: String, b: String) -> void:
 		for stop in stops:
 			if data.stops[stop].mark.after == id and not _marks.has(stop):
 				var mark := Node2D.new()
+				if data.stops[stop].mark.img != "":
+					mark.material = _smearing(_pic(data.stops[stop].mark.img), 7, 26.0, int(data.stops[stop].mark.y))
 				mark.draw.connect(_draw_mark.bind(mark, stop))
 				add_child(mark)
 				_marks[stop] = mark
@@ -98,6 +102,8 @@ func setup(a: String, b: String) -> void:
 	add_child(_near)
 	_signs.draw.connect(_draw_signs)
 	add_child(_signs)
+	for i in stops.size():
+		_write(i)
 	var add := CanvasItemMaterial.new()
 	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_beams.material = add
@@ -137,6 +143,11 @@ func smear(v: float) -> float:
 ## 楼糊多长。照实算，最快时中楼也只有十来格，看着还是清楚的；所以越快越往上加，冲出隧道那会儿整座城是一道道横条，慢下来再看清。
 func city(id: String, rate: float) -> float:
 	return minf(CAP, fast * rate / SHUTTER * (1.0 + MORE.get(id, 0.0) * smoothstep(500.0, 2100.0, fast)))
+
+
+## 地标糊多长，只看车速。离站进站时慢，一直是清楚的；隔一站那趟冲过金融街，金楼从头到尾和近旁的楼一样拖成硬边横条。
+func mark_reach(rate: float) -> float:
+	return minf(CAP, fast * rate / SHUTTER * (1.0 + 4.4 * smoothstep(600.0, 1500.0, fast))) * smoothstep(600.0, 900.0, fast)
 
 
 ## 隧道灯糊多长。一秒过三盏以后就开始连，不会一盏一盏地闪
@@ -199,6 +210,8 @@ func at(t: float) -> void:
 		var x := _mark_x(stop)
 		_marks[stop].visible = not deep and stop == stops[leg] and x < 840.0 and x > -600.0
 		_marks[stop].position = Vector2(x, hop if data.stops[stop].mark.after == "mid" else 0.0)
+		if data.stops[stop].mark.img != "":
+			(_marks[stop].material as ShaderMaterial).set_shader_parameter("reach", mark_reach(data.stops[stop].mark.rate))
 		_marks[stop].queue_redraw()
 	var plane := _near.material as ShaderMaterial
 	var close := _closest()
@@ -216,6 +229,12 @@ func at(t: float) -> void:
 	_near.visible = bore.x < 800.0 and bore.y > -320.0 or absf(data.halts[close] + data.stop_a + 480.0 - here - 240.0) < 860.0
 	_signs.position.y = hop
 	_rain.visible = not deep
+	for w in _words:
+		var node: Node2D = w.node
+		node.position.x = data.halts[w.stop] + data.stop_a + w.x - here
+		node.visible = smear(fast) > 1.0 and absf(node.position.x - 185.0) < 375.0
+		(node.material as ShaderMaterial).set_shader_parameter("reach", smear(fast))
+		node.queue_redraw()
 	for node: Node2D in [_near, _signs, _beams, _rain]:
 		node.queue_redraw()
 
@@ -365,18 +384,60 @@ func _draw_layer(node: Node2D, id: String) -> void:
 		_strip(node, _pic(_kind() + "_" + id), int(roundf(_since() * float(data.rates[id]))) + int(data.stops[stops[leg]].get("phase", {}).get(id, 0)))
 
 
-## 金楼、天平：地标不糊，满屏横条里就它还认得出来。
-## 只有从中间那站冲过去时，它从一道道横条的缝里露出来，不糊就成了一截截竖条；那一下跟着糊开：错开一格格叠着画，每一遍占一份。
+func _smearing(tex: Texture2D, salt: int, grain: float, top: int) -> ShaderMaterial:
+	var paint := ShaderMaterial.new()
+	paint.shader = MARK
+	paint.set_shader_parameter("art", tex)
+	paint.set_shader_parameter("salt", salt)
+	paint.set_shader_parameter("grain", grain)
+	paint.set_shader_parameter("top", top)
+	return paint
+
+
+## 一张单独的图，左右留出糊开的地方。只画车窗露出来的那几行
+func _loose(node: Node2D, size: Vector2, top: float, reach: float) -> void:
+	var v := _view()
+	var side := ceilf(reach / 2.0) + 1.0 if reach > 1.0 else 0.0
+	var y0 := maxf(top, v.position.y)
+	var y1 := minf(top + size.y, v.end.y)
+	if y1 > y0:
+		node.draw_rect(Rect2(-side, y0, size.x + side * 2.0, y1 - y0), Color.WHITE)
+
+
+## 金楼、天平。慢的时候清楚；快了和楼一样走门槛，一条条硬边，不叠半透明
 func _draw_mark(node: Node2D, stop: String) -> void:
 	var m: Dictionary = data.stops[stop].mark
 	if m.img != "":
-		var n := 1
-		if stops.size() > 2:
-			n = clampi(int(ceilf(fast * m.rate / SHUTTER * smoothstep(600.0, 1200.0, fast) * (1.0 - smoothstep(700.0, 1100.0, absf(data.halts[1] - 180.0 - pos))))), 1, 12)
-		for j in n:
-			node.draw_texture(_pic(m.img), Vector2(int(n / 2.0) - j, m.y), Color(1, 1, 1, 1.0 / (j + 1)))
+		_loose(node, _pic(m.img).get_size(), m.y, mark_reach(m.rate))
 	if stop == "visit":
 		HALL.sweep_light(node, time)                              # 和站台窗外那盏一样：在挑台底下，扫围墙和放风的路
+
+
+## 站牌上的字先写到一张小图上，车动起来就拿这张图去糊，和站台同一套门槛。停着的时候还是直接写字
+func _write(i: int) -> void:
+	var page := SubViewport.new()
+	page.size = Vector2i(104, 20)
+	page.transparent_bg = true
+	page.disable_3d = true
+	page.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	page.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var pen := Node2D.new()
+	pen.draw.connect(func() -> void: _word(pen, i, Vector2.ZERO))
+	page.add_child(pen)
+	add_child(page)
+	var spot: Array = data.stops[stops[i]].sign
+	for k in 2:
+		var node := Node2D.new()
+		node.material = _smearing(page.get_texture(), 6, 0.0, int(spot[1]))
+		node.draw.connect(func() -> void: _loose(node, page.size, spot[1], smear(fast)))
+		_signs.add_child(node)
+		_words.append({"stop": i, "x": k * 480.0 + spot[0], "node": node})
+
+
+func _word(node: Node2D, i: int, corner: Vector2) -> void:
+	var font := UITheme.font()
+	var ink: Color = {"central": Color("#efc680"), "visit": Color("#ded4be"), "law": Color("#a9c4b4")}[stops[i]]
+	node.draw_string(font, corner + Vector2(0.0, 1.0 + roundf(font.get_ascent(14))), FARE.stop_name(stops[i]), HORIZONTAL_ALIGNMENT_CENTER, 104, 14, ink)
 
 
 func _draw_near() -> void:
@@ -398,20 +459,12 @@ func _draw_signs() -> void:
 				var x: float = s[0] + 1920.0 * k - here
 				if (x < hide.x or x >= hide.y) and not _in_bore(x + here):
 					_signal(x, s[1], s[2])
-	var font := UITheme.font()
-	for i in stops.size():
-		var spot: Array = data.stops[stops[i]].sign
-		for k in 2:
-			var sx: float = data.halts[i] + data.stop_a + k * 480.0 + spot[0] - here
-			if sx > 560.0 or sx < -190.0:
-				continue
-			# 字也跟着糊：错开一格格叠着写，每一遍只占一份
-			var reach := smear(fast)
-			var n := clampi(int(ceilf(reach)), 1, 24)
-			var ink: Color = {"central": Color("#efc680"), "visit": Color("#ded4be"), "law": Color("#a9c4b4")}[stops[i]]
-			for j in n:
-				var off := roundf(reach * (j + 0.5) / n - reach * 0.5) if n > 1 else 0.0
-				_signs.draw_string(font, Vector2(sx + off, spot[1] + 1.0 + roundf(font.get_ascent(14))), FARE.stop_name(stops[i]), HORIZONTAL_ALIGNMENT_CENTER, 104, 14, Color(ink, 1.0 / (n - j) if n < 3 else 1.6 / n))
+	if smear(fast) > 1.0:
+		return
+	for w in _words:
+		var sx: float = data.halts[w.stop] + data.stop_a + w.x - here
+		if absf(sx - 185.0) < 375.0:
+			_word(_signs, w.stop, Vector2(sx, data.stops[stops[w.stop]].sign[1]))
 
 
 func _in_bore(x: float) -> bool:

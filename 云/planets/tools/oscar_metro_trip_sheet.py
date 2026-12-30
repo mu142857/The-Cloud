@@ -1,4 +1,4 @@
-"""「越开越快」的对照图：python -B tools/oscar_metro_trip_sheet.py 速度 | 放大 | 对位
+"""「越开越快」的对照图：python -B tools/oscar_metro_trip_sheet.py 速度 | 放大 | 对位 | 冲站
 速度：左列是这趟车真的开到这个速度的那一刻；右列是同一个地方只改速度，看得出每一样东西怎么一点点糊开。
 对位：每一站从两边来、往两边走，停稳那一屏互相比整屏，再和站台开场比车顶以上（y < 85）。直接读现在的图，站台图换了重跑一遍就行。"""
 import sys
@@ -51,4 +51,13 @@ def dock():
     Image.fromarray(np.concatenate(strips)).save(OUT / "进站停稳_对位.png")
 
 
-if __name__ == "__main__": {"速度": speeds, "放大": big, "对位": dock}[sys.argv[1]]()
+def rush():
+    """法务街到探监区冲过金融街，18.2 到 19.2 秒，一秒三十张一张不少。车窗那一条，镜头在右门口（看得见金楼那扇大窗），放大 4 倍"""
+    from oscar_metro_trip import frame
+    tiles = []
+    for i in range(31):
+        t = 18.2 + i / 30; q = frame("law", "visit", t, 240)[0].convert("RGB").crop((0, 50, 480, 170)).resize((1920, 480), 0); bar = Image.new("RGB", (640, 18), (18, 18, 20)); d = ImageDraw.Draw(bar); d.fontmode = "1"; d.text((4, 1), f"第 {t:.2f} 秒", font=mp.FONT, fill=(230, 220, 200)); bar = bar.resize((1920, 54), 0); tiles.append(np.concatenate([np.asarray(bar), np.asarray(q)]))
+    tiles.append(np.full_like(tiles[0], 18)); Image.fromarray(np.concatenate([np.concatenate(tiles[i:i + 2], 1) for i in range(0, 32, 2)])).save(OUT / "冲过金融街_逐帧_4倍.png")
+
+
+if __name__ == "__main__": {"速度": speeds, "放大": big, "对位": dock, "冲站": rush}[sys.argv[1]]()

@@ -99,8 +99,9 @@ def strip(o, a, shift, y=0):
 
 def words(lang):
     def put(o, n, x, y, reach):                                          # 站牌上的字也跟着糊
-        c = np.array(hexc(dict(central="#efc680", visit="#ded4be", law="#a9c4b4")[n])); s = NAMES[n][lang]; im = Image.new("1", (110, 20)); d = ImageDraw.Draw(im); d.fontmode = "1"; w = int(FONT.getlength(s)); d.text(((104 - w) // 2, 0), s, font=FONT, fill=1); m = np.zeros((20, 110 + 200), np.float32); m[:, 100:210] = np.asarray(im); m = fast.box(m[..., None], reach)[..., 0] if reach > 1 else m; m = np.minimum(1, m * (1 if reach < 3 else 1.6)); a, b = max(0, x - 100), min(480, x + 210); y = int(y)
-        if b > a: v = o[y:y + 20, a:b]; v += (c - v) * m[:, a - x + 100:b - x + 100, None]
+        c = np.array(hexc(dict(central="#efc680", visit="#ded4be", law="#a9c4b4")[n])); s = NAMES[n][lang]; im = Image.new("1", (110, 20)); d = ImageDraw.Draw(im); d.fontmode = "1"; w = int(FONT.getlength(s)); d.text(((104 - w) // 2, 0), s, font=FONT, fill=1); m = np.zeros((270, 310, 4), np.float32); y = int(y); m[y:y + 20, 100:210, 3] = np.asarray(im) * 255.; m[..., :3] = c * (m[..., 3:] > 0); a, b = max(0, x - 100), min(480, x + 210)
+        if reach > 1: m = fast.nearest(m, reach, np.arange(310) - 100, 6)      # 和站台同一套门槛：缺成一截截硬边，快了就整个没了，不是半透明的一团
+        if b > a: over(o, m[:, a - x + 100:b - x + 100], a)
     return put
 
 

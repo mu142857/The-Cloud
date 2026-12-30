@@ -99,20 +99,21 @@ def indexed(idx, lut, col, dens, L, shift, seed, grain=14., steps=False):
     if L > 32 and not steps:
         P, _, m, st = picks(L); X = np.arange(480) + int(shift); X0 = X - k - back(X, L, st) - int(shift) + k + 3; idx = full[:, (np.arange(-k - 3, 480 - k + n) + int(shift)) % W]; on = idx[..., 3] > 0; lv = (idx[..., 0] // 16).astype(int); win = (idx[..., 1] > 0) & (idx[..., 1] <= dens * 255) & on; hv = np.where(idx[..., 2] > 127, 0, 15)
         def mean(q): q = q.astype(np.float32); return sum(q[:, X0 + i] for i in P) / m
-    a, w = mean(on & ~win), mean(win); T = gate(L, np.arange(480) + int(shift), seed); tot = a + w; bar = np.maximum(T, .34) if steps else T; lit = w > bar * np.maximum(tot, 1e-6)
+    a, w = mean(on & ~win), mean(win); T = gate(L, np.arange(480) + int(shift), seed); tot = a + w; bar = np.where(T < .5, .5 - (.5 - T) * .348, T) if steps else T; lit = w > bar * np.maximum(tot, 1e-6)
     if steps: q = pal[Y, np.where(lit, 15, np.clip(np.floor(mean(lv * (on & ~win)) / np.maximum(a, 1e-6) + (T - .5) * grain + .5), 1, 14).astype(int))]
     else:
         avg = np.where(lit[..., None], mean(pal[Y, hv] * win[..., None]) / np.maximum(w, 1e-6)[..., None], mean(pal[Y, lv] * (on & ~win)[..., None]) / np.maximum(a, 1e-6)[..., None]) + ((T - .5) * grain)[..., None]
         q = pal[Y, np.argmin(np.stack([((avg - pal[:, None, i]) ** 2).sum(-1) for i in range(16)]), 0)]
-    return np.dstack([q, (tot > bar) * 255.])                             # 电杆这种细东西，糊到只剩三成就整根没了，不留一摞悬空的短横
+    return np.dstack([q, (tot > bar) * 255.])                             # 电杆这种细东西，糊到只剩三成就整根没了，不留一摞悬空的短横。门槛是按比例挤到三成以上，不是一刀切：一刀切会有好多行在同一列一起断，成一条竖边
 
 
-def nearest(w, L, wx, seed):
-    """彩色图：平均完，从自己糊进去的那几格里挑颜色最近的一格，所以不会冒出图里没有的颜色。near.gdshader"""
+def nearest(w, L, wx, seed, grain=0.):
+    """彩色图：平均完，从自己糊进去的那几格里挑颜色最近的一格，所以不会冒出图里没有的颜色。near.gdshader、mark.gdshader。
+    grain：一条条深浅差多少。地标的窗和柱子上下对得很齐，不加这个，换颜色的地方也会上下对齐，成了竖纹"""
     k = int(L // 2); H, W = w.shape[:2]; n = int(np.ceil(L)); P = range(n); part = [1.0] * (n - 1) + [L - n + 1]; pad = np.zeros((H, 100, 4), np.float32); w = np.concatenate([pad, w, pad], 1); X0 = np.arange(W) + 100 - k; at_ = lambda i: w[:, X0 + i]
-    s = sum(at_(i) * e for i, e in zip(P, part)) / L; a = s[..., 3] / 255; c = s[..., :3] / np.maximum(a, 1e-6)[..., None]; best = np.full((H, W), 1e9, np.float32); o = np.zeros((H, W, 3), np.float32)
+    T = gate(L, wx, seed, H); s = sum(at_(i) * e for i, e in zip(P, part)) / L; a = s[..., 3] / 255; c = s[..., :3] / np.maximum(a, 1e-6)[..., None] + ((T - .5) * grain)[..., None]; best = np.full((H, W), 1e9, np.float32); o = np.zeros((H, W, 3), np.float32)
     for i in P: q = at_(i); d = ((q[..., :3] - c) ** 2).sum(-1) + (q[..., 3] < 1) * 1e8; m = d < best; best[m] = d[m]; o[m] = q[..., :3][m]
-    return np.dstack([o, (a > gate(L, wx, seed, H)) * 255.])
+    return np.dstack([o, (a > T) * 255.])
 
 
 # ================================================================ 离窗最近的两层：路边（和站台一样快）、对面轨道（慢一半）
@@ -288,13 +289,14 @@ def lerp(a, b, t): return a + (b - a) * t
 
 
 def smear(v): return min(CAP, v / SHUTTER)
-MORE = dict(far=1.4, midfar=3.0, mid=3.4)
+MORE = dict(far=4.4, midfar=3.0, mid=3.4)
 def city(v, ly, r):
     """楼那几层糊多长。照实算，最快时中楼也只有十来格，看着还是清楚的；所以越快越往上加，冲出隧道那会儿整座城是一道道横条，慢下来再看清。楼脊和天不加"""
     return min(CAP, v * r / SHUTTER * (1 + MORE.get(ly, 0) * ss(500, 2100, v)))
-def veil(s, rate):
-    """地标平时不糊。只有从中间那站冲过去时，它从一道道横条的缝里露出来，不糊就成了一截截竖条；那一下跟着糊开"""
-    return 0 if len(s["stops"]) < 3 else s["v"] * rate / SHUTTER * ss(600, 1200, s["v"]) * (1 - ss(700, 1100, abs(s["S"]["halts"][1] - 180 - s["pos"])))
+def mark(v, rate):
+    """地标糊多长，只看车速。离站进站时慢，一直是清楚的；隔一站那趟冲过金融街，金楼从头到尾和近旁的楼一样拖成硬边横条"""
+    return min(CAP, v * rate / SHUTTER * (1 + MARK * ss(600, 1500, v))) * ss(600, 900, v)
+MARK, MARKGRAIN = 4.4, 26.
 def glow(v): return min(GLOWCAP, v / SHUTTER * (1 + 14 * ss(400, 1000, v)))      # 隧道灯亮，在眼睛里留得久：每秒过三盏以后就开始连成一条
 
 
@@ -370,10 +372,10 @@ def window(D, a, b, t, look=0, hurry=1.0, dist=None, words=None):
                 x = int(np.floor(mk["first"] - (s["pos"] - s["anchor"]) * mk["rate"] + .5))
                 if mk["img"] and -600 < x < 840:
                     g = np.zeros((270,) + pic(mk["img"]).shape[1:]); g[mk["y"]:mk["y"] + len(pic(mk["img"]))] = pic(mk["img"]); x0, x1 = max(0, x), min(480, x + g.shape[1])   # 地标不糊，满屏横条里就它还认得出来
-                    L = veil(s, mk["rate"])
+                    L = mark(v, mk["rate"])
                     if L > 1:
-                        q = lift(np.pad(g, ((0, 0), (12, 12), (0, 0))), hp if i > 2 else 0).astype(float); q[..., :3] *= q[..., 3:] / 255; q = box(q, int(np.ceil(L))); x0, x1 = max(0, x - 12), min(480, x - 12 + q.shape[1])
-                        if x1 > x0: q = q[:, x0 - x + 12:x1 - x + 12]; o[:, x0:x1] = o[:, x0:x1] * (1 - q[..., 3:] / 255) + q[..., :3]
+                        e = 64; q = np.pad(g, ((0, 0), (e, e), (0, 0))).astype(np.float32); q[..., :3] *= q[..., 3:] > 0; q = lift(nearest(q, L, np.arange(q.shape[1]) - e, 7, MARKGRAIN), hp if i > 2 else 0); x0, x1 = max(0, x - e), min(480, x - e + q.shape[1])
+                        if x1 > x0: over(o, q[:, x0 - x + e:x1 - x + e], x0)
                     elif x1 > x0: over(o, lift(g[:, x0 - x:x1 - x], hp if i > 2 else 0), x0)
                 if here == "visit" and -600 < x < 840: pv.sweep_light(o, x, t)
         hide = [(h - 420 + D["stops"][n]["wall"][0], h + 540 - D["stops"][n]["wall"][1]) for n, h in zip(s["stops"], s["S"]["halts"])]

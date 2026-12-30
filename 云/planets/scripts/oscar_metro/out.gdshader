@@ -101,7 +101,7 @@ void fragment() {
 			i += hop;
 		}
 		float bar = gate(reach, origin + sx, p.y, salt);
-		float least = steps ? max(bar, 0.34) : bar;      // 电杆这种细东西，糊到只剩三成就整根没了，不留一摞悬空的短横
+		float least = steps && bar < 0.5 ? 0.5 - (0.5 - bar) * 0.348 : bar;      // 电杆这种细东西，糊到只剩三成就整根没了，不留一摞悬空的短横。按比例挤上去，不一刀切，不然好多行在同一列一起断，成一条竖边
 		here = on + win > least * count;
 		if (here) {
 			bool shine = win > least * (on + win);
