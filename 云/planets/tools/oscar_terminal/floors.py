@@ -64,7 +64,7 @@ def wear(c, f, fl, where):
 def ground(c, f, x0, x1, fl): V.ground(c, x0, x1, fl, 2.2 if f != 5 else 2.0, f)
 _c = {}
 # 每一层照进轿厢的光：颜色、多亮
-GLOW = {6: ("q", 1.5), 5: ("a", .9), 4: ("a", 2.7), 3: ("a", 1.7), 2: ("q", 2.6), 1: ("a", 2.2)}
+GLOW = {6: ("a", 1.5), 5: ("a", .9), 4: ("a", 2.7), 3: ("a", 1.7), 2: ("q", 2.6), 1: ("a", 2.2)}
 def furnish(c, f, fl, X):
     """家什和灯。X(u)：这一层里离门正中 u 格远（往厅里看的右手为正）在画布哪一列。返回灯"""
     if f == 6:
@@ -92,12 +92,15 @@ def furnish(c, f, fl, X):
 def lights(f): beyond(f); return _c["L", f]
 def beyond(f):
     if ("B", f) in _c: return _c["B", f]
+    if f > 2: from . import worlds as WL; _c["B", f], _c["L", f] = WL.across(f); return _c["B", f]      # 3 到 6 层：新房子（worlds.py）
     up = f in UP; fl = TALL if up else BF; c = K(BW, fl + BH - BF); s_ = 1 if f in (2, 4, 5) else -1; X = lambda u: BW // 2 + s_ * round(u * .92); skin(c, f, 0, BW, 0, fl); wear(c, f, fl, "外"); L = furnish(c, f, fl, X); above(c, f, fl) if up else None; ground(c, f, 0, BW, fl)
     light(c, L + ([Light(82, fl - 262, 1.3, 70, 30, "a")] if f == 4 else [Light(90, fl - 230, 1.5, 80, 30, "q")] if f == 2 else []), .5, 1.3, .5); y = fl - BF; _c["L", f] = [Light(g.x, g.y - y, g.p, g.r, g.z, g.tint) for g in L]; im = c.image(); _c["B", f] = im.crop((0, y, BW, y + BH))
     if up: m = round(TALL - (F[f]["y"] - sum(UP[f]) / 2)) - 75; _c["U", f] = im.crop((0, m, BW, m + 170))
     return _c["B", f]
 TALL = 400                                                                 # 2、4 两层是高厅：对面那堵墙从地面到小窗里看见的上半截，一张画布一次画完
-def upper(f): beyond(f); return _c["U", f]                                 # 高厅的上半截，从井壁上那扇小窗里看见
+def upper(f):
+    if f == 4: from . import worlds as WL; return WL.high()
+    beyond(f); return _c["U", f]                                 # 高厅的上半截，从井壁上那扇小窗里看见
 def above(c, f, fl):
     """只有小窗里才看得见的高处"""
     if f == 4: V.band(c, 0, BW, fl - 354, 9, 3, 5); return
@@ -111,7 +114,7 @@ def _machine(c):
     for i in range(2):
         y = 58 + i * 26; hose(c, [(140 + i * 18, -6), (142 + i * 18, y - 26), (136 + i * 16, y - 6), (118, y)], 2.6, "iron", 3); c.rect(112, y - 4, 119, y + 5, "brass", 4.4); bevel(c, 112, y - 4, 119, y + 5, 1, False)
 UP = {4: (770, 850), 2: (1650, 1740)}                                      # 小窗在井壁上的上下沿（世界坐标）
-STONE = {6: ("stone", 3.4), 5: ("leather", 4), 4: ("stone", 4), 3: ("stone", 3.2), 2: ("stone", 4.4), 1: ("brass", 3.4)}
+STONE = {6: ("grit", 3.6), 5: ("leather", 4), 4: ("lime", 4.6), 3: ("slate", 3.2), 2: ("stone", 4.4), 1: ("brass", 3.4)}
 def strip():
     """整口井朝着栅门的这一面，宽 GW。各层开口、小窗是洞"""
     if "S" in _c: return _c["S"]

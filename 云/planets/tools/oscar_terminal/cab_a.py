@@ -80,7 +80,7 @@ def assets():
     return _c
 def dup(c):
     o = K.__new__(K); o.w, o.h, o.X, o.Y = c.w, c.h, c.X, c.Y
-    for n in ("m", "l", "q", "a", "nx", "ny", "k", "j", "cx", "cy"): setattr(o, n, getattr(c, n).copy())
+    for n in ("m", "l", "q", "a", "nx", "ny", "k", "j", "t", "cx", "cy"): setattr(o, n, getattr(c, n).copy())
     return o
 def outside(z, t):
     """门洞里看见的。z：轿厢已经往上走了多少格（井壁往下滑）；t：秒"""

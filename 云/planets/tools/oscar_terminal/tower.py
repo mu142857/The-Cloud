@@ -9,7 +9,7 @@ from .parts import *
 from .things import bag
 from . import layout as Y, lift as A, folk, folk2, hero as HE, shot1 as S1, shot2 as S2
 G, S_ = 141, Y.SCREEN; R = Y.RATE; F = Y.FLOORS; PIPE_X = -46; WEIGHT_X = -173
-_n = ("m", "l", "q", "a", "nx", "ny", "k", "j", "cx", "cy")
+_n = ("m", "l", "q", "a", "nx", "ny", "k", "j", "t", "cx", "cy")
 def dup(c):
     o = K.__new__(K); o.w, o.h, o.X, o.Y = c.w, c.h, c.X, c.Y
     for n in _n: setattr(o, n, getattr(c, n).copy())

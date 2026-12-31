@@ -8,13 +8,11 @@ const MALL := "res://planets/scenes/oscar_mall.tscn"
 const DIALOG := preload("res://scripts/story_dialogue.gd")
 const HALL := preload("res://planets/scripts/oscar_hall.gd")
 const FARE := preload("res://planets/scripts/oscar_metro/fare.gd")
-const HERO := preload("res://planets/scripts/oscar_hero.gd")
+const HERO := preload("res://planets/scripts/oscar_terminal/body.gd")
 const BAG := preload("res://planets/scripts/oscar_bag.gd")
 const KIOSK := preload("res://planets/scripts/oscar_metro/kiosk.gd")
 const READER := preload("res://planets/scripts/oscar_metro/reader.gd")
 const CAR := preload("res://art/flashback/train_car.png")
-const LEFT := preload("res://art/flashback/train_door_l.png")
-const RIGHT := preload("res://art/flashback/train_door_r.png")
 const OFFICER := preload("res://art/characters/empire_cha/empire_cha.png")
 const RAIN := preload("res://audio/sfx/rain_loop.wav")
 const BELL := preload("res://audio/sfx/bell_soft.wav")
@@ -78,8 +76,6 @@ var prompt := KeyTag.new()
 var ways: Array[KeyTag] = [KeyTag.new(), KeyTag.new()]      # 画面外还有东西的那一边，贴着边写一句
 var hall := HALL.new()
 var train := Node2D.new()
-var left_leaf := Sprite2D.new()
-var right_leaf := Sprite2D.new()
 var _guard_air: Node2D
 var clerk: Sprite2D
 var veil := ColorRect.new()
@@ -137,6 +133,7 @@ func _ready() -> void:
 	from_mall = get_tree().has_meta(&"oscar_from_mall")
 	if from_mall:
 		get_tree().remove_meta(&"oscar_from_mall")
+	hero.ground = FLOOR_Y
 	hero.position = Vector2(door_x, FLOOR_Y)
 	# Hero 入树时会记住脚下坐标，F6 必须在这之前落位。
 	if OS.is_debug_build() and get_tree().has_meta("dev_warp_x"):
@@ -233,24 +230,6 @@ func _make_train() -> void:
 		car.region_enabled = true
 		car.region_rect = Rect2(0, 0, 343, CAR.get_height())
 	train.add_child(car)
-	left_leaf.texture = LEFT
-	right_leaf.texture = RIGHT
-	for leaf in [left_leaf, right_leaf]:
-		leaf.centered = false
-		leaf.region_enabled = true
-		train.add_child(leaf)
-	_set_doors(0)
-
-
-func _set_doors(fraction: float) -> void:
-	var w := roundi(18 * fraction)
-	left_leaf.visible = w > 0
-	right_leaf.visible = w > 0
-	if w > 0:
-		left_leaf.region_rect = Rect2(18 - w, 0, w, 96)
-		right_leaf.region_rect = Rect2(0, 0, w, 96)
-		left_leaf.position = Vector2(24, 22)
-		right_leaf.position = Vector2(60 - w, 22)
 
 
 func _make_hall() -> void:
@@ -296,7 +275,7 @@ func _lights() -> void:
 		# 上台阶时影子跟着脚走，窄一些。
 		var y := _ground()
 		var wide := 15.0 if inside else 24.0
-		var dark := hero.modulate.a * (0.45 if inside else 1.0)
+		var dark := hero.modulate.a * (0.45 if inside else hero.on_ground())
 		weather.draw_rect(
 			Rect2(hero.position.x - wide, y - 1, wide * 2.0, 2), Color(0.01, 0.02, 0.04, 0.66 * dark)
 		)
@@ -690,7 +669,7 @@ func _phone() -> void:
 
 ## 脚下的地有多高。门厅的台阶正对着镜头，每一级横着都一样高，所以整条地一起换。
 func _ground() -> float:
-	return FLOOR_Y if tread < 0 else float(TREADS[tread])
+	return hero.ground if tread < 0 else float(TREADS[tread])
 
 
 ## 主角自己走到 x（平地）。
@@ -843,19 +822,11 @@ func _go_down() -> void:
 	_go_inside(false)
 
 
-## 开门上车，进车厢场景。
+## 走到车门正中，迈进去，进车厢场景。
 func _board(to: String) -> bool:
-	var clip: AudioStream = FARE.sound("doors")
-	if clip != null:
-		_play(clip)
-	var tween := create_tween()
-	tween.tween_method(_set_doors, 0.0, 1.0, 0.4)
-	tween.tween_property(hero, "modulate:a", 0.0, 0.25)
-	tween.tween_property(veil, "modulate:a", 1.0, 0.35)
-	await tween.finished
+	await _walk(door_x)
+	await hero.climb(train, veil)
 	if FARE.ride(self, kiosk.from, to):
 		return true
-	_set_doors(0)
-	veil.modulate.a = 0.0
-	hero.modulate.a = 1.0
+	hero.climb_back(FLOOR_Y, veil)
 	return false

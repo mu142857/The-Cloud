@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://planets/scripts/oscar_terminal/far_reed.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/chen.tscn" id="2_chen"]
+
+[node name="FarReed" type="Node2D"]
+script = ExtResource("1_script")
+
+[node name="Chen" parent="." instance=ExtResource("2_chen")]
+
+[node name="Camera" type="Camera2D" parent="."]

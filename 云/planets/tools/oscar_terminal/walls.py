@@ -70,23 +70,23 @@ def band(c, x0, x1, y, h, l, seed=0, under=5, m="marble"):
     c.l[y, inn & (z < -.8)] -= .6; grain(c, b, seed + 5, .7); c.l[b & (c.Y > y + h - 1 - h // 5)] -= .5; x = x0 + int(r.integers(24, 90))
     while x < x1 - 8: c.l[y + 1:y + h, x] -= .7; c.l[y + 1:y + h, min(c.w - 1, x + 1)] += .4; x += int(r.integers(74, 150))
     c.cx[b] += (noise(c.h, c.w, 21, 27, seed + 11) * 7)[b]; q = c.box(x0, y + h, x1, y + h + 2) & on(c); c.l[q] -= .6; q = c.box(x0, y + h + 2, x1, y + h + under) & on(c); c.l[q] -= .3
-def dado(c, x0, x1, y0, y1, l, seed=0, brass=True, w=74):
+def dado(c, x0, x1, y0, y1, l, seed=0, brass=True, w=74, m="marble"):
     """磨石墙裙：几道大面，一两根石纹，隔很远一道接缝。顶上压一条石头和一根铜线"""
-    b = face(c, x0, y0, x1, y1, l, seed, "marble", w, .24, (.15, -.35), 1.0, .26); r = rng(seed, 4); x = x0 + int(r.integers(20, 80))
+    b = face(c, x0, y0, x1, y1, l, seed, m, w, .24, (.15, -.35), 1.0, .26); r = rng(seed, 4); x = x0 + int(r.integers(20, 80))
     while x < x1 - 10:
         c.j[y0:y1, x] = .5; c.l[y0:y1, x] -= .6; c.l[y0:y1, min(c.w - 1, x + 1)] += .5; X, d = x + r.uniform(12, 40), r.uniform(.5, 1.2)
         for y in range(y0 + 4, y1 - int(r.integers(1, 9))):
             X += d + r.uniform(-.5, .5)
             if X < x1 - 1: c.l[y, int(X)] += .5
         x += int(r.integers(86, 150))
-    c.l[b & (c.Y > y1 - 3)] -= .5; band(c, x0, x1, y0 - 5, 5, l + 1.2, seed + 3, 4)
+    c.l[b & (c.Y > y1 - 3)] -= .5; band(c, x0, x1, y0 - 5, 5, l + 1.2, seed + 3, 4, m)
     if brass: hbar(c, x0, x1, y0 + 1, 1, 4.4)
-def ground(c, x0, x1, y, l=2.2, seed=0):
+def ground(c, x0, x1, y, l=2.2, seed=0, m="marble"):
     """楼面：踩亮的一条边、一根铜线，底下是磨光的石头，横着的深浅，隔很远一道接缝"""
-    b = c.put(c.box(x0, y + 3, x1, c.h), "marble", l); a = noise(c.h, c.w, 58, 9, seed + 1); d = noise(c.h, c.w, 15, 4, seed + 2); c.l[b] += (np.round((a * .8 + d * .4) * 2) / 2 * .6 - (c.Y - y) / max(1, c.h - y) * .7)[b]; r = rng(seed, 4); x = x0 + int(r.integers(30, 90))
+    b = c.put(c.box(x0, y + 3, x1, c.h), m, l); a = noise(c.h, c.w, 58, 9, seed + 1); d = noise(c.h, c.w, 15, 4, seed + 2); c.l[b] += (np.round((a * .8 + d * .4) * 2) / 2 * .6 - (c.Y - y) / max(1, c.h - y) * .7)[b]; r = rng(seed, 4); x = x0 + int(r.integers(30, 90))
     while x < x1: c.j[y + 4:c.h, x] = .5; c.l[y + 4:c.h, x] -= .6; c.l[y + 4:c.h, min(c.w - 1, x + 1)] += .5; x += int(r.integers(84, 140))
     c.cx[b] += (noise(c.h, c.w, 13, 8, seed + 5) * 12)[b]; z = noise(3, c.w, 19, 9, seed + 7)[1]
-    for i in range(2): q = c.put(c.box(x0, y + i, x1, y + i + 1), "marble", 4.8 - i * .4); c.l[q] += np.broadcast_to(z * .5, c.l.shape)[q]; c.ny[q] = -1
+    for i in range(2): q = c.put(c.box(x0, y + i, x1, y + i + 1), m, 4.8 - i * .4); c.l[q] += np.broadcast_to(z * .5, c.l.shape)[q]; c.ny[q] = -1
     c.rect(x0, y + 2, x1, y + 3, "brass", 4.6)
 def pool(c, x, y, half, k, tint="a", seed=3, reach=30):
     """门里、灯下落在磨石地上的光：正中最亮，往两边、往下慢慢没了，竖着一缕缕的，边上不齐"""
@@ -110,9 +110,9 @@ def sconce(c, x, y, s=1, r=4, lit=True):
 def column(c, x, y0, y1, w, l=3.4, **k):
     """石柱：借 parts.column 的形，光改成顺着柱身慢慢变，不再一截一截的"""
     from . import parts; o = K(c.w, c.h); parts.column(o, x, y0, y1, w, l, **k); b = o.m == M["stone"]; o.m[b] = M["marble"]; o.cx[b], o.cy[b] = o.X[b], (o.Y + noise(c.h, c.w, 14, 17, x) * 6)[b]; grain(o, b, int(x) + 3, .6); q = np.zeros_like(b); q[:, 2:] = (o.m > 0)[:, :-2]; c.shade(q & (o.m == 0) & c.box(0, y0, c.w, y1), -.6); c.over(o)
-def jamb(c, x0, y0, x1, y1, l, seed=0, n=3):
+def jamb(c, x0, y0, x1, y1, l, seed=0, n=3, m="marble"):
     """门套的一块石头：磨圆的棱一圈亮，正面一个大面，偶尔一道接缝，崩掉一两个角"""
-    b = face(c, x0, y0, x1, y1, l, seed, "marble", 90, .1, (.1, -.1), .8, .12); bevel(c, x0, y0, x1, y1, n, False, .8); r = rng(seed, 6)
+    b = face(c, x0, y0, x1, y1, l, seed, m, 90, .1, (.1, -.1), .8, .12); bevel(c, x0, y0, x1, y1, n, False, .8); r = rng(seed, 6)
     if y1 - y0 > 60:
         for y in (y0 + (y1 - y0) * r.uniform(.28, .4), y0 + (y1 - y0) * r.uniform(.66, .78)): y = int(y); c.l[y, x0:x1] -= .7; c.l[y + 1, x0:x1] += .4
     return b
@@ -140,7 +140,7 @@ def whole(f, fl=238):
 def sub(c, x0, x1, y0=0, h=270):
     """裁一段下来"""
     o = K(x1 - x0, h); n = min(h, c.h - y0)
-    for k in ("m", "l", "q", "a", "nx", "ny", "k", "j"): getattr(o, k)[:n] = getattr(c, k)[y0:y0 + n, x0:x1]
+    for k in ("m", "l", "q", "a", "nx", "ny", "k", "j", "t"): getattr(o, k)[:n] = getattr(c, k)[y0:y0 + n, x0:x1]
     o.cx[:n] = c.cx[y0:y0 + n, x0:x1] - x0; o.cy[:n] = c.cy[y0:y0 + n, x0:x1] - y0; return o
 # 两边共用的灯单，横坐标从大厅左头算起、竖坐标按楼面在 238 行：哪边打墙、打地都用全套，交界两边才是同一格颜色
 LAMPS = {2: [Light(418, 118, 1.5, 46, 22, "a"), Light(612, 118, 1.2, 46, 22, "a"), Light(822, 118, 1.9, 48, 22, "a"), Light(940, 60, .8, 60, 20, "a", None, 1, 40), Light(1200, 118, 2.6, 90, 40, "q")]}

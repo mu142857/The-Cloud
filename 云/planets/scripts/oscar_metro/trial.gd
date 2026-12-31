@@ -9,17 +9,15 @@ const FLOOR_Y := 218.0
 const DOOR_X := 312.0
 
 var here := "central"
-var hero := preload("res://planets/scripts/oscar_hero.gd").new()
+var hero := preload("res://planets/scripts/oscar_terminal/body.gd").new()
 var kiosk := KIOSK.new()
 var reader := READER.new()
 var train := Node2D.new()
-var left := Sprite2D.new()
-var right := Sprite2D.new()
 var prompt := KeyTag.new()
 var veil := ColorRect.new()
 var back := OUTSIDE.new()
 var busy := false
-var _voice := AudioStreamPlayer.new()
+var walk_to := NAN
 
 
 func _ready() -> void:
@@ -33,13 +31,10 @@ func _ready() -> void:
 	train.position = Vector2(DOOR_X + 42, 85)
 	train.scale.x = -1
 	add_child(train)
-	for pair: Array in [[Sprite2D.new(), "train_car"], [left, "train_door_l"], [right, "train_door_r"]]:
-		var s: Sprite2D = pair[0]
-		s.centered = false
-		s.texture = load("res://art/flashback/%s.png" % pair[1])
-		s.region_enabled = pair[1] != "train_car"
-		train.add_child(s)
-	_doors(0.0)
+	var car := Sprite2D.new()
+	car.centered = false
+	car.texture = preload("res://art/flashback/train_car.png")
+	train.add_child(car)
 	var ground := Sprite2D.new()                                  # 站台的地面盖住车轮
 	ground.centered = false
 	ground.texture = FARE.art("stop_" + here)
@@ -54,7 +49,7 @@ func _ready() -> void:
 	reader.position = Vector2(368, 178)
 	add_child(reader)
 	hero.bounds = Vector2(30, 440)
-	hero.solid_fn = func(p: Vector2) -> bool: return p.y >= FLOOR_Y
+	hero.ground = FLOOR_Y
 	hero.position = Vector2(210, FLOOR_Y)
 	add_child(hero)
 	var hud := CanvasLayer.new()
@@ -65,20 +60,6 @@ func _ready() -> void:
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(veil)
 	create_tween().tween_property(veil, "modulate:a", 0.0, 0.35)
-	_voice.bus = "SFX"
-	_voice.volume_db = -9.0
-	add_child(_voice)
-
-
-func _doors(k: float) -> void:
-	var w := roundi(18 * k)
-	left.visible = w > 0
-	right.visible = w > 0
-	if w > 0:
-		left.region_rect = Rect2(18 - w, 0, w, 96)
-		right.region_rect = Rect2(0, 0, w, 96)
-		left.position = Vector2(24, 22)
-		right.position = Vector2(60 - w, 22)
 
 
 func _spot() -> String:
@@ -95,7 +76,10 @@ func _process(delta: float) -> void:
 	hero.dir = 0
 	prompt.visible = not busy
 	if busy or DevWarp.visible:
-		hero.vel = 0.0
+		if is_nan(walk_to):
+			hero.vel = 0.0
+		else:
+			hero.dir = signi(int(signf(walk_to - hero.position.x)))
 		return
 	hero.dir = int(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - int(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
 	hero.fast = Input.is_key_pressed(KEY_SHIFT)
@@ -147,16 +131,10 @@ func _interact(spot: String) -> void:
 
 
 func _board(to: String) -> void:
-	var clip: AudioStream = FARE.sound("doors")
-	if clip != null:
-		_voice.stream = clip
-		_voice.play()
-	var tween := create_tween()
-	tween.tween_method(_doors, 0.0, 1.0, 0.4)
-	tween.tween_property(hero, "modulate:a", 0.0, 0.25)
-	tween.tween_property(veil, "modulate:a", 1.0, 0.35)
-	await tween.finished
+	walk_to = DOOR_X
+	while absf(hero.position.x - DOOR_X) > 1.5:
+		await get_tree().process_frame
+	walk_to = NAN
+	await hero.climb(train, veil)
 	if not FARE.ride(self, here, to, true):
-		_doors(0.0)
-		veil.modulate.a = 0.0
-		hero.modulate.a = 1.0
+		hero.climb_back(FLOOR_Y, veil)

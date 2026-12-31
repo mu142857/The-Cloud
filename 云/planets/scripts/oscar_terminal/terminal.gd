@@ -3,15 +3,17 @@ extends Node2D
 ## 直接按 F6 打开就能走，从 1 层地铁口起。进来之前写一个标记，换别的入口：
 ##   get_tree().set_meta(&"oscar_terminal_entry", "warp")    从砂岩星折跃过来，2 层，从接收机里掉下来
 ##   get_tree().set_meta(&"oscar_terminal_entry", "metro")   从地铁站台进来，1 层
-## 从砂岩星折跃过来的自动有回程票，6 层那扇门用掉它，回砂岩星。只记在这一局里，不进存档。
-## 命令行：--floor=4 直接到那层；--warp；--ticket 有回程票；--lift_check 六层互相都坐一遍，对完就退；
-## --terminal_trip_test 大厅、站台、折跃门换着场景真走一遍（trip_check.gd）。
+##   get_tree().set_meta(&"oscar_terminal_entry", "back:snow")   从别的星球回来，从那扇门里走出来，站在门前
+## 3 到 6 层有八扇门，一扇一颗星球，都不用票。去哪、能不能去只问 far.gd 的 open(id)、go(tree, id)。
+## 命令行：--floor=4 直接到那层；--warp；--back=snow；--lift_check 六层互相都坐一遍，对完就退；
+## --terminal_trip_test 大厅、站台换着场景真走一遍；--terminal_doors_test 八扇门挨个走进去、走出来（都在 trip_check.gd）。
 const LIFT := preload("res://planets/scripts/oscar_terminal/lift.gd")
 const HALL := preload("res://planets/scripts/oscar_terminal/hall.gd")
 const CAB := preload("res://planets/scripts/oscar_terminal/cab.gd")
 const BODY := preload("res://planets/scripts/oscar_terminal/body.gd")
 const RIDER := preload("res://planets/scripts/oscar_terminal/rider.gd")
 const DEPART := preload("res://planets/scripts/oscar_terminal/depart.gd")
+const FAR := preload("res://planets/scripts/oscar_terminal/far.gd")
 const DIALOG := preload("res://scripts/story_dialogue.gd")
 const BAG := preload("res://planets/scripts/oscar_bag.gd")
 const ROBE := preload("res://planets/scripts/oscar_robe.gd")
@@ -28,11 +30,20 @@ const PLATFORM_X := 952.0
 const PICKUP := ["Maury", "莫里", "Maury"]
 ## 说话时对话框指着头顶多高。没写的用帧图的高；6 层门里那位只剩两条腿，上头全是光点。
 const TALL := {"6/stilt": 40.0}
-## 6 层那扇门。脚踩的三级：楼面、中间那级、门槛。
-const SAND := "res://planets/scenes/sand_town.tscn"
-const SAND_BACK := &"sand_from_oscar"
-const DEPART_X := 360.0
-const STAIRS := [231.0, 222.0]
+## 门：站多近算在门前；提示上写什么，依次是英、中、法。
+const PORTAL_NEAR := 34.0
+const PORTALS := {
+	"forest": ["To the Forest", "去森林", "Vers la forêt"],
+	"river": ["To the Riverbank", "去河岸", "Vers le rivage"],
+	"reed": ["To the Reed Fields", "去芦苇地", "Vers la roselière"],
+	"fungal": ["To the Fungal Grounds", "去真菌地", "Vers les terres fongiques"],
+	"cat": ["To the Catfolk World", "去猫娘星", "Vers le monde des chats"],
+	"snow": ["To the Snowfield", "去雪原", "Vers la plaine de neige"],
+	"cloud": ["To the Cloud Deck", "去云层", "Vers la mer de nuages"],
+	"canyon": ["To the Sandstone Planet", "去砂岩星", "Vers la planète de grès"],
+}
+## 还去不了的那扇：门口睡着一只猫。
+const ASLEEP := ["The cat is asleep", "猫睡着了", "Le chat dort"]
 const FEET := 240.0
 const INSIDE := 232.0
 const FAST := 4.0                      # 按住空格，电梯快几倍
@@ -70,9 +81,11 @@ var walk_to := NAN
 var look_at_lift := false
 var ticket: bool:
 	get: return is_inside_tree() and get_tree().has_meta(LIFT.TICKET)      # 换场景那一帧已经不在树里了
+var _hush := 0.0                       # 「猫睡着了」还挂几秒
 var _door := 0                         # 折门开合的编号，新的一次顶掉旧的
 var _swift := 1.0                      # 检查的时候整个跑快一点
 var _checking := false
+var _shut := false                     # 自测用：当场景换不过去
 var _hop := false                      # 检查的时候不等人慢慢走
 var _stops := 0
 
@@ -97,7 +110,11 @@ func _ready() -> void:
 		get_tree().remove_meta(ENTRY)
 	if entry == "warp":                # 折跃票都是来回的
 		get_tree().set_meta(LIFT.TICKET, true)
-	var first := 2 if entry == "warp" else 1
+	for arg in args:
+		if arg.begins_with("--back="):
+			entry = "back:" + arg.trim_prefix("--back=")
+	var back := _find_portal(entry.trim_prefix("back:")) if entry.begins_with("back:") else {}
+	var first := 2 if entry == "warp" else int(back.floor) if not back.is_empty() else 1
 	for arg in args:
 		if arg.begins_with("--floor="):
 			first = clampi(int(arg.trim_prefix("--floor=")), 1, 6)
@@ -109,12 +126,11 @@ func _ready() -> void:
 		if warp_x >= 10000.0:
 			first = clampi(int(warp_x / 10000.0), 1, 6)
 			warp_x = fmod(warp_x, 10000.0)
-	if first == 6:                     # 开发地图、命令行直接到 6 层的，当手里有票
-		get_tree().set_meta(LIFT.TICKET, true)
 	lift.put(first)
 	hall.lift = lift
 	cab.lift = lift
 	hall.walker = hero
+	hero.slope = hall.foot
 	add_child(hall)
 	hero.position = Vector2(PLATFORM_X, FEET)
 	if first > 1:
@@ -132,6 +148,10 @@ func _ready() -> void:
 	pickup.z_index = HALL.Z.SHADE
 	add_child(pickup)
 	_open(first)
+	hero.stand(hero.position.x, hall.foot(hero.position.x), hero.facing)      # 落在坡上的，一上来就踩着坡
+	hero.ground = FEET
+	if not back.is_empty() and first == int(back.floor) and is_nan(warp_x):
+		_stand_inside(back.door)
 	add_child(cam)
 	cam.position = Vector2(_look() + 240.0, 135)
 	add_child(hud)
@@ -142,9 +162,9 @@ func _ready() -> void:
 	bag.can = func() -> bool: return not busy and not in_cab
 	add_child(bag)
 	hall.follow(cam.position.x - 240)
-	if "--terminal_trip_test" in args and not get_tree().root.has_node("TripCheck"):
+	if ("--terminal_trip_test" in args or "--terminal_doors_test" in args) and not get_tree().root.has_node("TripCheck"):
 		get_tree().root.add_child.call_deferred(preload("res://planets/scripts/oscar_terminal/trip_check.gd").new())
-	if entry == "warp":                # 那头是白着过来的，这头从白里亮出来
+	if entry == "warp" or not back.is_empty():      # 那头是白着过来的，这头从白里亮出来
 		veil.color = Color.WHITE
 	if "--lift_check" in args:
 		_check()
@@ -152,6 +172,8 @@ func _ready() -> void:
 		_leap_dump(args)
 	elif entry == "warp" and first == 2:
 		_fall_in()
+	elif not back.is_empty() and first == int(back.floor) and is_nan(warp_x):
+		_come_out(back.door)
 	elif first == 1 and is_nan(warp_x):
 		_come_in()
 
@@ -212,6 +234,7 @@ func _process(delta: float) -> void:
 		who.vel = 0.0
 	cam.position.x = roundf(move_toward(cam.position.x, _look() + 240.0, 510 * delta))
 	hall.follow(cam.position.x - 240)
+	_hush = maxf(0.0, _hush - delta)
 	_refresh()
 
 
@@ -262,10 +285,35 @@ func _spot() -> String:
 		return "lift"
 	if hall.floor_at == 1 and PLATFORM != "" and absf(x - PLATFORM_X) <= 54.0:
 		return "platform"
-	if hall.floor_at == 6 and ticket and absf(x - DEPART_X) <= 26.0:      # 再远一点是和门里那位说话
-		return "depart"
+	if not _portal(x).is_empty():
+		return "portal"
 	var one := _beside(x)
 	return "talk" if one != null else ""
+
+
+## 站在哪扇门前。门里正站着人的，再远一点是和他说话，所以那扇要走近些。
+func _portal(x: float) -> Dictionary:
+	for one: Dictionary in hall.doors():
+		if absf(x - one.x) <= (26.0 if _ahead(one) != null else PORTAL_NEAR):
+			return one
+	return {}
+
+
+## 哪层、哪扇：{floor, door}。没有这颗星球就是空的。
+func _find_portal(id: String) -> Dictionary:
+	for f in range(1, 7):
+		for one: Dictionary in LIFT.data().floors[str(f)].get("doors", []):
+			if one.id == id:
+				return {"floor": f, "door": one}
+	return {}
+
+
+## 正站在这扇门里的旅客。
+func _ahead(door: Dictionary) -> RIDER:
+	for one in hall.people:
+		if one.visible and absf(one.position.x - door.x) < 20.0:
+			return one
+	return null
 
 
 ## 身边说得上话的那位。台词还空着的，当没有。
@@ -275,7 +323,7 @@ func _beside(x: float) -> RIDER:
 	if hall.waiting != null:
 		all.append(hall.waiting)
 	for one: RIDER in all:
-		if absf(one.position.x - x) < 44.0 and not _lines(one.who).is_empty():
+		if one.visible and absf(one.position.x - x) < 44.0 and not _lines(one.who).is_empty():
 			if best == null or absf(one.position.x - x) < absf(best.position.x - x):
 				best = one
 	return best
@@ -301,8 +349,9 @@ func _refresh() -> void:
 				words = "E  " + I18n.row_text(["Lift", "电梯", "Ascenseur"])
 			"platform":
 				words = "E  " + I18n.row_text(["Platform", "站台", "Quai"])
-			"depart":
-				words = "E  " + I18n.row_text(["Warp to the Sandstone Planet", "折跃回砂岩星", "Retour à la planète de grès"])
+			"portal":
+				var id: String = _portal(hero.position.x).id
+				words = I18n.row_text(ASLEEP) if _hush > 0.0 and id == "cat" else "E  " + I18n.row_text(PORTALS[id])
 			"talk":
 				words = "E  " + I18n.row_text(["Talk", "说话", "Parler"])
 	prompt.visible = words != ""
@@ -313,7 +362,7 @@ func _refresh() -> void:
 	if riding or is_nan(at):
 		prompt.rest(FEET + 7.0)
 	else:
-		prompt.under(at, FEET)
+		prompt.under(at, FEET + 2.0 if pick == "portal" else FEET)      # 雪和沙铺到 248 行，提示从 249 行挂起
 
 
 ## 那样东西在屏幕的哪一列。电梯里选楼层挂在按钮盘底下。
@@ -322,7 +371,7 @@ func _under(spot: String) -> float:
 	match spot:
 		"lift": return hall.lob + 240.0 - left
 		"platform": return PLATFORM_X - left
-		"depart": return DEPART_X - left
+		"portal": return float(_portal(hero.position.x).x) - left
 		"talk": return _beside(hero.position.x).position.x - left
 		"pick": return (CAB.button(1).get_center().x + CAB.button(6).get_center().x) * 0.5
 	return NAN
@@ -390,11 +439,11 @@ func _act(spot: String) -> void:
 			_chat(_beside(hero.position.x))
 		"platform":
 			_go_down()
-		"depart":
-			_depart()
+		"portal":
+			_go_through(_portal(hero.position.x))
 
 
-# ---------------------------------------------------------------- 去站台、回砂岩星
+# ---------------------------------------------------------------- 去站台、去别的星球
 ## 走到门正中，背过身进去，暗下来，换成站台。
 func _go_down() -> void:
 	busy = true
@@ -416,67 +465,104 @@ func _go_down() -> void:
 	busy = false
 
 
-## 折跃回砂岩星。门里那位先散完，主角走上两级站到门槛上，从头往下散成光点，画面白掉，换场景。
-## 场景在散的时候就开始读。哪一步不成，白的退掉，人退回楼面，票还在。
-func _depart() -> void:
-	busy = true
-	var dots := DEPART.new()
-	dots.z_index = HALL.Z.HERO + 1
-	add_child(dots)
-	var ahead: RIDER = null
-	for one in hall.people:
-		if absf(one.position.x - DEPART_X) < 20.0:
-			ahead = one
-	var plain := DisplayServer.get_name() == "headless"      # 无窗口的时候没有后台读场景
-	if not plain:
-		ResourceLoader.load_threaded_request(SAND)
-	if ahead != null:
-		var tall := float(ahead.card.h)
-		ahead.material = DEPART.skin(Vector2(ahead.card.w, tall))
-		_play(BELL)
-		await _over(0.7, func(u: float) -> void:
-			var row := roundf(lerpf(tall * 0.4, tall + 2.0, u))
-			ahead.material.set_shader_parameter("gone", row)
-			dots.puff(ahead.position + Vector2(0, float(ahead.card.oy) + row), 12.0, 34.0, get_process_delta_time()))
-		ahead.hide()
-	await _walk(hero, DEPART_X)
-	hero.view = BODY.BACK
-	await _wait(0.16)
-	hall.walker_in = true
-	for y: float in STAIRS:
-		await _sink(hero, y, 0.3)
-		await _wait(0.06)
-	await _wait(0.2)
-	var light: ShaderMaterial = hero._view.material
-	var was := light.shader
-	light.shader = DEPART.melt(was)
-	_play(preload("res://audio/sfx/engine_try.wav"))
-	veil.color = Color.WHITE
-	await _over(1.5, func(u: float) -> void:
-		var row := roundf(lerpf(14.0, 106.0, u))
-		light.set_shader_parameter("gone", row)
-		if u < 0.92:
-			dots.puff(hero.position + Vector2(0, row - 94.0), 13.0, 46.0, get_process_delta_time())
-		veil.modulate.a = smoothstep(0.74, 1.0, u))
-	hero.hide()
-	await _wait(0.12)
-	var next: PackedScene = load(SAND) if plain else ResourceLoader.load_threaded_get(SAND)
-	get_tree().set_meta(SAND_BACK, true)
-	get_tree().remove_meta(LIFT.TICKET)
-	if next != null and next.can_instantiate() and get_tree().change_scene_to_packed(next) == OK:
+## 走到门正中按 E：背过身，迈过门槛，人在门里站住了画面才白，全白了才换场景。
+## 走法、秒数和 tools/oscar_terminal/doorway.py 的离线预览一样。没去成就从门里走回来。
+func _go_through(door: Dictionary) -> void:
+	if door.is_empty():
 		return
-	get_tree().remove_meta(SAND_BACK)
-	get_tree().set_meta(LIFT.TICKET, true)
-	light.shader = was
-	dots.queue_free()
+	busy = true
+	if not FAR.open(door.id):          # 猫还睡着：让开一点，看它睁一只眼
+		if absf(hero.position.x - door.x - 24.0) > 14.0:
+			await _walk(hero, door.x + 24.0)
+		hero.facing = -1
+		if door.id == "cat":
+			hall.wink()
+			_hush = 2.2
+		_play(TAP, 0.6)
+		busy = false
+		return
+	var ahead := _ahead(door)
 	if ahead != null:
-		ahead.material = null
-		ahead.show()
-	hero.show()
-	hall.walker_in = false
-	hero.rise(FEET)
+		await _dissolve(ahead)
+	await _walk(hero, door.x)
+	var there: String = FAR.PLACES[door.id].scene
+	var plain := DisplayServer.get_name() == "headless"      # 无窗口的时候没有后台读场景
+	if not plain:                      # 背过身就开始读，黑下来的时候多半读好了
+		ResourceLoader.load_threaded_request(there)
+	hero.view = BODY.BACK
+	await _wait(0.12)
+	await _cross(door, true)
+	await _wait(0.18)
+	veil.color = Color.WHITE           # 那边落地是从白里亮出来，这边也白，过门中间不跳
+	await _over(0.36, func(u: float) -> void: veil.modulate.a = u)
+	await _wait(0.06)
+	var kept: Resource = null if plain else ResourceLoader.load_threaded_get(there)      # 拿在手里，go() 里那一下就不用再读
+	if not _shut and FAR.go(get_tree(), door.id):
+		return
+	kept = null
+	await _over(0.3, func(u: float) -> void: veil.modulate.a = 1.0 - u)
+	await _come_out(door)
+
+
+## 门里那位先散完，从头往下。
+func _dissolve(who: RIDER) -> void:
+	var dots := DEPART.new()
+	dots.z_index = HALL.Z.MOTE
+	add_child(dots)
+	var tall := float(who.card.h)
+	who.material = DEPART.skin(Vector2(who.card.w, tall))
+	_play(BELL)
+	await _over(0.7, func(u: float) -> void:
+		var row := roundf(lerpf(tall * 0.4, tall + 2.0, u))
+		who.material.set_shader_parameter("gone", row)
+		dots.puff(who.position + Vector2(0, float(who.card.oy) + row), 12.0, 34.0, get_process_delta_time()))
+	who.hide()
+	get_tree().create_timer(1.4).timeout.connect(dots.queue_free)
+
+
+## 迈过门槛。脚从门前那一行挪到门里那一行，过了门洞的底边就换到墙后头，门框、雪、水自然挡在前面。
+func _cross(door: Dictionary, inward: bool) -> void:
+	var near := float(door.foot)
+	var deep := float(door.deep)
+	hero.ground = near if inward else deep
+	hero.march = true
+	await _over(0.62, func(u: float) -> void:
+		var k := smoothstep(0.0, 1.0, u)
+		var y := roundf(lerpf(near, deep, k) if inward else lerpf(deep, near, k))
+		hero.rise(y)
+		_behind(y <= float(door.edge) + 3.0 and (inward or u < 1.0))
+		if hall.walker_in:             # 门洞没多宽，摊开的触手往里收
+			hero.gather(18.0, get_process_delta_time()))
+	hero.march = false
+
+
+## 人在墙后头（门里）还是墙前头。
+func _behind(yes: bool) -> void:
+	hall.walker_in = yes
+	hero.z_index = HALL.Z.INDOOR if yes else HALL.Z.HERO
+	hero.slope = Callable() if yes else hall.foot
+
+
+func _stand_inside(door: Dictionary) -> void:
+	var ahead := _ahead(door)          # 从这扇门里出来的时候，原来站在门里那位已经走了
+	if ahead != null:
+		ahead.hide()
+	_behind(true)
+	hero.stand(door.x, door.deep)
+	hero.view = BODY.FRONT
+
+
+## 从门里走出来，站到门前。
+func _come_out(door: Dictionary) -> void:
+	busy = true
+	_stand_inside(door)
+	await _wait(0.3)
+	await _cross(door, false)
+	_behind(false)
+	hero.ground = FEET
+	await _wait(0.12)
 	hero.view = BODY.SIDE
-	create_tween().tween_property(veil, "modulate:a", 0.0, 0.4)
+	hero.facing = 1
 	busy = false
 
 
@@ -814,10 +900,9 @@ func _check() -> void:
 			worst = maxf(worst, absf(trip.y((i * 30 + 1) / 60.0) - float(sheet[key][i])))
 	if worst > 0.6:
 		bad.append("和离线预览差 %.2f 格" % worst)
-	if LIFT.can(6, false) or not LIFT.can(6, true):
-		bad.append("回程票的开关不对")
-	var had := ticket
-	get_tree().set_meta(LIFT.TICKET, true)
+	for f in range(1, 7):
+		if not LIFT.can(f, false):
+			bad.append("%d 层还要票" % f)
 	bad.append_array(_wide_prompts())
 	var stale := {}                    # 画出来的裁剪和现在的对不上的旅客
 	var seen_folk := [0]
@@ -882,8 +967,6 @@ func _check() -> void:
 				bad.append("%s、一秒 %d 帧翻出来：%s" % ["律师袍" if robe else "大衣", rate, one])
 	ROBE.worn = worn
 	Engine.max_fps = fps
-	if not had:
-		get_tree().remove_meta(LIFT.TICKET)
 	print("LIFT_CHECK 坐了 %d 对，中途停了 %d 次，和离线预览最多差 %.2f 格；台词量了 %d 句；旅客裁剪看了 %d 次；翻出来时触手最长 %.0f 格" % [seen.size(), _stops, worst, said[0], seen_folk[0], longest])
 	print("LIFT_CHECK ", "通过" if bad.is_empty() and seen.size() == 30 else "没过 " + str(bad))
 	get_tree().quit(0 if bad.is_empty() else 1)
@@ -910,8 +993,8 @@ func _check_talk() -> Array:
 				due = "lift"
 			elif f == 1 and absf(x - PLATFORM_X) <= 54.0:
 				due = "platform"
-			elif f == 6 and absf(x - DEPART_X) <= 26.0:
-				due = "depart"
+			elif not _portal(x).is_empty():
+				due = "portal"
 			if due != "" and spot != due:
 				bad["%d 层 %d 该是 %s，出了 %s" % [f, x, due, spot]] = true
 			if spot == "talk":
@@ -978,6 +1061,25 @@ func _wide_prompts() -> Array:
 			var box := prompt.get_rect()
 			if not prompt.visible or not Rect2(4, FEET + 1.0, 472, 270.0 - FEET - 1.0).encloses(box):
 				bad.append("%s 提示「%s」放不下 %s" % [code, prompt.text, box])
+	busy = false
+	riding = false
+	in_cab = false
+	var here := hall.floor_at
+	for f in range(3, 7):              # 每扇门，猫那扇再看一眼「猫睡着了」
+		_open(f)
+		for door: Dictionary in hall.doors():
+			hero.position.x = door.x
+			cam.position.x = _look() + 240.0
+			for code: String in ["en", "zh", "fr"]:
+				I18n.lang = code
+				for hush: float in [0.0, 1.0]:
+					_hush = hush
+					_refresh()
+					var box := prompt.get_rect()
+					if not prompt.visible or not Rect2(4, 249, 472, 21).encloses(box) or absf(box.get_center().x - (door.x - cam.position.x + 240.0)) > 1.5 and box.position.x > 6.5 and box.end.x < 473.5:
+						bad.append("%s 门 %s 提示「%s」不对 %s" % [code, door.id, prompt.text, box])
+	_hush = 0.0
+	_open(here)
 	I18n.lang = was
 	busy = kept[0]
 	in_cab = kept[1]

@@ -1,13 +1,16 @@
 extends "res://planets/scripts/oscar_hero.gd"
-## 折跃站里的主角：走路照旧，多了正面和背影（进出电梯用），多了往下沉一沉。
+## 折跃站和各站台上的主角：走路照旧，多了正面和背影（进出电梯、上地铁用），多了往下沉一沉。
 ## 正面是 hero.png 第 19 行；背影是 tools/oscar_terminal/export.py 照正面推出来的，大衣和律师袍各一张。
 enum { SIDE, FRONT, BACK }
 const FACE := preload("res://planets/art/hero/hero.png")
 const ART := "res://planets/art/oscar/terminal/"
 const HALL := preload("res://planets/scripts/oscar_hall.gd")
+const SILL := 198.0                    # 地铁车门的门槛在哪一行
+const CURB := 211.0                    # 站台边在哪一行，抬过去就算在车里了
 
 var view := SIDE
 var ground := 240.0                    # 脚踩在哪一行
+var slope: Callable                    # 有坡的地方：这一列脚踩在哪一行（折跃站的雪和沙）。没给就是平的
 var sag := 0                           # 电梯一动，身子往下沉几格
 var march := false                     # 正着、背着走那几步：人没有横着挪，手脚照走路动
 var dip := 0.0                         # 落地那一下，身子压下去几格；触手的根跟着沉，尖不动
@@ -16,10 +19,11 @@ var _air := -1.0                       # 正在空中，走到几成；-1 就是
 var _spots := PackedVector2Array()     # 六条触手各自要落在哪一格
 var _backs := {}
 var _shade: Sprite2D
+var _spot := -1                         # 上车以前排在第几个，没走成要排回去
 
 
 func _init() -> void:
-	solid_fn = func(p: Vector2) -> bool: return p.y >= ground
+	solid_fn = func(p: Vector2) -> bool: return p.y >= (minf(ground, slope.call(p.x)) if slope.is_valid() else ground)
 
 
 ## 影子落在身后的板墙上，不落到地上。
@@ -51,6 +55,53 @@ func rise(y: float) -> void:
 		for i in l.nodes.size():
 			l.nodes[i].y += d
 	_place_node()
+
+
+## 门洞窄，摊开的触手往身子底下收，离正中不超过 wide 格。
+func gather(wide: float, delta: float) -> void:
+	for l in legs:
+		l.tip.x = move_toward(l.tip.x, clampf(l.tip.x, _x - wide, _x + wide), 90.0 * delta)
+		l.goal.x = clampf(l.goal.x, _x - wide, _x + wide)
+
+
+# ---------------------------------------------------------------- 上地铁
+## 先走到门正中再叫它：转过身，迈过门槛进车里，人在门里头了画面才暗。
+## 车门一直开着，到车厢里再关（ride.gd），所以不会有人站在关上的门外面。
+func climb(train: Node2D, veil: CanvasItem) -> void:
+	var low := ground
+	_spot = get_index()
+	vel = 0.0
+	view = BACK
+	await get_tree().create_timer(0.12).timeout
+	var fade := create_tween()
+	fade.tween_property(veil, "modulate:a", 1.0, 0.36).set_delay(0.42)
+	march = true
+	var t := 0.0
+	while t < 0.5:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		rise(roundf(lerpf(low, SILL, smoothstep(0.0, 1.0, minf(1.0, t / 0.5)))))
+		for l in legs:                 # 门洞只有 36 格宽，摊开的触手收进来，别搭在车皮上
+			l.tip.x = move_toward(l.tip.x, clampf(l.tip.x, _x - 15.0, _x + 15.0), 90.0 * get_process_delta_time())
+			l.goal.x = clampf(l.goal.x, _x - 15.0, _x + 15.0)
+		if ground < CURB and get_index() > train.get_index() + 1:      # 过了站台边，站台上的人就挡在前头
+			get_parent().move_child(self, train.get_index() + 1)
+	march = false
+	while fade.is_running():
+		await get_tree().process_frame
+
+
+## 没走成：退回站台上。
+func climb_back(low: float, veil: CanvasItem) -> void:
+	rise(low)
+	view = SIDE
+	get_parent().move_child(self, _spot)
+	veil.modulate.a = 0.0
+
+
+## 脚下那团影子还剩多少。它在站台上，人迈进车里就没了。
+func on_ground() -> float:
+	return clampf((ground - SILL) / (CURB - SILL), 0.0, 1.0)
 
 
 # ---------------------------------------------------------------- 跳

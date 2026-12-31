@@ -1,7 +1,7 @@
 extends Node2D
 ## 折跃站的一层厅。图和尺寸全从 data/oscar_terminal.json 来，那份和 art/oscar/terminal/ 是 tools/oscar_terminal/export.py 一起出的。
-## 前后：天、远楼 → 里屋 → 井壁和轿厢 → 主角正走进电梯 → 折门 → 墙 → 掉着的 → 行李山 → 旅客 → 主角 → 楼面的影子 → 前景。
-## 每层一个固定的倍率：天 0.05，远楼 0.15，里屋 0.40，墙和人 1.00，前景 1.25。
+## 前后：窗外 → 里屋、门里 → 井壁和轿厢 → 主角正走进电梯或门里 → 折门 → 墙 → 掉着的 → 行李山、水、云、芦苇、猫 → 旅客 → 主角 → 楼面的影子 → 盖住脚的雪和沙 → 前景。
+## 每层一个固定的倍率：窗外四层是法务街那四张（art/city/ 的 sky ridge far midfar），0、0.06、0.18、0.38；里屋和门里 0.40，墙和人 1.00，前景 1.25。
 const LIFT := preload("res://planets/scripts/oscar_terminal/lift.gd")
 const RIDER := preload("res://planets/scripts/oscar_terminal/rider.gd")
 const ART := "res://planets/art/oscar/terminal/"
@@ -10,7 +10,13 @@ const FL := 238.0
 const G0 := 158.0
 const GT := 68.0
 const GW := 164.0
-enum Z { SKY = -20, FAR, ROOM, BEHIND, SHAFT, INDOOR, GATE, WALL, DROP, HEAP, GLASS, GLOW, FOLK, SHADE, HERO = 0, FLOOR = 5, FRONT = 8 }
+const FEET := 240.0                    # 平地上脚踩在哪一行
+const CITY := "res://art/city/"
+const DRIFT := preload("res://planets/scripts/oscar_terminal/drift.gd")
+const HOLE := preload("res://planets/scripts/oscar_terminal/hole.gdshader")
+## 睡着的猫醒一只眼：几秒的时候换哪一格。
+const WINK := [[0.0, 5], [0.1, 6], [1.7, 5], [1.8, 0]]
+enum Z { SKY = -20, FAR, ROOM, BEHIND, SHAFT, INDOOR, GATE, WALL, DROP, HEAP, GLASS, GLOW, FOLK, SHADE, MOTE, HERO = 0, FLOOR = 5, LIP, FRONT = 8 }
 
 static var _art := {}
 
@@ -34,6 +40,11 @@ var _feet := Node2D.new()
 var _floor := ColorRect.new()
 var _drops := Node2D.new()
 var _heap: Sprite2D
+var _city: Array = []                  # [图, 倍率, 从哪一列看起]
+var _brow := Node2D.new()              # 窗外整套往下挪空出来的那几行天
+var _live: Array = []                  # [图, 它在 json 里那条]
+var _drift: DRIFT
+var _wink := -1.0
 var _falling: Array = []               # 接收机里掉着的：[图, x, 底在哪一行, 多快]
 var _next := 1.0
 var _heave := 0.0
@@ -49,7 +60,7 @@ static func art(name_: String) -> Texture2D:
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(_stage)
-	for one: Array in [[_shaft, Z.SHAFT, _draw_shaft], [_gate, Z.GATE, _draw_gate], [_glow, Z.GLOW, _draw_glow], [_feet, Z.SHADE, _draw_feet], [_drops, Z.DROP, _draw_drops]]:
+	for one: Array in [[_shaft, Z.SHAFT, _draw_shaft], [_gate, Z.GATE, _draw_gate], [_glow, Z.GLOW, _draw_glow], [_feet, Z.SHADE, _draw_feet], [_drops, Z.DROP, _draw_drops], [_brow, Z.SKY, _draw_brow]]:
 		one[0].z_index = one[1]
 		one[0].draw.connect(one[2])
 		add_child(one[0])
@@ -85,13 +96,21 @@ func build(f: int, gone := false) -> void:
 	_falling.clear()
 	waiting = null
 	_heap = null
+	_city.clear()
+	_live.clear()
+	_drift = null
+	_wink = -1.0
 	var rate: Dictionary = LIFT.data().rate
-	if info.get("sky", false):
-		_planes.append([_plane("sky", Z.SKY), float(rate.sky)])
-		_planes.append([_plane("far", Z.FAR), float(rate.far)])
+	if info.has("city"):
+		for one: Array in rate.city:
+			_city.append([_outside(one[0]), float(one[1]), float(info.city.phase) if float(one[1]) > 0.0 else 0.0])
 	for i in info.rooms.size():
 		var room := _plane("room%d" % i, Z.ROOM)
 		room.region_enabled = true
+		if info.rooms[i].size() > 5:
+			room.material = ShaderMaterial.new()
+			room.material.shader = HOLE
+			room.material.set_shader_parameter("hole", art("%d/hole%d" % [f, i]))
 		_rooms.append([room, info.rooms[i], float(rate.room)])
 	if info.get("behind", false):
 		_plane("behind", Z.BEHIND)
@@ -100,13 +119,81 @@ func build(f: int, gone := false) -> void:
 		_heap = _plane("heap", Z.HEAP)
 	if info.get("gl", false):
 		_plane("gl", Z.GLASS)
+	if info.has("lip"):
+		_plane("lip", Z.LIP, Vector2(info.lip[0], info.lip[1]))
+	for card: Dictionary in info.get("live", []):
+		var s := _plane(card.tex, Z.LIP if card.front else Z.HEAP, Vector2(card.x, card.y))
+		s.region_enabled = true
+		_live.append([s, card])
+	if not info.get("motes", []).is_empty():
+		_drift = DRIFT.new()
+		_drift.all = info.motes
+		_drift.z_index = Z.MOTE
+		_stage.add_child(_drift)
+	_move()
 	_planes.append([_plane("front", Z.FRONT), float(rate.front)])
 	for i in info.people.size():
 		people.append(_person(info.people[i]))
 	if info.has("wait") and not gone:
 		waiting = _person(info.wait)
-	for one: Node2D in [_shaft, _gate, _glow, _feet, _drops]:
+	for one: Node2D in [_shaft, _gate, _glow, _feet, _drops, _brow]:
 		one.queue_redraw()
+
+
+## 窗外的一层：作者的原图，左右接着重来，不另存一份。
+func _outside(name_: String) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.centered = false
+	s.texture = SHOP.art(CITY + name_ + ".png")
+	s.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	s.region_enabled = true
+	s.position.y = float(info.city.dy)
+	s.z_index = Z.SKY if name_ == "sky" else Z.FAR
+	_stage.add_child(s)
+	return s
+
+
+## 脚踩在哪一行：平地 240，雪坡、沙坡上跟着坡走。
+func foot(x: float) -> float:
+	var line: Array = info.get("ground", [])
+	return FEET if line.is_empty() else float(line[clampi(roundi(x), 0, line.size() - 1)])
+
+
+## 这层的门：[{id, x, half 门洞半宽, foot 门前脚在哪一行, edge 门洞底边, deep 走进去以后脚在哪一行}]
+func doors() -> Array:
+	return info.get("doors", [])
+
+
+## 猫睁开一只眼看看，又睡了。
+func wink() -> void:
+	_wink = 0.0
+
+
+## 会动的那几样现在第几格。一拍 100 毫秒，和 worlds.py 的 when() 一样。
+func _frame(id: String, n: int) -> int:
+	var b := int(clock * 10.0)
+	if id != "cat":
+		return b % n
+	if _wink >= 0.0:
+		var now := 0
+		for one: Array in WINK:
+			if _wink >= one[0]:
+				now = one[1]
+		return now
+	var q := b % 94                    # 九秒动一次耳朵
+	if q >= 60 and q <= 62:
+		return 4 if q == 61 else 3
+	q = b % 34                         # 喘气
+	return 0 if q < 12 or q >= 29 else 2 if q >= 15 and q < 26 else 1
+
+
+func _move() -> void:
+	for one: Array in _live:
+		var card: Dictionary = one[1]
+		var i := _frame(card.id, int(card.n))
+		one[0].region_rect = Rect2(i % int(card.cols) * card.w, i / int(card.cols) * card.h, card.w, card.h)
+	if _drift != null:
+		_drift.at(clock)
 
 
 func _person(card: Dictionary) -> RIDER:
@@ -131,21 +218,33 @@ func follow(left: float) -> void:
 			s.position.x = left - roundf(left * one[1]) - float(info.pf)
 		else:
 			s.position.x = left + 240 - int(s.texture.get_width()) / 2 - roundf((left - mid) * one[1])
+	for one: Array in _city:
+		one[0].position.x = left
+		one[0].region_rect = Rect2(roundf(left * one[1]) + one[2], 0, 480, 270)
+	_brow.position.x = left
 	for one: Array in _rooms:
 		var s: Sprite2D = one[0]
 		var r: Array = one[1]
-		var a := maxf(0.0, r[2] - r[4] - left)
-		var b := minf(480.0, r[2] + r[4] - left)
+		var more := 30.0 if r.size() > 5 else 0.0      # 有形状的，形状说了算，框放宽一点
+		var a := maxf(0.0, r[2] - r[4] - more - left)
+		var b := minf(480.0, r[2] + r[4] + more - left)
 		s.visible = b > a
 		if s.visible:
 			var x: float = 240.0 - int(r[0]) / 2 - roundf((left - r[2] + 240.0) * one[2])
 			s.region_rect = Rect2(a - x, 0, b - a, r[1])
 			s.position = Vector2(left + a, r[3])
+			if more > 0.0:
+				s.material.set_shader_parameter("shift", Vector2(left + x - r[5], 0))
 	_floor.position = Vector2(left, FL + 3)
 
 
 func step(delta: float) -> void:
 	clock += delta
+	if _wink >= 0.0:
+		_wink += delta
+		if _wink > 1.9:
+			_wink = -1.0
+	_move()
 	for one in people:
 		one.step(delta)
 	if waiting != null:
@@ -257,6 +356,20 @@ func _draw_glow() -> void:
 	needle(_glow, Vector2(lob + at[0], at[1]), lift.level())
 
 
+## 影子贴着坡走：一列一列放。
 func _draw_feet() -> void:
-	if walker != null and walker.visible and not walker_in:
+	if walker == null or not walker.visible or walker_in:
+		return
+	var x := roundf(walker.position.x) - 28.0
+	if not info.has("ground"):
 		_feet.draw_texture(art("cab/foot"), Vector2(walker.position.x - 28, FL - 1))
+		return
+	for i in 56:
+		_feet.draw_texture_rect_region(art("cab/foot"), Rect2(x + i, foot(x + i) - 3.0, 1, 8), Rect2(i, 0, 1, 8))
+
+
+## 窗外整套往下挪了几行，空出来的用天的第一行一行行补上。
+func _draw_brow() -> void:
+	if info.has("city"):
+		for y in int(info.city.dy):
+			_brow.draw_texture_rect_region(SHOP.art(CITY + "sky.png"), Rect2(0, y, 480, 1), Rect2(0, 0, 480, 1))

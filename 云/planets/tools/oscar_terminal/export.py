@@ -41,6 +41,7 @@ def rec_person(c, who, x, L, y=FL, flip=False, **o): c.shade(c.disc(x, FL + 2, 2
 def rec_put(c, who, x, y, L, flip=False, **o): REC.append(dict(kind="摆", who=who, x=x + REC.dx, y=y + REC.dy, L=shift(L, REC.dx, REC.dy), flip=flip, o=o))
 def rec_go(c, who, x, y): REC.append(dict(kind="散", who=who, x=x, y=y, L=[], flip=False, o={}))
 def hook(on):
+    from . import worlds as WL; WL.person = rec_person if on else _p
     HL.person = rec_person if on else _p; HL.put_person = S1.put_person = S2.put_person = S3.put_person = rec_put if on else _pp; S3.going = rec_go if on else _go
 def frames(r, name):
     """一位在厅里的人，自己的灯底下，动作一拍一帧"""
@@ -67,8 +68,9 @@ def vanish(c, who, x, y, b):
     while i < 120: q = int(r.integers(1, 5)); cut[i:i + q] = r.integers(0, 12); i += q
     lift = np.round(np.sin(np.arange(120) * .7 + b / 24 * math.tau) * 1.2); cut = cut + lift; gone = p.Y < 108 - 38 + cut[None] - 6; edge = (p.m > 0) & ~gone & (p.Y < 108 - 38 + cut[None] - 1); p.m[gone] = 0; p.put(edge, "warp", 9, 0); c.over(p, x - 60, y - 108)
     for i in range(16): X, d, n, v = x + int(r.normal(0, 9)), int(r.integers(0, 40)), 1 + (r.random() < .4), int(r.integers(1, 3)); k = (d + b * v * 40 // 24) % 40; X += (0, 0, 1, 1, 0, -1)[(k // 7 + i) % 6]; c.rect(X, y - 34 - k, X + 1, y - 34 - k + n, "warp", 9.6 - k * .09, 0)
-def lobby_(f):
+def lobby_(f, s=None):
     """电梯间那一屏，轿厢到了没到各一张"""
+    if s is not None: c = W.V.sub(s.canvas, s.lob, s.lob + 480) if s.canvas.w > 480 else s.canvas; W._c["HL", f] = [Light(g.x - s.lob, g.y, g.p, g.r, g.z, g.tint) for g in s.L]; z = dup(c); light(z, [Light(240, 176, 2.4, 46, 14, "a", None, 1, 60)], .25, 1.2, .45); q = dup(c); q.l = np.maximum(q.l, z.l); q.a = np.maximum(q.a, z.a); W.V.pool(q, 240, FL, 74, 1); return c, q
     HL.gate(f); c = W.lobby(f); z = dup(c); light(z, [Light(240, 176, 2.4, 46, 14, "a", None, 1, 60)], .25, 1.2, .45); q = dup(c); q.l = np.maximum(q.l, z.l); q.a = np.maximum(q.a, z.a); W.V.pool(q, 240, FL, 74, 1); return c, q
 def gates(L):
     """折门 33 格开合，从关严到开足"""
@@ -80,6 +82,7 @@ def bake(im, rays):
     a = np.array(im); al = a[..., 3].copy(); q = reflect(a, FL + 3, H, rays, 0, 0, a.shape[1]); q[..., 3] = al; return Image.fromarray(q)
 def lamps_(L): return [[round(g.x), round(g.y), round(g.r * 2.1), "#ffcd82" if g.tint == "a" else "#8fe6d2"] for g in L if g.p > .7]
 def floor(f):
+    if f > 2: return world_(f)
     REC.clear(); REC.dx = REC.dy = 0; hook(True); d = f"{f}/"; heap_ = None
     if f == 2:
         old, hp = S1.hall, S1.heap; REC.dx = 66; S1.hall = lambda *a, **k: old(None, True, 1.0, False, False); S1.heap = lambda *a, **k: None; s = hall(2); bare = s.wall; got = list(REC)
@@ -98,8 +101,41 @@ def floor(f):
     if f in WHO_WAIT:                                                      # 电梯口等着的那位
         who, x, _ = WHO_WAIT[f]; r["wait"] = frames(dict(kind="整", who=who, x=s.lob + x, y=FL, L=s.L, flip=x > 240, o=dict(look=1) if who == "moth" else {}), d + "wait.png"); r["wait"]["cab"] = WHO_WAIT[f][2]
     part(f"层{f}", r); print(f, "层好了", s.w, flush=True)
+def crop_(im):
+    b = im.getbbox(); return im.crop(b), b
+def world_(f):
+    """3 到 6 层（worlds.py）：窗外直接用 art/city/ 那四张，这里只写挪几行、从哪儿看起；门里那间带一张门洞的形状；会动的单独出帧"""
+    from . import worlds as WL
+    REC.clear(); REC.dx = REC.dy = 0; hook(True); d = f"{f}/"; s = WL.floor(f); hook(False)
+    r = dict(f=f, w=s.w, lob=s.lob, name=LAY[f]["name"], rooms=[], people=[], lamps=lamps_(s.L), spots=WL.MOVED[f], pf=PF, city=dict(dy=s.dy, phase=s.phase))
+    save(bake(s.wall, s.rays), d + "wall.png"); save(WL.front_im(s, False), d + "front.png")
+    for k in ("behind", "gl"):
+        if getattr(s, k, None): save(getattr(s, k), d + k + ".png"); r[k] = True
+    for i, (im, hx, y, half, *hole) in enumerate(s.rooms):                 # 门洞的形状：白的地方才看得见门里
+        if not hole: save(im, d + f"room{i}.png"); r["rooms"].append([im.width, im.height, hx, y, half]); continue
+        a, b = max(0, hx - half - 30), min(s.w, hx + half + 30); m = np.zeros((im.height, b - a, 4), np.uint8); h = hole[0][y:y + im.height, a:b]; m[:h.shape[0]][h] = 255; save(im, d + f"room{i}.png"); save(m, d + f"hole{i}.png"); r["rooms"].append([im.width, im.height, hx, y, half, a])
+    g = WL.ground(s)
+    if s.mounds:
+        im, b = crop_(WL.lip(s)); save(im, d + "lip.png"); r["lip"] = [b[0], b[1]]; r["ground"] = [int(v) for v in g]
+    solid = np.isin(s.top.m, [M["snow"], M["dune"]]); seen = {q.id: [np.nonzero(h[4][:, h[1]] & ~solid[:, h[1]])[0] for h in s.rooms if h[1] == q.x and len(h) > 4][0] for q in s.gates}
+    r["doors"] = [dict(id=q.id, x=q.x, half=int(q.half), foot=int(g[q.x]), edge=int(seen[q.id][-1]) + 1, deep=WL.G.INSIDE.get(q.id, 231)) for q in s.gates]; print(r["doors"])
+    r["live"] = []; r["motes"] = WL.motes(s)
+    for q in s.gates:
+        if q.id not in WL.TURNS: continue
+        F_ = [WL.live_im(s, q.id, i) for i in range(WL.TURNS[q.id])]
+        for j, (w, _) in enumerate(F_[0]):
+            A = [np.array(e[j][1]) for e in F_]; on = np.max([a[..., 3] for a in A], 0) > 0; ys, xs = np.nonzero(on.any(1))[0], np.nonzero(on.any(0))[0]; y0, y1, x0, x1 = int(ys[0]), int(ys[-1]) + 1, int(xs[0]), int(xs[-1]) + 1; cols = max(1, 2000 // (x1 - x0)); n = len(A); o = np.zeros(((y1 - y0) * -(-n // cols), (x1 - x0) * min(n, cols), 4), np.uint8)
+            for i, a in enumerate(A): o[i // cols * (y1 - y0):(i // cols + 1) * (y1 - y0), i % cols * (x1 - x0):(i % cols + 1) * (x1 - x0)] = a[y0:y1, x0:x1]
+            nm = f"live_{q.id}" + ("_front" if w == "前" else ""); save(o, d + nm + ".png"); r["live"].append(dict(id=q.id, tex=nm, x=x0, y=y0, w=x1 - x0, h=y1 - y0, cols=cols, n=n, front=w == "前")); print(f, nm, o.shape, flush=True)
+    c, q = lobby_(f, s); save(differ(c.image(), q.image()), d + "glow.png"); save(gates(W._c["HL", f] + [Light(170, 120, 1.7, 70, 34, "a")]), d + "gate.png")
+    for i, p in enumerate(REC): r["people"].append(frames(p, d + f"p{i}_{p['who']}.png")); print(f, p["who"], p["x"], p["y"], r["people"][-1]["n"], "帧", flush=True)
+    if f in WHO_WAIT:
+        who, x, _ = WHO_WAIT[f]; r["wait"] = frames(dict(kind="整", who=who, x=s.lob + x, y=FL, L=s.L, flip=x > 240, o=dict(look=1) if who == "moth" else {}), d + "wait.png"); r["wait"]["cab"] = WHO_WAIT[f][2]
+    if hasattr(s, "sign"): r["sign"] = s.sign
+    part(f"层{f}", r); print(f, "层好了", s.w, flush=True)
 # ---- 电梯 ----
 def lift():
+    hook(True); [__import__("oscar_terminal.worlds", fromlist=["floor"]).floor(f) for f in (3, 4, 5, 6)]; hook(False); REC.clear()      # 栅门外看见的厅里没有人
     d = "cab/"; r = {}; b = base(); save(b.image().crop((0, 0, 480, 270)), d + "base.png")
     o = np.zeros((3 * 60, 5 * 60, 4), np.uint8)                            # 顶灯：左右 5 格、上下 3 格
     for i in range(5):
@@ -174,7 +210,7 @@ def robe_back(q, k, bk=None):
 def data():
     r = dict(floors={str(f): json.loads((PART / f"层{f}.json").read_text()) for f in range(1, 7)}, lift=json.loads((PART / "梯.json").read_text()), riders=json.loads((PART / "客.json").read_text()), drops=json.loads((PART / "掉.json").read_text()))
     for f, d in LAY.items(): r["floors"][str(f)].update(y=d["y"], side=d["side"])
-    r["ride"] = dict(cruise=Y.CRUISE, ease=Y.EASE, longest=7.0, deep=T.DEEP, top=Y.TOP, pipe=list(Y.PIPE), always=sorted(Y.ALWAYS), pool=list(RIDERS), spots=[64, 124, 432], under=386, fall=330, sweep=56 / T.DT, wide=C.BIGW); r["rate"] = dict(sky=RATE["天"], far=RATE["楼"], room=RATE["里"], front=RATE["前"]); r["sign"] = [S2.SIGN_AT[0] - 14, S2.SIGN_AT[1] + 8]
+    r["ride"] = dict(cruise=Y.CRUISE, ease=Y.EASE, longest=7.0, deep=T.DEEP, top=Y.TOP, pipe=list(Y.PIPE), always=[1, 2, 3, 4, 5, 6], pool=list(RIDERS), spots=[64, 124, 432], under=386, fall=330, sweep=56 / T.DT, wide=C.BIGW); r["rate"] = dict(city=[[n, k] for n, k in __import__("oscar_terminal.far", fromlist=["CITY"]).CITY], room=RATE["里"], front=RATE["前"]); r["sign"] = r["floors"]["4"].pop("sign")
     chk = {f"{a}-{b}": [round(float(v), 3) for v in T.profile(a, b, 1 / 60)[::30]] for a in range(1, 7) for b in range(1, 7) if a != b}; r["check"] = chk      # 离线算的位置，每半秒一个；游戏里的检查拿它对
     (DATA / "oscar_terminal.json").write_text(json.dumps(r, ensure_ascii=False, separators=(",", ":"))); print("数写好了", (DATA / "oscar_terminal.json").stat().st_size)
 if __name__ == "__main__":

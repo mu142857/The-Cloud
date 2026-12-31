@@ -36,6 +36,27 @@ SRC = {
  "gill":  "0c0e12 171b22 262c35 39424c 525e68 717f87 95a2a6 bcc6c5 e2e7e0",
  "bone":  "17130f 2d261d 4a4031 6b5f49 8f8265 b2a585 cfc4a4 e6dec4 f8f4e4",
  "red":   "18090a 300f10 511818 772420 9f372c c2553f dc7f61 efb190",
+ "slate": "05090a 0a1213 121d1e 1c2b2b 293b3a 3a4e4b 506561 6c817b 8fa29a b7c4ba dbe2d6",
+ "lime":  "151210 2a251f 433c32 5f5648 7d7260 9b8f79 b7ab92 cfc5ab e1d9c1 efe9d6 f8f5e8",
+ "ashw":  "0d0d0f 191a1d 282a2d 3a3d3f 505452 696c67 86867d a4a195 c3bfb0 dedacb",
+ "grit":  "0e0a08 1b130e 2c2018 432f21 5e422b 7d5937 9e7547 bd955f d6b581 ead3a8 f7ecd0",
+ "dune":  "24130e 3f2217 613622 864f31 a96c44 c88c5c deab78 edc89a f7e0bd fcf2dc",
+ "snow":  "1b2230 2b3648 415065 5c6e84 7b8fa3 9bb0c0 bbccd6 d6e2e7 eaf1f2 fafdfc",
+ "ice":   "10202e 1c3548 2f5268 4c778b 74a0ae 9dc4cc c3e0e2 e1f2f1 f8fefd",
+ "root":  "0b0907 17120c 271e14 3a2d1e 52402a 6c5739 89724e a68f69 c4b08b",
+ "reed":  "17130a 2c2512 473b1d 67572b 8a773d ab9755 c8b674 e0d299 f1e8c2",
+ "cap":   "1d0f1c 351a31 54284b 783a66 9f5180 c1709a d896b2 eabccb f7dfe2",
+ "stalk": "1b1622 302739 4a3f54 685c71 897c8f aa9cab c8bcc6 e2d9df f6f1f3",
+ "mist":  "191024 2c1b3c 452a57 643d72 885488 ab6f98 ca90a7 e3b6bd f5dcda",
+ "verdi": "08100f 10201d 1b342f 294d45 3b6a5e 52897a 72a797 9ac3b3 c4ddcf",
+ "moon":  "060d1c 0c1a33 15304f 234c72 3a7098 5e98bd 8cbdd6 b9dae7 dcf0f3 f6fdfd",
+ "leafl": "08170e 10291a 1d4429 30663c 4c8b54 74ae73 a1cd99 cae4c0 e8f4de",
+ "noon":  "2b230f 4c3f1a 77662c a38f43 c9b761 e4d684 f3eaab fbf6d2 fffdf0",
+ "spore": "1c0c22 351640 582663 813c86 ab58a3 cf7dbb e6a5cd f3cbdf fce9f0",
+ "peach": "291812 4a2b1e 78472f a86a45 d19263 ebb886 f8d8ae fdeed4 fffaf0",
+ "frost": "0e1a2a 1a2f47 2f4d6b 4c7292 7499b4 9ebfd2 c5dde7 e3f1f4 f9fefe",
+ "dusk":  "150a24 28123f 451f5c 6b3176 954a88 bd6b93 dc95a0 f1c1b4 fbe5d3",
+ "amber": "2b150a 4d2710 7c4219 ad6628 d89143 f3bb6a fbdb98 fef0c9 fffaeb",
  "glass": "070d0d 0e1817 182725 253a37 36524d 4f7068 74968b a4beb0 d8e6d8 f6fbf0",
 }
 ALT = {                                                                    # 乙：整面瓶绿釉砖，奶白石收边
@@ -43,7 +64,7 @@ ALT = {                                                                    # 乙
  "stone": "0d100e 191c18 292c24 3e4034 575747 75735c 959175 b5b092 d2ccaf ebe6cf faf8ea",
 }
 SRC["plaster"], SRC["marble"] = SRC["tile"], SRC["stone"]; ALT["plaster"], ALT["marble"] = ALT["tile"], ALT["stone"]      # 抹灰墙、磨石：颜色和瓷砖、绿石一样，明暗多分一倍的档（见 walls.py）
-FINE = ("plaster", "marble")
+FINE = ("plaster", "marble", "slate", "lime", "grit", "ashw")
 NAMES = ["none"] + list(SRC); M = {n: i for i, n in enumerate(NAMES)}
 def ramps(alt=False):
     R = np.zeros((len(NAMES), N, 3))
@@ -73,7 +94,7 @@ def noise(h, w, sx, sy, seed):
 
 class K:
     def __init__(s, w=480, h=270):
-        s.w, s.h = w, h; z = lambda: np.zeros((h, w), np.float32); s.m = np.zeros((h, w), np.uint8); s.l, s.q, s.a, s.nx, s.ny, s.k = z(), z(), z(), z(), z(), z() + 1; s.j = z(); s.cx, s.cy = np.meshgrid(np.arange(w) + .5, np.arange(h) + .5)
+        s.w, s.h = w, h; z = lambda: np.zeros((h, w), np.float32); s.m = np.zeros((h, w), np.uint8); s.l, s.q, s.a, s.nx, s.ny, s.k = z(), z(), z(), z(), z(), z() + 1; s.j = z(); s.t = np.zeros((h, w), np.uint8) + M["warp"]; s.cx, s.cy = np.meshgrid(np.arange(w) + .5, np.arange(h) + .5)
         s.X, s.Y = s.cx.copy(), s.cy.copy()                                 # cx cy：这一格的光按哪一点算。砖是整块按砖心算
     def box(s, x0, y0, x1, y1): b = np.zeros((s.h, s.w), bool); b[max(0, round(y0)):max(0, round(y1)), max(0, round(x0)):max(0, round(x1))] = True; return b
     def area(s, p): im = Image.new("1", (s.w, s.h)); ImageDraw.Draw(im).polygon([(round(x), round(y)) for x, y in p], fill=1); return np.array(im)
@@ -108,22 +129,22 @@ class K:
         y0, x0 = max(0, dy), max(0, dx); y1, x1 = min(s.h, dy + o.h), min(s.w, dx + o.w)
         if y1 <= y0 or x1 <= x0: return
         p = (slice(y0, y1), slice(x0, x1)); q = (slice(y0 - dy, y1 - dy), slice(x0 - dx, x1 - dx)); b = o.m[q] > 0
-        for n in ("m", "l", "q", "a", "nx", "ny", "k", "j"): getattr(s, n)[p][b] = getattr(o, n)[q][b]
+        for n in ("m", "l", "q", "a", "nx", "ny", "k", "j", "t"): getattr(s, n)[p][b] = getattr(o, n)[q][b]
         s.cx[p][b] = o.cx[q][b] + dx; s.cy[p][b] = o.cy[q][b] + dy
     def flip(s):
-        for n in ("m", "l", "q", "a", "nx", "ny", "k", "j"): setattr(s, n, getattr(s, n)[:, ::-1].copy())
+        for n in ("m", "l", "q", "a", "nx", "ny", "k", "j", "t"): setattr(s, n, getattr(s, n)[:, ::-1].copy())
         s.nx *= -1; s.cx = s.w - s.cx[:, ::-1].copy(); s.cy = s.cy[:, ::-1].copy(); return s
     def upend(s):
         """头朝下：上下、左右各翻一次，像素一格不动"""
-        for n in ("m", "l", "q", "a", "nx", "ny", "k", "j"): setattr(s, n, getattr(s, n)[::-1, ::-1].copy())
+        for n in ("m", "l", "q", "a", "nx", "ny", "k", "j", "t"): setattr(s, n, getattr(s, n)[::-1, ::-1].copy())
         s.nx *= -1; s.ny *= -1; return s
     def arr(s, R=None):
         R = RAMP if R is None else R; g = np.isin(s.m, [M[n] for n in FINE]); l = np.clip(np.floor(s.l + .5) - s.j, 0, N - 1).astype(int)      # j：砖缝。取整以后再暗一档，一道缝要么整条都在、要么整条没有
         c = R[s.m, l]
-        for t, n in ((s.q, "warp"), (s.a, "lamp")): f = np.clip(np.floor(t * 6 + .5) / 6, 0, .85)[..., None]; c = c * (1 - f) + R[M[n], np.clip(l, 0, N - 1)] * f
+        for t, n in ((s.q, s.t), (s.a, M["lamp"])): f = np.clip(np.floor(t * 6 + .5) / 6, 0, .85)[..., None]; c = c * (1 - f) + R[n, np.clip(l, 0, N - 1)] * f
         if g.any():                                                         # 大墙面：相邻两档差得小，光一圈圈暗下去，不会一块块跳
             v = np.clip(np.floor(s.l[g] * 2 + .5) / 2 - s.j[g], 0, N - 1); lo = np.floor(v).astype(int); hi = np.minimum(lo + 1, N - 1); f = (v - lo)[:, None]; m = s.m[g]; z = R[m, lo] * (1 - f) + R[m, hi] * f
-            for t, n in ((s.q, "warp"), (s.a, "lamp")): u = np.clip(np.floor(t[g] * 14 + .5) / 14, 0, .85)[:, None]; z = z * (1 - u) + (R[M[n], lo] * (1 - f) + R[M[n], hi] * f) * u
+            for t, n in ((s.q, s.t[g]), (s.a, M["lamp"])): u = np.clip(np.floor(t[g] * 14 + .5) / 14, 0, .85)[:, None]; z = z * (1 - u) + (R[n, lo] * (1 - f) + R[n, hi] * f) * u
             c[g] = z
         return np.dstack([np.floor(rgb(c) + .5), (s.m > 0) * 255.]).astype(np.uint8)
     def image(s, R=None): return Image.fromarray(s.arr(R))
@@ -143,7 +164,9 @@ def light(c, L, face=.55, side=1.35, tint=.62, sky=.5, cap=None):
     for g in L:
         e, ux, uy = g.at(c.cx, c.cy); t = c.nx * ux + c.ny * uy; f = np.clip(face + side * t, -.35, 2.0) * c.k; d = 3.2 * (np.sign(f) * np.abs(f) ** .9) * e ** .75
         if cap: d = np.minimum(d, cap)
-        c.l[on] += d[on]; v = np.clip(np.clip(f, 0, 1.3) * e * tint, 0, .8); T = c.q if g.tint == "q" else c.a; T[on] = np.maximum(T, v)[on]
+        c.l[on] += d[on]; v = np.clip(np.clip(f, 0, 1.3) * e * tint, 0, .8); T = c.a if g.tint == "a" else c.q
+        if g.tint not in ("a", "q"): w = on & (v > c.q); c.t[w] = M[g.tint]      # 别的颜色的光（星球门里透出来的）也走 q 那一路，记下是哪种
+        T[on] = np.maximum(T, v)[on]
     return c
 FONT = ROOT / "fonts/PixelFont_ui.ttf"
 def hanzi(q, _c={}):
@@ -154,8 +177,9 @@ def hanzi(q, _c={}):
 def words(c, s, x, y, m="brass", l=8, size=12, gap=2, k=.4, align="m", deep=-2.2):
     f = ImageFont.truetype(str(FONT), size); w = [12 if q > "一" else int(f.getlength(q)) for q in s]; W = sum(w) + gap * (len(s) - 1); X = round(x - W / 2) if align == "m" else x
     for q, v in zip(s, w):
-        im = Image.new("1", (c.w, c.h)); d = ImageDraw.Draw(im); d.fontmode = "1"; d.text((X, y), "E" if q == "É" else q, fill=1, font=f); b = np.array(im)
+        im = Image.new("1", (c.w, c.h)); d = ImageDraw.Draw(im); d.fontmode = "1"; d.text((X, y), "E" if q in "ÉÈÊ" else q, fill=1, font=f); b = np.array(im)
         if q == "É": t = np.nonzero(b.any(1))[0][0]; u = np.nonzero(b.any(0))[0]; z = (u[0] + u[-1]) // 2; b[t - 2, z:z + 2] = True; b[t - 3, z + 1:z + 3] = True       # 字库里的尖音符糊成一横，自己点
+        if q in "ÈÊ": t = np.nonzero(b.any(1))[0][0]; u = np.nonzero(b.any(0))[0]; z = (u[0] + u[-1]) // 2; b[t - 3, z - (q == "È"):z + 1 + (q == "Ê")] = True; b[t - 2, z:z + 2] = q == "È"; b[t - 2, [z - 1, z + 2]] = b[t - 2, [z - 1, z + 2]] | (q == "Ê")
         if q == "I" and b.any(): r = np.nonzero(b.any(1))[0]; u = np.nonzero(b.any(0))[0][-1]; b[[r[0], r[-1]], u + 1] = True                     # 字库里的 I 只有左半边衬线
         if q == "%": r = np.nonzero(b.any(1))[0]; u = np.nonzero(b.any(0))[0]; t0, u0 = r[0], u[0]; b[:] = False; b[t0:t0 + 3, u0:u0 + 3] = True; b[t0 + 1, u0 + 1] = False; b[t0 + 5:t0 + 8, u0 + 5:u0 + 8] = True; b[t0 + 6, u0 + 6] = False; [b.__setitem__((t0 + 7 - i, slice(u0 + i, u0 + i + 2)), True) for i in range(1, 7)]      # 字库的百分号糊成一团，重写
         if q > "一": g = hanzi(q); r = np.nonzero(b.any(1))[0]; b[:] = False; g = g[:, max(0, -X):]; t0 = y + 1 + (11 - g.shape[0]) // 2; u0 = max(0, X + (11 - g.shape[1]) // 2); z = b[t0:t0 + g.shape[0], u0:u0 + g.shape[1]]; z[:] = g[:z.shape[0], :z.shape[1]]

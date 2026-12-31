@@ -12,8 +12,6 @@ const KIOSK := preload("res://planets/scripts/oscar_metro/kiosk.gd")
 const READER := preload("res://planets/scripts/oscar_metro/reader.gd")
 const BAG := preload("res://planets/scripts/oscar_bag.gd")
 const CAR := preload("res://art/flashback/train_car.png")
-const LEFT := preload("res://art/flashback/train_door_l.png")
-const RIGHT := preload("res://art/flashback/train_door_r.png")
 const BOOK := "res://planets/data/oscar_terminal_platform.json"
 const TERMINAL := "res://planets/scenes/oscar_terminal.tscn"
 const ENTRY := &"oscar_terminal_entry"
@@ -34,13 +32,11 @@ var veil := ColorRect.new()
 var bag := BAG.new()
 var kiosk := KIOSK.new()
 var reader := READER.new()
-var sound := AudioStreamPlayer.new()
 var busy := false
 var walk_to := NAN
 var book: Dictionary
 var people: Array[RIDER] = []
-var _left := Sprite2D.new()
-var _right := Sprite2D.new()
+var _train := Node2D.new()
 var _planes: Array = []                # [图, 倍率, 镜头 0 时贴在屏幕第几列]
 var _rooms: Array = []                 # [图, 尺寸]
 var _mirror := ColorRect.new()
@@ -86,9 +82,6 @@ func _ready() -> void:
 	cam.position = Vector2(_look(), 135)
 	add_child(cam)
 	_make_ui()
-	sound.bus = "SFX"
-	sound.volume_db = -10
-	add_child(sound)
 	bag.can = func() -> bool: return not busy and not kiosk.busy()
 	add_child(bag)
 	_follow()
@@ -112,20 +105,15 @@ func _build() -> void:
 	_pic("stage")
 	var name_box: Array = book.sign
 	_words(name_box, func() -> String: return FARE.stop_name("terminal"), Color("#d8dcc6"))
-	var train := Node2D.new()
-	train.position = Vector2(DOOR_X + 42, 85)
-	train.scale.x = -1
-	add_child(train)
+	_train.position = Vector2(DOOR_X + 42, 85)
+	_train.scale.x = -1
+	add_child(_train)
 	var car := Sprite2D.new()
 	car.texture = CAR
 	car.region_rect = Rect2(0, 0, 343, CAR.get_height())      # 车尾只画到墙角，墙盖在前面
-	_left.texture = LEFT
-	_right.texture = RIGHT
-	for one: Sprite2D in [car, _left, _right]:
-		one.centered = false
-		one.region_enabled = true
-		train.add_child(one)
-	_set_doors(0.0)
+	car.centered = false
+	car.region_enabled = true
+	_train.add_child(car)
 	for r: Dictionary in book.rooms:
 		var room := _pic(r.img)
 		room.region_enabled = true
@@ -167,17 +155,6 @@ func _words(box: Array, say: Callable, ink: Color) -> void:
 	$PlanetPause.language_changed.connect(func(_code):
 		label.text = say.call()
 		UITheme.seat(label, plate))
-
-
-func _set_doors(k: float) -> void:
-	var w := roundi(18 * k)
-	_left.visible = w > 0
-	_right.visible = w > 0
-	if w > 0:
-		_left.region_rect = Rect2(18 - w, 0, w, 96)
-		_right.region_rect = Rect2(0, 0, w, 96)
-		_left.position = Vector2(24, 22)
-		_right.position = Vector2(60 - w, 22)
 
 
 func _make_ui() -> void:
@@ -232,7 +209,7 @@ func _follow() -> void:
 			s.position = Vector2(left + a, r.y)
 	_mirror.position.x = left
 	_foot.visible = hero.visible
-	_foot.modulate.a = hero.modulate.a
+	_foot.modulate.a = hero.modulate.a * hero.on_ground()
 	_foot.position = Vector2(roundf(hero.position.x) - 28, hero.ground - 3)
 
 
@@ -354,19 +331,11 @@ func _go_up() -> bool:
 	return false
 
 
+## 走到车门正中，迈进去，进车厢场景。
 func _board(to: String) -> bool:
-	var clip: AudioStream = FARE.sound("doors")
-	if clip != null:
-		sound.stream = clip
-		sound.play()
-	var tween := create_tween()
-	tween.tween_method(_set_doors, 0.0, 1.0, 0.4)
-	tween.tween_property(hero, "modulate:a", 0.0, 0.25)
-	tween.tween_property(veil, "modulate:a", 1.0, 0.35)
-	await tween.finished
+	await _walk(DOOR_X)
+	await hero.climb(_train, veil)
 	if FARE.ride(self, "terminal", to):
 		return true
-	_set_doors(0.0)
-	veil.modulate.a = 0.0
-	hero.modulate.a = 1.0
+	hero.climb_back(FLOOR_Y, veil)
 	return false
