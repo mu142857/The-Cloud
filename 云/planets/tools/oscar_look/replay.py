@@ -52,7 +52,7 @@ class Game:
                 if r >= 1: dr.rectangle((X - r, Y - 1, X + r - 1, Y), fill=c); r > 1 and dr.rectangle((X - r + 1, Y - r + 1, X + r - 2, Y + r - 2), fill=c)
         # 人
         H = d["people"]; w, h = H["cell"]
-        for n, x, y, *_ in H["stand"]: n = n * 2 + int((t * .34 + x * .37) % 1 < .42); on(x, y - 80) and put(cell("路人", n % H["cols"], w, n // H["cols"], h), x - w / 2 - cx, y + 1 - h - cy)
+        for n, x, y, *_ in H["stand"]: I = H["idle"]; n = n * I + int((t * .27 * (1 + x * .13 % .4) + x * .37) % 1 * I); on(x, y - 80) and put(cell("路人", n % H["cols"], w, n // H["cols"], h), x - w / 2 - cx, y + 1 - h - cy)
         w, h = H["walk_cell"]; rows = s.p("赶路").height // h // 2
         for step, r, x0, x1, y, v, p, *_ in H["movers"]:
             u = (p * 2 + t * v / (x1 - x0)) % 2; x = x0 + (x1 - x0) * (u if u < 1 else 2 - u); fc = 1 if u < 1 else -1
@@ -61,7 +61,7 @@ class Game:
             pull = tot = 0
             for lx, ly in H["lamps"]:
                 if y - 150 <= ly <= y: g = lx - x; m = 1 / (1 + (g / 90) ** 2); pull += m * g / (abs(g) + 24); tot += m
-            sd = math.floor(min(1, max(0, .5 + pull / tot * 1.6)) * 4 + .5) / 4 if tot else 0; sd = sd if fc > 0 else 1 - sd; i = math.floor(x * fc / step) % 8; im = Image.blend(cell("赶路", i, w, r, h), cell("赶路", i, w, r + rows, h), sd); put(s.lit(im if fc > 0 else im.transpose(0), x, y), x - w / 2 - cx, y + 1 - h - cy)
+            sd = math.floor(min(1, max(0, .5 + pull / tot * 1.6)) * 4 + .5) / 4 if tot else 0; sd = sd if fc > 0 else 1 - sd; i = math.floor(x * fc / step) % H["walk"]; im = Image.blend(cell("赶路", i, w, r, h), cell("赶路", i, w, r + rows, h), sd); put(s.lit(im if fc > 0 else im.transpose(0), x, y), x - w / 2 - cx, y + 1 - h - cy)
         for x0, y0, x1, y1, top, *_ in d["steps"]["list"]:
             n = int(abs(x1 - x0) / 12)
             for i in range(n):
@@ -83,7 +83,10 @@ class Game:
         if front and hero:
             K = d["front"]
             for n, x, dx, lv, y in K["place"]:
-                if abs(hero[1] - lv) <= 44: im = s.p("前_" + n); put(im, *D.front(cx, cy, x, dx, y, lv, im.width))
+                if abs(hero[1] - lv) <= 44:
+                    im = s.p("前_" + n); X, Y = D.front(cx, cy, x, dx, y, lv, im.width); R = K["kinds"][n].get("rows", [])
+                    if any("#" in w_[max(0, (hero[0] - cx - 13 - X) // 8):max(0, -(-(hero[0] - cx + 13 - X) // 8))] for w_ in R[max(0, (hero[1] - cy - 60 - Y) // 8):max(0, -(-(hero[1] - cy - 14 - Y) // 8))]): im = im.copy(); im.putalpha(im.getchannel("A").point(lambda v: int(v * .3)))      # 挡到她身上就变淡，同 fore.gd
+                    put(im, X, Y)
         return o.convert("RGB")
     def wet(s, o, cx, cy, t):
         """wet.gdshader 逐句照搬"""

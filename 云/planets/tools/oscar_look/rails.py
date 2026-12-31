@@ -35,10 +35,15 @@ def topbar(c, x0, x1, y, h=19, post=43):
     """上层敞廊的铜栏杆：人站在它后头"""
     for x in range(int(x0) + 2, int(x1), post): c.rect(x, y - h, x + 2, y, "copper", 4.6); c.rect(x, y - h, x + 1, y, "copper", 7.6)
     c.rect(x0, y - h, x1, y - h + 3, "copper", 5.4); c.rect(x0, y - h, x1, y - h + 1, "copper", 9); c.rect(x0, y - h + 2, x1, y - h + 3, "copper", 2.6); c.rect(x0, y - 7, x1, y - 6, "copper", 5)
+def landrail(c, x0, x1, y, h=19):
+    """歇脚台前沿的扶手：左头一根望柱，扶手和下面那根细杆平着接到折角的大柱上，高低、粗细和梯子的扶手一样"""
+    for d, t, l in ((0, 1, 9.2), (1, 1, 6.6), (2, 1, 5), (3, 1, 2.8), (h // 2 + 1, 1, 7), (h // 2 + 2, 1, 3.4)): c.rect(x0, y - h + d, x1, y - h + d + t, "copper", l)
+    x = x0; c.rect(x - 3, y - 20, x + 4, y, "copper", 5.2); c.rect(x - 3, y - 20, x - 2, y, "copper", 8.6); c.rect(x + 2, y - 20, x + 4, y, "copper", 3.2); c.rect(x - 5, y - 5, x + 6, y, "copper", 5.4); c.rect(x - 5, y - 5, x + 6, y - 4, "copper", 8.4); c.rect(x + 3, y - 4, x + 6, y, "copper", 3.4); c.rect(x - 4, y - 22, x + 5, y - 19, "copper", 6); c.rect(x - 4, y - 22, x + 5, y - 21, "copper", 9); MA.newel(c, x1, y, 30)      # 望柱矮一截、不顶灯球：人站住的时候不挡脸
 def mid():
     """地铁口到金楼这一段"""
     ox, oy = 180, 980; c = room(2620, 800); X = lambda n: (L.N[n][0] - ox, L.N[n][1] - oy)
-    for a, b, n in (("厅东", "拱廊西", 18), ("上街梯脚", "上街梯口", 21), ("消防梯脚", "消防折", 10), ("消防折", "外廊西", 12), ("矮顶阶", "店顶西", 9)): GR.handrail(c, *X(a), *X(b), n)
+    for a, b, n in (("厅东", "拱廊西", 18), ("上街梯脚", "上街梯口", 21), ("消防梯脚", "消防折", 10), ("消防折", "外廊西", 12), ("矮顶阶", "店顶西", 9)): GR.handrail(c, *X(a), *X(b), n, 18 if b == "消防折" else 14)
+    landrail(c, 217 - ox, L.N["消防折"][0] - 3 - ox, 1510 - oy)
     MA.rail(c, *X("高台西脚"), *X("高台西"), 15)
     fence(c, 1090 - ox, 1156 - ox, 1380 - oy + 3); fence(c, 716 - ox, 1164 - ox, 1170 - oy + 2, first=0); fence(c, 812 - ox, 866 - ox, 1590 - oy + 3)
     for a, b, y in GR.RAILS: topbar(c, a - ox + (12 if a == 700 else 0), b - ox, y - oy)
@@ -58,6 +63,9 @@ def east():
     MA.rail(c, *X("高台东脚"), *X("高台东"), 15); MA.rail(c, *X("金街梯脚"), *X("金街梯头"), 16); h("会员街西", "金街东", 11); h("办公廊西", "金廊东", 7); h("卸货东", "卸货梯口", 15); MA.escalator(c, X("扶梯东脚"), X("扶梯东口"))
     fence(c, 3330 - ox, 3428 - ox, 1170 - oy + 2); fence(c, 3470 - ox, 4180 - ox, 1170 - oy + 2, 15, 60); [lifthead(c, 4600 - ox, t - oy, b - oy) for t, b in ((1258, 1374), (1072, 1154))]; GR.railend(c, 3764 - ox, L.N["金檐东"][1] - oy + 3)
     return c, ox, oy
+def tops():
+    """望台、花房顶的西头：外头就是天。和金檐东头同一方石墩，画在人前面，人走到头被它拦下，身子不出楼板"""
+    ox, oy = 900, 740; c = room(120, 230); [GR.railend(c, L.N[k][0] - 19 - ox, L.N[k][1] - oy + 3) for k in ("望台西", "宿舍顶西")]; return c, ox, oy
 def sky():
     """天桥靠我们这边的扶手，跟着桥面起伏；金檐到楼顶、天台那几段梯子的扶手"""
     c, ox, oy = bridge.rail()

@@ -1,6 +1,6 @@
 extends Node2D
 ## 最前面的前景：比街走得快（speed，横竖一样），吊着的随风晃，盆叶被她带一下。只在她站的那层露出来，换层淡掉；真挡到她身上时自己变淡。
-## 摆在哪：tools/oscar_mall/front.py 的 PLACE。图的上边、下边贴着屏幕外头，镜头跟着跳起来时把最外一行接长，不露边。
+## 摆在哪：tools/oscar_look/fore.py 的 PLACE。图的上边、下边贴着屏幕外头，镜头跟着跳起来时把最外一行接长，不露边。
 const PICS := "res://planets/art/oscar/mall/前_"
 const CELL := 8.0
 const STRIP := 5
@@ -8,7 +8,7 @@ const SPARE := 100.0
 const FOOT := 203.0                         # 平时她的脚在屏幕第几行
 var main: Node
 var speed := 1.32
-var kinds := {}                             # 名字 → {size, hang, sway, rows 哪几格是实的, tex}
+var kinds := {}                             # 名字 → {size, hang, sway, soft 会被她带一下的叶子, rows 哪几格是实的（细杆不写，不变淡）, tex}
 var items: Array[Dictionary] = []           # {k, x, dx, level, y, a 露几成, at 图左上角, ph, push, vel}
 var _level := 0.0
 var _t := 0.0
@@ -27,7 +27,7 @@ func sync(o: Vector2, t: float, dt: float) -> void:
 	_t = t
 	var p: CharacterBody2D = main.player
 	if p.state != "air" or absf(p.position.y - _level) > 70.0: _level = p.position.y      # 原地跳一下不算换层
-	var body := Rect2(p.position - Vector2(13, 60), Vector2(26, 58))
+	var body := Rect2(p.position - Vector2(13, 60), Vector2(26, 46))       # 脚边那十几格不算：只埋住脚的东西不变淡
 	var any := false
 	for q in items:
 		var w: float = q.k.size[0]
@@ -40,7 +40,7 @@ func sync(o: Vector2, t: float, dt: float) -> void:
 		any = true
 		if q.k.sway: continue
 		# 立着的叶子：她从跟前过，往她走的那边倒一下，弹回来
-		if not q.k.hang and absf(q.at.x + w / 2.0 - p.position.x) < w * 0.4 and absf(p.velocity.x) > 60.0: q.vel += signf(p.velocity.x) * 26.0 * dt
+		if q.k.soft and absf(q.at.x + w / 2.0 - p.position.x) < w * 0.4 and absf(p.velocity.x) > 60.0: q.vel += signf(p.velocity.x) * 26.0 * dt
 		q.vel += (-q.push * 60.0 - q.vel * 5.0) * dt
 		q.push = clampf(q.push + q.vel * dt * 6.0, -4.0, 4.0)
 	visible = any
@@ -63,7 +63,7 @@ func _draw() -> void:
 		var tex: Texture2D = q.k.tex
 		var lean := 0.0
 		if q.k.sway: lean = sin(_t * 0.9 + q.ph) * 2.2 + sin(_t * 2.1 + q.ph * 2.0) * 0.8
-		elif not q.k.hang: lean = q.push
+		elif q.k.soft: lean = q.push
 		if absf(lean) < 0.5: draw_texture(tex, q.at, tint)
 		else:
 			for y in range(0, int(h), STRIP):

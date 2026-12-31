@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """奥斯卡星商业城：画图、切块、出地图数据，一条命令全出。走路的布局只在 oscar_mall/layout.py 改，画面在 oscar_look/（west 西边、ground 街和广场、east 东边和下层）。
-  "/…/AI Oscar/.venv/bin/python" -B planets/tools/oscar_mall_art.py          全部
+  python3 -B planets/tools/oscar_mall_art.py          全部（人物走路要 scipy，AI Oscar 的 .venv 里没有，用系统的 python3）
 出：planets/art/oscar/mall/（blocks/ 是每块的 main、near，其余是远景、金楼、水、人、前景、会动的小东西）、planets/data/maps/oscar_mall.json、planets/data/oscar_mall_life.json
 2026-12-30 以前的旧画法（oscar_mall/build.py 那一批）不再用，旧图在 art/oscar/mall/_旧版/。"""
 import json, sys

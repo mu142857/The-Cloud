@@ -30,7 +30,7 @@ def layers():
     n = len(FX); ha, at = mk(GR.hall); [q.__setitem__(slice(1, 3), [q[1] + at[0], q[2] + at[1]]) for q in FX[n:]]; ha.paste(Image.new("RGBA", (868, 22)), (0, 0)); ha.paste(Image.new("RGBA", (1500 - 952, 22)), (952, 0)); ha.paste(Image.new("RGBA", (84, 3)), (868, 0)); m.paste(Image.new("RGBA", (76, 19)), (868, 1593)); m.alpha_composite(ha, at)
     PL.caps(m, lambda c: rock.image(dusk(c)))                             # 楼板和线脚的断头，一处一块端头石
     i["main"] = m; n = Image.new("RGBA", (L.W, L.H))
-    for f in (rails.mid, rails.east, rails.sky): k = len(FX); c, x, y = f(); [q.__setitem__(slice(1, 3), [q[1] + x, q[2] + y]) for q in FX[k:]]; n.alpha_composite(c.image(), (x, y))
+    for f in (rails.mid, rails.east, rails.tops, rails.sky): k = len(FX); c, x, y = f(); [q.__setitem__(slice(1, 3), [q[1] + x, q[2] + y]) for q in FX[k:]]; n.alpha_composite(c.image(), (x, y))
     for x, y0, y1 in ((4600, 1046, 1072), (4600, 1231, 1258), (500, 1251, 1273), (500, 1591, 1621)): q = (x - 31, y0, x + 32, y1); s = m.crop(q); s.alpha_composite(n.crop(q)); n.paste(s, q)      # 电梯井穿过楼板的那一截挡在前面：轿厢、钢索、人都从楼板后头过
     i["露天"] = m; s = LI.Street(m, n); i["main"], i["near"], i["光照"] = s.main, s.near, s; i["水"] = jets.sheet()
     i["fx"] = [list(q) for q in FX if q[0] != "globe" or 0 <= q[1]]; FX.clear()

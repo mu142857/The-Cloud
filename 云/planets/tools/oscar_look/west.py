@@ -72,13 +72,25 @@ def room_door(c, x, y, w=30, h=66, n="", ajar=0, l=3.8):
 def bigpane(c, x0, x1, y, j):
     """公寓正中那一列客厅的大窗"""
     on = j in (1, 2); frame(c, x0 - 3, y - 46, x1 + 3, y + 2, 3, "copper", 5); g = c.box(x0, y - 43, x1, y - 1); c.put(g, "amber" if on else "glass", (5 if on else 2) + np.floor((yy - y + 43) / 43 * 3) * .8)
-    if on: chandelier(c, (x0 + x1) // 2, y - 40, 18, 1); t = K(c.w, c.h); crowd(t, [(("河马2", "长颈2")[j - 1], (x0 + x1) // 2 + (9 if j == 1 else -8), y + 30, 0, 1, "l", .4)]); t.m[~g] = 0; c.over(t); goods.curtain(c, x0, x0 + 8, y - 43, y - 1, 0); goods.curtain(c, x1 - 8, x1, y - 43, y - 1, 1)
+    if on: t = K(c.w, c.h); chandelier(t, (x0 + x1) // 2, y - 40, 18, 1); crowd(t, [(("河马2", "长颈2")[j - 1], (x0 + x1) // 2 + (9 if j == 1 else -8), y + 30, 0, 1, "l", .4)]); t.m[~g] = 0; c.over(t); goods.curtain(c, x0, x0 + 8, y - 43, y - 1, 0); goods.curtain(c, x1 - 8, x1, y - 43, y - 1, 1)
     [c.rect(x0 + (x1 - x0) * q, y - 43, x0 + (x1 - x0) * q + 2, y - 1, "copper", 4.6) for q in (.33, .66)]; c.rect(x0, y - 30, x1, y - 29, "copper", 5); gleam(c, x0, y - 43, x1, y - 1, j, .9); molding(c, x0 - 6, x1 + 6, y + 2, ((2, 7.4, 1), (3, 4.6, 0)), cast=3); balustrade(c, x0 - 4, x1 + 4, y + 2, 13, "copper", 4.6, 6, 200)
+def landing(c, x0, x1, p0, p1, y, F):
+    """歇脚台：台板压着一道垫石，垫石压着墩子，墩子两级脚落地"""
+    from . import plane as PL; PL.corner(c, p0, p1, y + 18, F, 4.2, 77, 1); PL.foot(c, p0, p1, F, 4.2); slab(c, x0, x1, y, 5, 4.2, 9)
+    for o, a, b in ((5, 19, 23), (2, 23, 26)): c.rect(p0 - o, y + a, p1 + o, y + b, "stone", 5); c.rect(p0 - o, y + a, p1 + o, y + a + 1, "stone", 7); c.rect(p1 + o - 3, y + a + 1, p1 + o, y + b, "stone", 3.2)
+    c.shade(c.box(p0, y + 26, p1, y + 29), -1)
+def oriel(c, x0, x1, T, B):
+    """凸出来的一条窗间墙：从檐口底下一整根下来，两边的棱不断；底下一道收口的线脚，三只牛腿托着，牛腿脚踩在二楼的腰线上"""
+    c.rect(x0, T, x1, B, "stone", 4.8); c.rect(x0, T, x0 + 2, B, "stone", 7); c.rect(x1 - 3, T, x1, B, "stone", 3); c.shade(c.box(x1, T, x1 + 5, B), -1.4); c.shade(c.box(x1 + 5, T, x1 + 8, B), -.6)
+    c.shade(c.box(x0 + 3, B + 5, x1 + 5, B + 14), -1.5)                 # 底下背光的一截
+    for x in (x0 + 2, (x0 + x1) // 2 - 4, x1 - 11): [c.rect(x + i, B + 5 + a, x + 9 - i, B + 5 + b, "stone", 4.8 - i * .5) for i, (a, b) in enumerate(((0, 4), (4, 7), (7, 9)))]; c.rect(x, B + 5, x + 1, B + 9, "stone", 7); c.rect(x + 1, B + 9, x + 2, B + 12, "stone", 6.4); c.rect(x + 7, B + 6, x + 9, B + 9, "stone", 2.8)
+    for o, a, b, l in ((1, 0, 2, 5.4), (3, 2, 5, 4.6)): c.rect(x0 - o, B + a, x1 + o, B + b, "stone", l); c.rect(x0 - o, B + a, x1 + o, B + a + 1, "stone", l + 2.4); c.rect(x1 + o - 3, B + a + 1, x1 + o, B + b, "stone", 3)
+    c.rect(x0 - 3, B + 4, x1 + 3, B + 5, "stone", 2.4)
 def hotel(c, X0, X1, T, F, rows, dx=34):
     """公寓的墙面：每隔两扇一根壁柱，窗有亮有暗，亮着的有人、有帘子"""
     wall(c, X0, T, X1, F, 3.8, 48, 28, 17, (.2, -.3)); r = rng(X0, T); who = iter(("鹭3", "兔2", "鼹", "蛾3", "鸮", "牛2", "蜗牛3") * 3)
     cols = list(range(X0 + 18, X1 - 22, dx)); bay = len(cols) // 2
-    for y in rows: b0, b1 = cols[bay] - 8, cols[bay + 1] + 26; c.rect(b0, y - 54, b1, y + 12, "stone", 4.8); c.rect(b0, y - 54, b0 + 2, y + 12, "stone", 7); c.rect(b1 - 3, y - 54, b1, y + 12, "stone", 3); c.shade(c.box(b1, y - 54, b1 + 5, y + 12), -1.4); c.shade(c.box(b1 + 5, y - 48, b1 + 8, y + 12), -.6)
+    b0, b1, B = cols[bay] - 8, cols[bay + 1] + 26, rows[-1] + 10; oriel(c, b0, b1, T - 14, B)          # 一直顶到檐口底下
     for j, y in enumerate(rows):
         for i, x in enumerate(cols):
             if i in (bay, bay + 1): bigpane(c, cols[bay], cols[bay + 1] + 18, y, j) if i == bay else None; continue
@@ -92,23 +104,24 @@ def old_street():
     """x 0–730，y 1040–1612。老街 550，歇脚台 470，外廊 370，快梯屋顶 210"""
     oy = 1040; c = room(730, 572); F, P, G, R = 550, 470, 370, 210; t0 = G + SLAB
     # 公寓：八层窗，只画看得见的
-    hotel(c, 0, 344, 66, F, (128, 196, 264, 332), 40); t = molding(c, 0, 346, 40, ((3, 7.4, 6), (4, 5, 3), (3, 6.4, 3), (2, 4, 0)), cast=8); dentil(c, 0, 344, t, "stone", 5.4, 5, 4, 5); balustrade(c, 0, 344, 40, 16, "stone", 4.4, 8, 86); from . import plane as P_; P_.face(c, c.box(0, 52, 344, 66)); P_.cast(c, 0, 344, 52, 7)
+    from . import plane as P_; P_.face(c, c.box(0, 52, 344, 66)); hotel(c, 0, 344, 66, F, (128, 196, 264, 332), 40); molding(c, 0, 346, 40, ((3, 7.4, 6), (4, 5, 3), (3, 6.4, 3), (2, 4, 0)), cast=0); balustrade(c, 0, 344, 40, 16, "stone", 4.4, 8, 86); P_.cast(c, 0, 344, 52, 7)
     e = c.box(341, 66, 344, F); c.shade(e, 1.5); c.shade(c.box(340, 66, 341, F), -.9); molding(c, 0, 346, 356, ((2, 7.4, 3), (5, 4.8, 1), (2, 6.4, 2)), cast=6); c.rect(0, 363, 344, 364, "gold", 6.8)
     wall(c, 0, 365, 344, F, 3.7, 52, 30, 19, (.1, -.6)); c.rect(0, F - 12, 344, F, "stone", 2.8); c.rect(0, F - 12, 344, F - 11, "stone", 6)
     # 西头：廊子到这里断开，外头是城
     opening(c, 0, 58, 392, F, None, 22); column(c, 66, 372, F, 18, "stone", 4.6, True, "gold", .1)
     # 门厅：一对铜门，左右各一扇看得见钥匙格子的窗
-    fascia(c, 92, 232, 384, 20, "公寓", "wine"); door2(c, 140, 186, 424, F, 4.6)
-    for x0, x1, who in ((94, 128, "鸮2"),):
+    fascia(c, 84, 224, 384, 20, "公寓", "wine"); door2(c, 132, 178, 424, F, 4.6)
+    for x0, x1, who in ((86, 120, "鸮2"),):
         frame(c, x0, 422, x1, F - 14, 3); coffer(c, x0 + 3, x1 - 3, 425, F - 17, x0, 5); who and crowd(c, [(who, (x0 + x1) // 2, F - 16, 0, 1, "l", .5)])
         if not who:
             for i in range(4):
                 for j in range(5): q, y = x0 + 5 + i * 6, 440 + j * 11; c.rect(q, y, q + 5, y + 9, "wood", 2.4); c.rect(q + 1, y + 2, q + 3, y + 6, "gold", 8 - (i + j) % 3)
         c.rect(x0 + 3, F - 38, x1 - 3, F - 17, "wood", 3.6); c.rect(x0 + 3, F - 38, x1 - 3, F - 36, "gold", 7); gleam(c, x0 + 3, 425, x1 - 3, F - 38, x0, 1)
-    for x in (134, 192): column(c, x, 414, F, 12, "stone", 4.6, False, "gold", .1)
+    for x in (126, 184): column(c, x, 414, F, 12, "stone", 4.6, False, "gold", .1)
     from . import bays, plane; bays.loggia(c, 254, 330, 388, F, 61, plane.SRC[0])      # 12-30：梯子后头的空墙打通，后面是城
-    # 外头那道石梯：两段折上去，歇脚台底下一只牛腿托着
-    flight(c, 330, F, 230, P, 10, 4.6); slab(c, 182, 240, P, 5, 4.2, 9); c.shade(c.area([(182, P + 26), (236, P + 26), (204, P + 48), (194, P + 48)]), -.9); c.poly([(186, P + 19), (238, P + 19), (238, P + 23), (208, P + 40), (198, P + 40), (186, P + 23)], "stone", 4.7); c.poly([(210, P + 23), (238, P + 23), (208, P + 40), (202, P + 40)], "stone", 5.6); c.rect(186, P + 22, 238, P + 23, "stone", 3); c.rect(186, P + 19, 238, P + 20, "stone", 6.8); c.rect(197, P + 40, 209, P + 43, "stone", 4.8); c.rect(197, P + 40, 209, P + 41, "stone", 6.8); flight(c, 230, P, 350, G, 12, 4.8)
+    # 外头那道梯：两段折上去。歇脚台 210–264，压在一根落地的墩子上；墩子就是后头那道敞廊的左边那根墙垛加厚的一截。
+    # 台子左沿离门柱 16 格，中间是墙；左头的望柱和扶手在 rails.mid，人站在它后头
+    flight(c, 330, F, 254, P, 10, 4.6); landing(c, 210, 264, 224, 254, P, F); flight(c, 254, P, 350, G, 12, 4.8, 9)
     # 楼缝：公寓和理发店中间，从地到天
     c.m[c.cut(346, 0, 470, G)] = 0; balustrade(c, 352, 470, G, 21, "stone", 4.4, 8, 200)
     # 理发店，头顶是外廊的地
@@ -118,10 +131,10 @@ def old_street():
     cage(c, 500, t0 + 6, F); cage(c, 500, R + SLAB, G)
     # 花店：门口的桶摆到街上来
     for i in range(8): w = 17; x = 548 + i * w; m, l = ("leaf", 5) if i % 2 == 0 else ("cloth", 8.4); c.poly([(x, 428), (x + w, 428), (x + w, 438), (x + w * .5, 443), (x, 438)], m, l); c.rect(x, 428, x + w, 429, m, l + 1.8)
-    fascia(c, 544, 676, 406, 20, "花", "wood"); q = shopbox(c, 552, 646, 446, F, 5, 12); flowers(c, *q); gleam(c, q[0], q[2], q[1], q[3], 7, .8); room_door(c, 668, F, 28, 74, "", 0, 4.6); c.dim(548, 443, 684, 450, -1.4)
+    fascia(c, 544, 676, 406, 20, "花", "wood"); q = shopbox(c, 552, 646, 446, F, 5, 12); flowers(c, *q); gleam(c, q[0], q[2], q[1], q[3], 7, .8); room_door(c, 664, F, 22, 74, "", 0, 4.6); c.dim(548, 443, 684, 450, -1.4)
     for x in (540, 686): column(c, x, t0 + 6, F, 14, "stone", 4.6, True, "gold", .1)
     # 外廊：三扇客房门，一扇开着缝
-    wall(c, 530, R + SLAB, 706, G, 3.9, 44, 26, 33, (.1, -.4)); c.rect(530, G - 8, 706, G, "stone", 2.9); c.rect(530, G - 8, 706, G - 7, "stone", 6); molding(c, 470, 654, R + SLAB, ((2, 6.8, 0), (4, 4.6, 0)), cast=5)
+    wall(c, 530, R + SLAB, 706, G, 3.9, 44, 26, 33, (.1, -.4)); c.rect(530, G - 8, 706, G, "stone", 2.9); c.rect(530, G - 8, 706, G - 7, "stone", 6); molding(c, 470, 704, R + SLAB, ((2, 6.8, 0), (4, 4.6, 0)), cast=5)
     room_door(c, 560, G, 30, 66); room_door(c, 612, G, 30, 66, "", 8); room_door(c, 664, G, 30, 66); shoes(c, 572, G); shoes(c, 676, G, "wine", 4, True); wash(c, 586, G - 58, 15, 26, 1.5); arm(c, 586, G - 66); wash(c, 638, G - 58, 15, 26, 1.5); arm(c, 638, G - 66)
     # 快梯屋顶：一座铜顶的亭子罩着井口；往东一级矮墙，两盆柏树，一张长椅
     c.m[c.cut(470, 0, 730, R)] = 0; slab(c, 464, 660, R, 11); x = 500; cage(c, x, R - 92, R, 27, False); c.rect(x - 33, R - 100, x + 34, R - 90, "copper", 4.8); molding(c, x - 32, x + 33, R - 102, ((2, 8.4, 3), (4, 5.4, 1), (2, 7, 2)), "copper", cast=3); a = c.disc(x + .5, R - 102, 31, 27) & (yy < R - 102); u = (xx - x) / 31; c.put(a, "copper", 4.6 + np.select([u < -.6, u < -.2, u < .25, u < .6], [2, 1.2, 0, -1], -2)); [c.shade(a & (np.abs(u - k * np.sqrt(np.clip(1 - ((R - 102 - yy) / 27) ** 2, 0, 1))) < .035), -1.6) for k in (-.66, -.3, .1, .5, .8)]; c.rect(x - 2, R - 136, x + 3, R - 128, "gold", 7); c.oval(x + .5, R - 139, 3, 3, "gold", 9)
@@ -165,7 +178,7 @@ def roofs():
     glasshouse(c, X(934), X(1168), S + 24, F); c.m[c.cut(X(1171), S, X(1200), F)] = 0
     # 花房顶：石头檐口，四面敞着的望楼立在上面
     slab(c, X(926), X(1226), S, 21, 4.4, 12); t = molding(c, X(930), X(1222), S + 22, ((2, 7, 2), (3, 5, 0)), cast=5); ladder(c, X(1184), S - 14, F)
-    balustrade(c, X(972), X(1026), S, 19, "stone", 4.4, 8, 200); balustrade(c, X(1140), X(1170), S, 19, "stone", 4.4, 8, 200)
+    balustrade(c, X(930), X(964), S, 19, "stone", 4.4, 8, 200); balustrade(c, X(972), X(1026), S, 19, "stone", 4.4, 8, 200); balustrade(c, X(1140), X(1170), S, 19, "stone", 4.4, 8, 200)
     for a, b in ((972, 1026), (1042, 1122), (1138, 1206)): m = (a + b) / 2; hw = (b - a) / 2 + 2; q = c.box(X(a) - 2, V + 24, X(b) + 2, V + 52) & ~c.disc(X(m), V + 58, hw - 1, 30); wall(c, 0, 0, 1, 1); c.put(q, "stone", 4.4); e = q & ~(np.roll(q, -1, 0) & np.roll(q, 1, 1) & np.roll(q, -1, 1)) & c.disc(X(m), V + 58, hw + 1, 32); c.put(e, "gold", 7)
     for q in (964, 1034, 1130): column(c, X(q), V + 22, S, 16, "stone", 4.6, True, "gold", .1)
     drop(c, X(999), V + 28, 10); drop(c, X(1172), V + 28, 10); ladder(c, X(1080), V - 14, S)

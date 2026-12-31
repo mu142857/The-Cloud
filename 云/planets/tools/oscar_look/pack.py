@@ -57,7 +57,7 @@ def life(i):
             "water": {"at": [jets.X0, jets.Y0], "cells": [3, 4], "fps": 12},
             "people": {"cell": i["人格"], "cols": COLS, "idle": IDLE, "walk_cell": i["走格"], "walk": WALK, "lamps": [list(q) for q in lamps(i)], "movers": i["来回"], "stand": i["站"], "bridge": [list(q) for q in L.BRIDGE]},
             "glow": {"cell": LI.CELL, "warm": LI.WARM_HEX, "rows": i["光照"].table()},
-            "front": {"speed": FR.SP, "kinds": {n: {"size": list(i["前_" + n].size), "hang": n in FR.HANG, "sway": n in FR.SWAY, "rows": solid(i["前_" + n])} for n in FR.PIECES}, "place": fr},
+            "front": {"speed": FR.SP, "kinds": {n: {"size": list(i["前_" + n].size), "hang": n in FR.HANG, "sway": n in FR.SWAY, "soft": n in FR.SOFT, "rows": [] if n in FR.THIN else solid(i["前_" + n])} for n in FR.PIECES}, "place": fr},
             "wet": [list(q) for q in cast.WET], "dry": i["雨"], "stir": fx}
 def BAD(i):
     """两盏接触不良的灯：下层街一盏、员工道一盏"""

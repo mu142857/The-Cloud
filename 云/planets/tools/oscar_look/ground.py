@@ -6,6 +6,7 @@ from .parts import *
 from .fx import note
 from . import goods, mason as MA
 from .scenes import crowd, footing, low_city
+from .ledger import ledgers
 from oscar_mall import layout as L
 SLAB = 22                                                            # 楼板厚：上面是磨光的地，前沿两道线
 
@@ -41,9 +42,9 @@ def steps(c, x0, y0, x1, y1, n, m="stone", l=5.0, fill=True, bottom=None, nose=N
         a, b = sorted((x0 + dx * i, x0 + dx * (i + 1))); y = y0 - dy * (i + 1); c.rect(a, y, b, y + dy + 4, m, l - .3 + (i % 3) * .12); c.rect(a, y, b, y + 2, m, l + 3.2); c.rect(a - (s > 0), y + 2, b + (s < 0), y + 3, m, l - 1.8)
         if nose: c.rect(a, y, b, y + 1, nose, 8.2)
         e = a if s > 0 else b - 2; c.rect(e, y + 2, e + 2, y + dy, m, l + 1 if s > 0 else l - 1.8)
-def handrail(c, x0, y0, x1, y1, n):
+def handrail(c, x0, y0, x1, y1, n, clear=14):
     """黄铜扶手：一根连着的杆，细立柱真的落在台阶上，两头弯下来"""
-    MA.rail(c, x0, y0, x1, y1, n, every=4 if n > 12 else 3)                  # 12-30：换成 mason 那一种，两头各接在大柱上。n：这段梯子几级
+    MA.rail(c, x0, y0, x1, y1, n, every=4 if n > 12 else 3, clear=clear)                  # 12-30：换成 mason 那一种，两头各接在大柱上。n：这段梯子几级
 def wall(c, x0, y0, x1, y1, l=4.2, sw=46, sh=26, seed=0, fall=(.3, -.5), vein=.3):
     """石墙：画法在 plane.masonry。以前这里还按砖格一块块加减亮度，换了石面以后成了直角的亮方块，12-30 去掉；bx 只用来告诉 wash 哪里是墙"""
     MA.ashlar(c, x0, y0, x1, y1, l, "big", seed)
@@ -151,27 +152,6 @@ def hall():
     return c, 0, 1590
 
 # ================================================================ 二、账房廊   主角：台阶后头那扇通高的拱窗，里面账本码到天花板
-def ledgers(c, a, x0, x1, y0, y1, seed=5):
-    """账房里头：一架一架顶到天花板的账本、一把靠着的长梯、几张高脚桌各点一盏灯。光在桌上，越往上越暗"""
-    r = rng(seed); t = K(c.w, c.h); W = x1 - x0; cx = (x0 + x1) / 2; t.rect(x0, y0, x1, y1, "amber", 3.6); sh = 21; bay = 34
-    for i, x in enumerate(range(int(x0), int(x1), bay)):
-        t.rect(x, y0, x + bay, y1, "wood", 2.4)
-        for j, y in enumerate(range(int(y1) - 34, int(y0) - sh, -sh)):
-            p = x + 5
-            while p < x + bay - 5:                                         # 一段一段同样高的账本，不是一根根的
-                w = min(int(r.integers(6, 15)), x + bay - 4 - p); h = int(r.integers(12, 17)); m = str(r.choice(["wine", "copper", "wood", "stone", "copper"])); l = 4.4 + r.uniform(-.5, .5); t.rect(p, y - h, p + w, y, m, l); t.rect(p, y - h, p + 1, y, m, l + 1.6); t.rect(p, y - h, p + w, y - h + 1, m, l + 1); w > 6 and t.rect(p, y - h * .62, p + w, y - h * .62 + 2, "gold", 5.6); p += w + (3 if r.random() < .3 else 0)
-            t.rect(x, y, x + bay, y + 2, "wood", 5.4); t.rect(x, y + 2, x + bay, y + 4, "wood", 1.2)
-        t.rect(x, y0, x + 4, y1, "wood", 4.6); t.rect(x, y0, x + 1, y1, "wood", 7)
-    for s, x in ((1, x0 + 58), (1, x0 + 142)):                               # 桌上的灯把它周围的书脊照亮
-        for R, d in ((62, .9), (44, 1), (27, 1.2)): t.shade(t.box(x0, y0, x1, y1) & (np.hypot((cells(xx, x0, 17) - x) / R, (cells(yy, y1 - 34, 21) - (y1 - 44)) / (R * 1.05)) < 1), d, 0, .16)
-    k = np.clip((y1 - 50 - yy) / (y1 - y0), 0, 1); t.l -= np.floor(k * 5) / 5 * 2.2
-    for q in (0, 8): t.line([(x0 + 96 + q, y1), (x0 + 118 + q, y0 + 8)], "gold", 5.6 + (q > 0) * -1.6, 2)
-    for i in range(13): u = i / 13; t.rect(x0 + 97 + 22 * u, y1 - 8 - (y1 - y0 - 12) * u, x0 + 105 + 22 * u, y1 - 7 - (y1 - y0 - 12) * u, "gold", 5)
-    t.rect(x0, y0 + 16, x1, y0 + 18, "gold", 5)
-    for x, who in ((x0 + 48, None), (x0 + 152, "鹭")):
-        who and crowd(t, [(who, x, y1 - 4, 0, 1 if x < cx else -1, "r" if x < cx else "l", .7)]); d = 1 if x < cx else -1; q = x + d * 20; t.poly([(q - 15, y1 - 34), (q + 15, y1 - 34), (q + 13, y1), (q - 13, y1)], "wood", 4.2); t.rect(q - 17, y1 - 37, q + 17, y1 - 34, "wood", 7.4); t.rect(q + 5, y1 - 34, q + 13, y1, "wood", 2.8)
-        t.rect(q + d * 7, y1 - 50, q + d * 7 + 1, y1 - 37, "gold", 7); t.poly([(q + d * 7 - 7, y1 - 49), (q + d * 7 + 8, y1 - 49), (q + d * 7 + 4, y1 - 55), (q + d * 7 - 3, y1 - 55)], "stone", 6.4); t.rect(q + d * 7 - 6, y1 - 49, q + d * 7 + 7, y1 - 47, "amber", 11); t.rect(q - 8, y1 - 39, q + 5, y1 - 37, "cloth", 9)
-    t.m[~a] = 0; c.over(t)
 def bigwin(c, x0, x1, y0, y1, rise, seed=5, inside=ledgers):
     """一扇通高的弧顶大窗：石头门套、铜框、三竖两横的粗棂；玻璃上两道斜光"""
     cx, hw = (x0 + x1) / 2, (x1 - x0) / 2; R = (hw * hw + rise * rise) / (2 * rise)
@@ -184,9 +164,9 @@ def bigwin(c, x0, x1, y0, y1, rise, seed=5, inside=ledgers):
     y = round(y0 + rise + 6); c.put(c.box(x0, y, x1, y + 3) & a, "copper", 4.6); c.put(c.box(x0, y, x1, y + 1) & a, "copper", 7.8)
     s = (xx - x0) + (yy - y0) * .62; W = x1 - x0; [c.shade(a & (s > W * p) & (s < W * p + w) & (c.m != M["copper"]), .9) for p, w in ((.34, 18), (.46, 5), (1.06, 26))]
     c.rect(x0 - 10, y1 - 4, x1 + 10, y1, "stone", 6); c.rect(x0 - 10, y1 - 4, x1 + 10, y1 - 3, "stone", 9)
-def flight(c, x0, y0, x1, y1, n, l=4.8):
+def flight(c, x0, y0, x1, y1, n, l=4.8, toe=16):
     """一段薄的石梯：踏步架在一根铜边斜梁上，后头的东西透得过来"""
-    MA.iron(c, x0, y0, x1, y1, n, 4.2)                                     # 12-30：旧步梯全换成铁梯：低头铸铁脚，高头端板，坡度和点位没动
+    MA.iron(c, x0, y0, x1, y1, n, 4.2, toe=toe)                                     # 12-30：旧步梯全换成铁梯：低头铸铁脚，高头端板，坡度和点位没动
 def door2(c, x0, x1, y0, y1, l=4.6, m="copper"):
     """一对铜门：门上扇形的亮窗，门板上下两格凹进去，竖拉手"""
     cx = (x0 + x1) // 2; c.shade(c.box(x0 - 2, y0 + 3, x1 + 9, y1), -1.3); c.rect(x0 - 6, y0 - 4, x1 + 6, y1, "stone", 5.6); c.rect(x0 - 6, y0 - 4, x1 + 6, y0 - 2, "stone", 8.8); c.rect(x0 - 6, y0 - 4, x0 - 5, y1, "stone", 8); c.rect(x1 + 3, y0, x1 + 6, y1, "stone", 3.6); c.rect(x0, y0 + 1, x1, y1, m, 2)

@@ -8,13 +8,13 @@
 办公廊：四扇毛玻璃门，亮着一扇。
 天台：经理的躺椅，正对金楼。
 没灯的楼：城到这里为止，满墙黑窗，只亮着一扇。
-金库：全城的钱都在这间。先看墙上那个大圆洞，门滚在一边。
+金库：全城的钱都在这间。先看墙上那扇大圆门，关着。
 后勤：上工的人走的门。先看食堂冒着热气的长台。
 天桥：定调三的玻璃连廊，从望楼一路走到交易所顶。先看玻璃外面的金楼。"""
 import math, numpy as np
 from .kit import K, rng, M
 from .parts import *
-from . import parts as PA
+from . import parts as PA, strong
 from .fx import note
 from . import goods, mason as MA
 from .ground import *
@@ -171,7 +171,7 @@ def gallery():
     c.rect(left, B - 176, left + 2, B, "stone", 5.6); c.shade(c.box(left - 4, B - 176, left, B), -.9)      # 拍卖行那栋的楼角：餐厅的屋面和檐口顶到这儿为止
     for x in (3434, 3764): column(c, X(x), t, B, 18, "stone", 4.6, True, "gold", .1)
     # 屋顶
-    MA.deck(c, X(3408), X(3780), E, 12, 31, 4.3, ends=(1, 0), low=False); c.m[c.cut(X(3408), 0, X(3626), E)] = 0; skylight(c, X(3540), E, 56, 30); balustrade(c, X(3486), X(3500), E, 18, "stone", 4.4, 8, 200); balustrade(c, X(3600), X(3626), E, 18, "stone", 4.4, 8, 200); cypress(c, X(3612), E, 52, 10, 41); balustrade(c, X(3722), X(3774), E, 20, "stone", 4.6, 8, 200); ladder(c, X(3700), R - 14, E); c.m[c.cut(X(3692), R - 16, X(3709), R - 1)] = c.m[c.cut(X(3692), R - 16, X(3709), R - 1)]
+    MA.deck(c, X(3408), X(3780), E, 12, 31, 4.3, ends=(1, 0), low=False); c.m[c.cut(X(3408), 0, X(3626), E)] = 0; skylight(c, X(3540), E, 56, 30); balustrade(c, X(3411), X(3441), E, 18, "stone", 4.4, 8, 200); balustrade(c, X(3486), X(3500), E, 18, "stone", 4.4, 8, 200); balustrade(c, X(3600), X(3626), E, 18, "stone", 4.4, 8, 200); cypress(c, X(3612), E, 52, 10, 41); balustrade(c, X(3722), X(3774), E, 20, "stone", 4.6, 8, 200); ladder(c, X(3700), R - 14, E); c.m[c.cut(X(3692), R - 16, X(3709), R - 1)] = c.m[c.cut(X(3692), R - 16, X(3709), R - 1)]
     slab(c, X(3604), X(4166), R, 33, 4.4); ladder(c, X(3700), R - 14, R + 24)
     balustrade(c, X(3722), X(3868), R, 20, "stone", 4.6, 8, 140); balustrade(c, X(4052), X(4141), R, 20, "stone", 4.6, 8, 200); x = X(3960); stone(c, x - 72, R - 26, x + 73, R, 4.6, 36, 14, 4, sheen=(), vein=.2); molding(c, x - 78, x + 79, R - 32, ((2, 8.4, 3), (3, 5.6, 2), (2, 7, 0)), cast=3); c.rect(x - 72, R - 4, x + 73, R - 2, "gold", 6.6); bronze_bull(c, x, R - 32); lamppost(c, X(3740), R, 92); lamppost(c, X(4100), R, 92)
     c.m[B:] = 0; return c, ox, oy
@@ -235,22 +235,10 @@ def vault_hall():
     within(c, a, lambda t: crowd(t, [("鸮", X(1906), F - 12, 0, 1, "l", .5), ("羊2", X(1962), F + 2, 0, -1, "l", .5), ("鼹", X(2018), F - 14, 0, 1, "l", .5)])); c.rect(q[0], q[3] - 8, q[1], q[3], "wood", 4); [stacks(c, X(x), X(x) + 26, q[3] - 8, x, 13) for x in (1884, 1920, 1978, 2026)]; c.m[c.cut(q[1], q[2] + 2, q[1] + 4, q[3])] = M["copper"]; goods.bars(c, q[0], q[1], q[2] + 2, q[3] - 8); goods.counter(c, q[0] - 4, q[1] + 4, F, 30)
     from . import bays; bays.loft(c, q[0], q[1], 76, q[2] - 8, 7); [c.rect(a_, 72, b_, q[2] - 4, "copper", v_) for a_, b_, v_ in ((q[0] - 4, q[0], 5), (q[0] - 4, q[0] - 3, 8), (q[1], q[1] + 4, 4))]; c.rect(q[0] - 4, 72, q[1] + 4, 76, "copper", 5); c.rect(q[0] - 4, 72, q[1] + 4, 73, "copper", 8.4); c.rect(q[0] - 6, q[2] - 8, q[1] + 6, q[2], "copper", 5); c.rect(q[0] - 6, q[2] - 8, q[1] + 6, q[2] - 7, "copper", 8.6); c.rect(q[0] - 6, q[2] - 2, q[1] + 6, q[2], "copper", 2.6)
     bays.alcove(c, X(2092), X(2250), 78, F - 10, 8)
-    # 大圆洞：一圈石、一圈铜、一圈齿，里头是金条
-    cx, cy, R = X(2330), F - 88, 86; ang = np.arctan2(yy - cy, xx - cx); u = ((xx - cx) + (yy - cy)) / R; d = lambda r: c.disc(cx + .5, cy + .5, r, r); c.shade(np.roll(d(R + 10), (5, 4), (0, 1)) & ~d(R + 10), -1.4)
-    c.put(d(R + 10), "stone", 5 - u * 1.1); c.put(d(R + 10) & ~d(R + 8), "stone", 7.6 - u); c.shade(d(R + 9) & ~d(R + 1) & (np.abs((ang * 9 / math.pi) % 1 - .5) < .035), -2); c.put(d(R), "copper", 4.4 - u * 1.2); c.put(d(R) & ~d(R - 2), "copper", 8 - u * 1.4); c.put(d(R - 9), "copper", 2.2); c.put(d(R - 11), "stone", 2.2 + u * 1.2)
-    for i in range(16): t = i * math.pi / 8 + .2; c.oval(cx + .5 + math.cos(t) * (R - 5.5), cy + .5 + math.sin(t) * (R - 5.5), 2.4, 2.4, "gold", 7.4 - math.cos(t - .8) * -1.6)
-    a = d(R - 17); c.put(d(R - 15), "gold", 7 + u); c.put(a, "amber", 6.8 - np.floor(np.clip(np.hypot(cells(xx, cx, 18) - cx, cells(yy, cy + 12, 9) - cy - 26) / 74, 0, 1.4) * 5) * 1.0)
-    def f(t):
-        for y in (cy - 34, cy + 2): t.rect(cx - 80, y, cx + 80, y + 3, "wood", 6); t.rect(cx - 80, y + 3, cx + 80, y + 5, "wood", 2)
-        for x in (-52, -30, 16, 38): stacks(t, cx + x, cx + x + 17, cy - 34, x + 90, 14)
-        for x in (-54, 34): bars_gold(t, cx + x + 10, cy + 2, 3, 12, 6)
-        bars_gold(t, cx + 2, cy + 66, 6, 17, 8); t.rect(cx - 80, cy + 60, cx + 80, cy + 90, "wood", 3); bars_gold(t, cx + 2, cy + 60, 5, 18, 8)
-    [note("glint", cx + q, cy + w) for q, w in ((2, 22), (-30, 53), (28, 44), (-46, -10), (44, -9), (-14, 38), (10, 30))]; within(c, a, f); c.shade(a & (yy < cy - 44), -1.4); c.poly([(cx - 34, F - 10), (cx + 35, F - 10), (cx + 44, F), (cx - 43, F)], "stone", 6); c.rect(cx - 36, F - 11, cx + 37, F - 9, "gold", 8)
-    # 滚到一边的门：一只实心大轮，靠在轨上
-    cx, r2 = X(2172), 66; cy = F - r2 - 6; u = ((xx - cx) + (yy - cy)) / r2; d = lambda r: c.disc(cx + .5, cy + .5, r, r); c.shade(np.roll(d(r2), (3, 7), (0, 1)) & ~d(r2), -1.6); c.put(d(r2), "copper", 5 - u * 1.3); c.put(d(r2) & ~d(r2 - 2), "copper", 8.4 - u * 1.5); c.put(d(r2 - 9), "copper", 3); c.put(d(r2 - 10), "stone", 5 - u * 1.2); ang = np.arctan2(yy - cy, xx - cx); s = (xx - cx) - (yy - cy) * .7; c.shade(d(r2 - 10) & (s > -34) & (s < -16), 1.4); c.shade(d(r2 - 10) & (s > -10) & (s < -5), 1); c.put(d(24), "gold", 5.6 - u * 2.4); c.put(d(22), "stone", 3.4)
-    for i in range(12): t = i * math.pi / 6; c.oval(cx + .5 + math.cos(t) * (r2 - 5), cy + .5 + math.sin(t) * (r2 - 5), 2, 2, "gold", 7)
-    for i in range(6): t = i * math.pi / 3 + .3; c.line([(cx, cy), (cx + math.cos(t) * 30, cy + math.sin(t) * 30)], "gold", 7 - math.cos(t), 3); c.oval(cx + .5 + math.cos(t) * 31, cy + .5 + math.sin(t) * 31, 3, 3, "gold", 9)
-    c.oval(cx + .5, cy + .5, 8, 8, "gold", 7); c.oval(cx - 1.5, cy - 1.5, 4, 4, "gold", 10); c.rect(X(2098), F - 7, X(2420), F - 3, "copper", 4); c.rect(X(2098), F - 7, X(2420), F - 6, "copper", 8)
+    # 金库的圆钢门，关着。左边凹间里一排保险柜，从前停门的地方
+    cx, cy, R = X(2330), F - 88, 86; strong.lockers(c, X(2108), X(2234), 117, F - 10, 3, 5); strong.door(c, cx, cy, R, F); strong.hinge(c, cx - R + 1, cy, R, cx); strong.lamp(c, cx, 62, 78, F)
+    [note("glint", cx + q, cy + w) for q, w in ((-1, -34), (-27, 8), (-46, -46))]
+    c.poly([(cx - 34, F - 10), (cx + 35, F - 10), (cx + 44, F), (cx - 43, F)], "stone", 6); c.rect(cx - 36, F - 11, cx + 37, F - 9, "copper", 5); c.rect(cx - 36, F - 11, cx + 37, F - 10, "copper", 7.4)
     # 保险箱墙：三开间，压暗，只有梯子那一间照着灯
     for i, x in enumerate((2496, 2590, 2684)): goods.boxes(c, X(x), F - 172, 5, 12, 16, 13, 5 + i); c.dim(X(x) - 3, F - 174, X(x) + 82, F - 14, -.9 if i == 1 else -2)
     for x in (2482, 2580, 2674): pilaster(c, X(x) - 6, 62, F, 12, "stone", 4.2)

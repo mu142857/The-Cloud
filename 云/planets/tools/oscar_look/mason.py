@@ -64,19 +64,19 @@ def newel(c, x, y, h=30, m="copper"):
     """扶手起头和收尾的大柱"""
     c.rect(x - 3, y - h, x + 4, y, m, 5.2); c.rect(x - 3, y - h, x - 2, y, m, 8.6); c.rect(x + 2, y - h, x + 4, y, m, 3.2); c.rect(x - 1, y - h + 7, x + 1, y - 9, m, 3.8); c.rect(x - 5, y - 5, x + 6, y, m, 5.4); c.rect(x - 5, y - 5, x + 6, y - 4, m, 8.4); c.rect(x + 3, y - 4, x + 6, y, m, 3.4)
     c.rect(x - 4, y - h - 2, x + 5, y - h + 1, m, 6); c.rect(x - 4, y - h - 2, x + 5, y - h - 1, m, 9); c.oval(x + .5, y - h - 4.5, 3, 3, "gold", 6.4); c.oval(x, y - h - 5, 2, 2, "gold", 8.8)
-def rail(c, x0, y0, x1, y1, n, h=17, every=2, m="copper"):
+def rail(c, x0, y0, x1, y1, n, h=17, every=2, m="copper", clear=14):
     """石阶的扶手：立柱一根根落在踏面正中，扶手四格厚，两头各接在一根大柱上"""
     s = 1 if x1 > x0 else -1; dx, dy = (x1 - x0) / n, (y0 - y1) / n; f = lambda x: y0 - dy - (x - x0 - dx / 2) * dy / dx; a, b = x0 - s * 3, x1 + s * 3
     # 柱顶一列一列停在扶手底面，不冒平头
     for i in range(every - 1, n - 1, every):
         x = round(x0 + dx * (i + .5))
-        if abs(x - b) < 14: continue                                        # 离大柱太近的不立，不挤在一处
+        if abs(x - b) < clear: continue                                        # 离大柱太近的不立，不挤在一处
         y = round(y0 - dy * (i + 1)); [c.rect(q, math.floor(f(q) + .5) - h + 3, q + 1, y, m, 8 if q < x else 5) for q in range(x - 1, x + 2)]; c.rect(x - 2, y - 2, x + 3, y, m, 5.8); c.rect(x - 2, y - 2, x + 3, y - 1, m, 8)
     slant(c, f, a, b, -h // 2 + 1, 1, m, 7); slant(c, f, a, b, -h // 2 + 2, 1, m, 3.4)
     for d, t, l in ((0, 1, 9.2), (1, 1, 6.6), (2, 1, 5), (3, 1, 2.8)): slant(c, f, a, b, d - h, t, m, l)
     newel(c, round(a), round(y0), 30); newel(c, round(b), round(y1), 28)
-def iron(c, x0, y0, x1, y1, n, l=4.2, hold=None):
-    """铁梯：一块侧板斜着上去，踏板一片片搁在板上头，踢面是空的。低头一块铸铁脚，高头一块钉在楼沿上的托板。hold：[(在哪, 撑到哪层)] 中间的细铁柱"""
+def iron(c, x0, y0, x1, y1, n, l=4.2, hold=None, toe=16):
+    """铁梯：一块侧板斜着上去，踏板一片片搁在板上头，踢面是空的。低头一块铸铁脚，高头一块钉在楼沿上的托板。hold：[(在哪, 撑到哪层)] 中间的细铁柱。toe：铸铁脚往前伸多长，别伸出脚下那块台子"""
     s = 1 if x1 > x0 else -1; dx, dy = (x1 - x0) / n, (y0 - y1) / n; f = pitch(x0, y0, x1, y1); a, b = sorted((x0, x1))
     for x, F in hold or (): t = math.floor(f(x)) + 16; c.rect(x - 2, t, x + 3, F, "stone", l); c.rect(x - 2, t, x - 1, F, "stone", l + 2.6); c.rect(x + 1, t, x + 3, F, "stone", l - 1.6); c.rect(x - 6, F - 4, x + 7, F, "stone", l + .4); c.rect(x - 6, F - 4, x + 7, F - 3, "stone", l + 3); c.rect(x - 5, t, x + 6, t + 4, "copper", 5); c.rect(x - 5, t, x + 6, t + 1, "copper", 7.4)
     k = type(c)(c.w, c.h); [slant(k, f, a, b, d, h, m, v) for d, h, m, v in ((4, 14, "stone", l), (4, 1, "stone", l + 3), (5, 1, "stone", l + 1.4), (15, 1, "stone", l - 1.6), (16, 1, "copper", 7), (17, 1, "copper", 4))]
@@ -85,7 +85,7 @@ def iron(c, x0, y0, x1, y1, n, l=4.2, hold=None):
     for i in range(n):
         p, q = sorted((round(x0 + dx * i), round(x0 + dx * (i + 1)))); y = round(y0 - dy * (i + 1)); c.rect(p - 1, y, q + 1, y + 1, "stone", 8); c.rect(p - 1, y + 1, q + 1, y + 2, "stone", 5); c.rect(p, y + 2, q, y + 3, "stone", 2.4); u = (p + q) // 2
         c.rect(u, y + 3, u + 2, math.floor(f(u) + .5) + 5, "stone", l + .8)                # 踏板底下的小撑
-    p, q = sorted((x0 - s * 4, x0 + s * 16)); c.rect(p, y0 - 5, q, y0, "copper", 4.8); c.rect(p, y0 - 5, q, y0 - 4, "copper", 7.8); c.rect(q - 2, y0 - 4, q, y0, "copper", 3)
+    p, q = sorted((x0 - s * 4, x0 + s * toe)); c.rect(p, y0 - 5, q, y0, "copper", 4.8); c.rect(p, y0 - 5, q, y0 - 4, "copper", 7.8); c.rect(q - 2, y0 - 4, q, y0, "copper", 3)
     # 高头：梯子在楼板前头，斜梁顶在一块钉在楼板前沿的窄端板上。端板从最后一级踏板底下到梁底，朝光一道亮边，背光一道暗边，影子落在楼板上；铜底边收在端板脚的铜条上
     e = x1 - 3 if s > 0 else x1 - 2; t, u = round(y1) + 2, math.floor(f(x1) + .5) + 19; step(c, c.box(e + 5, t + 1, e + 8, u + 2), -1.4); step(c, c.box(e + 1, u, e + 7, u + 2), -1.4)
     c.rect(e, t, e + 5, u, "stone", l + 1.2); c.rect(e, t, e + 1, u, "stone", l + 3.4); c.rect(e + 4, t, e + 5, u, "stone", l - 2.2); c.rect(e, u - 3, e + 5, u, "copper", 5); c.rect(e, u - 3, e + 5, u - 2, "copper", 7.6)
