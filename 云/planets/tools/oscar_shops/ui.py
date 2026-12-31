@@ -1,0 +1,48 @@
+"""牌子、选项、说话框的图上版：照 云/scripts/key_tag.gd 的 NIGHT 那套一笔一笔来，进游戏时直接用 KeyTag.plate()/cap()/notch()。"""
+import re
+from pathlib import Path
+from PIL import Image, ImageDraw, ImageFont
+P = Path(__file__).resolve().parents[2]
+FONT = ImageFont.truetype(str(P / "fonts/PixelFont_ui.ttf"), 14); BIG = ImageFont.truetype(str(P / "fonts/PixelFont_ui.ttf"), 28)
+BG, SHEEN, LOW, RIM, TOP, DOWN, INK, FACE, FTOP, SIDE, KEY = "#141c2c #26344c #0d131f #b07a42 #e2b069 #70482c #ffe6b8 #eec784 #fff0c6 #a06a3a #2b1d24".split()
+DIM = "#a98f78"
+ARROW = ["...#...", "..###..", ".#####.", "#######", "..###..", "..###..", "..###.."]
+han = lambda s: re.search("[\u3000-\u9fff\uff00-\uffef]", s) is not None
+def wide(s, f=FONT): return int(ImageDraw.Draw(Image.new("1", (1, 1))).textlength(s, font=f) + .5)
+def pen(im): d = ImageDraw.Draw(im); d.fontmode = "1"; return d
+def text(im, x, base, s, c=INK, f=FONT): pen(im).text((round(x), round(base)), s, font=f, fill=c, anchor="ls")
+def plate(im, x, y, w, h=19):
+    d = pen(im); d.rectangle((x + 1, y + 1, x + w - 2, y + h - 2), fill=BG); d.line((x + 1, y, x + w - 2, y), fill=TOP); d.line((x + 1, y + 1, x + w - 2, y + 1), fill=SHEEN); d.line((x + 1, y + h - 2, x + w - 2, y + h - 2), fill=LOW); d.line((x + 1, y + h - 1, x + w - 2, y + h - 1), fill=DOWN)
+    for a in (x, x + w - 1): d.line((a, y + 1, a, y + h - 2), fill=RIM)
+    for a in (x + 1, x + w - 2): d.point((a, y + 1), RIM); d.point((a, y + h - 2), DOWN)
+def notch(im, x, y, down=False):
+    d = pen(im)
+    for i in range(4): h = 3 - i; v = y + i if down else y - i; d.line((x - h, v, x + h, v), fill=LOW if down else SHEEN); d.point((x - h, v), DOWN if down else TOP); d.point((x + h, v), DOWN if down else TOP)
+def cap(im, x, y, k):
+    d = pen(im); w = 13 if k in "←→↑↓B" else 12
+    d.rectangle((x + 1, y, x + w - 2, y + 12), fill=SIDE); d.rectangle((x, y + 1, x + w - 1, y + 11), fill=SIDE); d.rectangle((x + 1, y, x + w - 2, y + 10), fill=FACE); d.rectangle((x, y + 1, x + w - 1, y + 9), fill=FACE); d.line((x + 1, y, x + w - 2, y), fill=FTOP)
+    if k in "←→↑↓": [d.point(((x + 3) + (a if k in "↑↓" else b if k == "←" else 6 - b), (y + 2) + (b if k == "↑" else 6 - b if k == "↓" else a)), KEY) for b in range(7) for a in range(7) if ARROW[b][a] == "#"]
+    else: text(im, x + 3, y + 10, k, KEY)
+    return w
+def tag(im, x, line, words, key="E"):
+    """「E 说话」：挂在 line（脚下那条线）底下，小尖指着人"""
+    w = 5 + 12 + 5 + wide(words) + 7; a = int(min(max(round(x - w / 2), 6), 474 - w)); y = min(line + 7, 249); plate(im, a, y, w); notch(im, min(max(x, a + 6), a + w - 7), y); cap(im, a + 5, y + 3, key); text(im, a + 22, y + (14 if han(words) else 13), words)
+def menu(im, x, line, words, pick=0):
+    """选项：和提示牌是同一块牌子拉长，还挂在这个人脚下。← → 换，选中的那项垫一块亮底"""
+    ws = [wide(s) for s in words]; w = 5 + 13 + sum(q + 12 for q in ws) + 13 + 5 + 4; a = int(min(max(round(x - w / 2), 6), 474 - w)); y = min(line + 7, 249); plate(im, a, y, w); notch(im, min(max(x, a + 6), a + w - 7), y); cap(im, a + 5, y + 3, "←"); u = a + 20; d = pen(im)
+    for i, s in enumerate(words):
+        if i == pick: d.rectangle((u + 1, y + 2, u + ws[i] + 10, y + 16), fill="#5a3524"); d.line((u + 1, y + 2, u + ws[i] + 10, y + 2), fill="#8a5632"); d.line((u + 2, y + 16, u + ws[i] + 9, y + 16), fill=TOP)
+        text(im, u + 6, y + (14 if han(s) else 13), s, "#fff3d2" if i == pick else "#c9ab86"); u += ws[i] + 12
+    cap(im, u + 2, y + 3, "→")
+def fold(s, w):
+    """按宽折行；标点不放行首，西文按词"""
+    o = [""]
+    for q in re.findall("(?:[\u2e80-\uffef“”’…—]|[^\u2e80-\uffef“”’…—\\s]+)[，。？！、…」”：；]*\\s*", s) if han(s) else re.findall("\\S+\\s*", s):
+        if o[-1] and wide((o[-1] + q).rstrip()) > w: o.append("")
+        o[-1] += q
+    return [q.rstrip() for q in o]
+def bubble(im, x, y, s, w=150, col=INK):
+    """说话：尖朝下，停在头顶 y 上面"""
+    L = fold(s, w); W = max(map(wide, L)) + 16; H = len(L) * 16 + 7; a = int(min(max(round(x - W / 2), 6), 474 - W)); b = max(4, y - H - 5); plate(im, a, b, W, H); notch(im, min(max(x, a + 8), a + W - 9), b + H - 1, True)
+    for i, q in enumerate(L): text(im, a + 8, b + 16 + i * 16 - (0 if han(s) else 1), q, col)
+    return b
