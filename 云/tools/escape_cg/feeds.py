@@ -2,6 +2,7 @@
 每一块小屏幕 = 一个星球的真图层（art/ 里那几层，按各自的视差挪），取一块 264×141 缩成 88×47，再过一遍监控的颜色和扫描线。
 不用 art/dev_warp 的缩略图：那里头有主角和按键提示，这会儿他刚跑，别的星球还没他的影子。
 """
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -33,6 +34,7 @@ CAMS = {
     "菌筏": ("fungal_raftloft", "back main".split(), 110, 70, 5),
     "峡谷": ("canyon", ["sky", "distant", "ridge", "far", "midfar", "mid", "main", "front"], 280, 90, 9),
     "砂岩": ("../planets/docs/砂岩星折跃机/整屏_傍晚_1倍.png", [], 112, 92, 8),
+    "法院": ("../docs/奥斯卡星旅游手册/11_星球最高法院.png", [], 272, 60, 6),
     "地铁": ("../docs/奥斯卡星旅游手册/05_地铁.png", [], 12, 98, 8),
     "风梯": ("canyon_windstairs", STD, 1180, 440, 8),
     "猫屋": ("cat_planet/bh", STD, 380, 100, 8),
@@ -61,9 +63,10 @@ class Cam:
             self.L.append((a, FY.get(n, F.get(n, 1.0))))
         self.h = max(a.shape[0] for a, _ in self.L)
 
-    def shot(self, t):
-        """t 秒时的画面，SH×SW×3，0..255。"""
+    def shot(self, t, SW=SW, SH=SH, K=K, dx=0):
+        """t 秒时的画面，SH×SW×3，0..255。屏幕多大都行，取景的中心不变；dx：同一个地方另一个机位，往旁边挪多少。"""
         w, h = SW * K, SH * K
+        x0, y0 = self.x + dx + (88 * 3 - w) // 2, self.y + (47 * 3 - h) // 2
         # 摄像头来回摇：到头停一下再往回
         p = (t * abs(self.v) / self.reach) % 2
         p = p if p < 1 else 2 - p
@@ -71,8 +74,9 @@ class Cam:
         o = np.zeros((h, w, 3), np.float32)
         for a, f in self.L:
             H, W = a.shape[:2]
-            x = int(round(self.x * f if W > 480 or len(self.L) == 1 else 108)) + int(round(p * f))
-            top = self.y if H == 270 or f > .99 else int(self.y * H / self.h)
+            x = int(round(x0 * f if W > 480 or len(self.L) == 1 else 240 - w / 2)) + int(round(p * f))
+            top = y0 if H == 270 or f > .99 else int(y0 * H / self.h)
+            top = max(0, min(top, H - h))
             ys = np.clip(np.arange(top, top + h), 0, H - 1)
             xs = np.arange(x, x + w) % W
             c = a[ys][:, xs]
@@ -80,9 +84,11 @@ class Cam:
         return o.reshape(SH, K, SW, K, 3).mean((1, 3))
 
 
-SCAN = np.where(np.arange(SH) % 2 == 0, 1.05, .86)[:, None, None]
-yy, xx = np.mgrid[0:SH, 0:SW]
-VIG = 1 - .42 * np.clip(np.hypot((xx - SW / 2) / SW * 1.7, (yy - SH / 2) / SH * 1.7) - .45, 0, 1)[..., None]
+@lru_cache(None)
+def tube_mask(SH, SW):
+    yy, xx = np.mgrid[0:SH, 0:SW]
+    v = 1 - .42 * np.clip(np.hypot((xx - SW / 2) / SW * 1.7, (yy - SH / 2) / SH * 1.7) - .45, 0, 1)
+    return (v * np.where(np.arange(SH) % 2 == 0, 1.05, .86)[:, None])[..., None]
 
 
 def cctv(f, k=.34, gain=1.0):
@@ -93,7 +99,7 @@ def cctv(f, k=.34, gain=1.0):
     f = np.maximum(f - max(0, lo - 22) * .75, 0)
     med = np.percentile(np.maximum(g - max(0, lo - 22) * .75, 0), 85)
     f = f * np.clip(150 / max(med, 26), .8, 2.3) * gain
-    f = (f * .92 + 10) * SCAN * VIG
+    f = (f * .92 + 10) * tube_mask(*f.shape[:2])
     return np.clip(np.floor(f / 14) * 14 + 6, 0, 255)
 
 

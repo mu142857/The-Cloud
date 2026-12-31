@@ -2,9 +2,9 @@
     python3 -B tools/escape_cg/cg2.py 输出目录 [--only=起,止] [--lang=zh|en|fr]      # 30 帧 / 秒，起止是帧号，止不算
 作者：「一个逼仄的小房间，不同的警察（飞碟，走路的，狗）聚在一起睡觉，然后被一个boss一样的巨大的黄眼睛的人惊醒，说监狱有人越狱，
 然后点开监控，然后屏幕变成全是小屏幕的，小屏幕是各个星球的监控，然后屏幕错误闪烁，然后一下变黑，然后出现标题，然后显示制作人员，就是森林大火工作室」
-接在第一段（cg.py，破墙而出）后面：正中那块小屏幕就是他撞开的那堵墙，错误从那块开始往外传。
+接在第一段（cg.py，破墙而出）后面：最大那块屏幕就是他撞开的那堵墙，错误从那块开始往外传。
 镜头：屋里全睡着，门外脚步三下 → 铁门弹上去，他弯下腰，门框里亮起一只眼，光扫过去一个个惊醒 → 大特写，说话 → 屋子挤得他进不来，
-胳膊越过所有人头顶按下去 → 监控墙 → 出错 → 黑 → 标题 → 工作室。
+胳膊越过所有人头顶按下去 → 监控墙（35 块大小不一，镜头慢慢扫过去，停在最大那块）→ 出错 → 黑 → 标题 → 工作室。
 每一帧只看时间，不看上一帧，所以可以分几段同时出（render2.sh）。图在 art2.py，监控画面在 feeds.py。
 """
 import math
@@ -33,13 +33,14 @@ T_ARM = 13.7
 T_REACH, T_PRESS = 13.95, 15.15
 T_ON = 15.3
 T_WALL = 16.1
-T_ERR = 19.0                         # 正中那块先出错
-T_BLACK = 21.6
-T_TITLE = 22.6
-T_TITLE_OUT = 27.0
-T_STUDIO = 28.0
-T_OUT = 32.4
-T_END = 33.4
+T_PAN, T_STOP = 17.3, 24.8           # 镜头扫过整面墙
+T_ERR = 26.0                         # 最大那块先出错
+T_BLACK = 29.4
+T_TITLE = 30.4
+T_TITLE_OUT = 34.8
+T_STUDIO = 35.8
+T_OUT = 40.2
+T_END = 41.2
 
 LANG = next((a[7:] for a in sys.argv if a.startswith("--lang=")), "zh")
 # 工作室的英文、法文名是暂译，等作者定
@@ -78,17 +79,13 @@ def pic(name, *k):
 
 
 def arm(t, p):
-    a = A.shade(A.long_arm(t, p, (394, 130))[0], light=(-.15, -.9, .25), 底=.03, 亮=.55, 边=1.2)
-    a[:, 373:] = 0
+    a = A.shade(A.long_arm(t, p)[0], light=(-.15, -.9, .25), 底=.03, 亮=.55, 边=1.2)
+    a[FLOOR + 1:] = 0
     return a
 
 
-def hand():
-    s = A.F(44, 44, 5)
-    s.tube([(40, 26), (28, 24)], 18, 17, A.漆, 2, .0)
-    s.tube([(33, 15), (33, 34)], 4, None, A.锈铁, 12, .0)
-    A._fist(s, 22, 23, 8, 1.05, 1)
-    return A.shade(s, light=(.3, -.85, .1), 底=.02, 亮=.55, 边=1.3)
+def hand(t):
+    return A.shade(A.grip(t), light=(-.3, -.85, .2), 底=.05, 亮=.55, 边=1.3)
 
 
 @lru_cache(None)
@@ -198,8 +195,9 @@ def draw_drone(s, t, kind, x, y, wake, look_left_at, seed):
         dy = -8 * math.sin(math.pi * min(1, q / .30)) + 1.6 * math.sin(q * 4.2 + seed) * (q > .3)
         if kind == "窑":                                              # 本来坐在地上，醒了升起来，眼睛从人堆里露出来
             dy = -25 * smooth(q / .45) + 1.6 * math.sin(q * 4.2 + seed) * (q > .45)
-        elif t > T_ARM and kind in ("壳", "虫"):                      # 胳膊伸过来，往上一让，贴着顶
-            dy -= {"壳": 15, "虫": 9}[kind] * smooth(span(t, T_REACH + (.05 if kind == "虫" else .25), T_REACH + (.35 if kind == "虫" else .6)))
+        elif t > T_ARM and kind in ("壳", "虫", None):                      # 胳膊伸过来，往上一让，贴着顶
+            h, a = {"壳": (15, .22), "虫": (9, .02), None: (11, .48)}[kind]
+            dy -= h * smooth(span(t, T_REACH + a, T_REACH + a + .32))
         lean = 3 + int(round(1.6 * math.sin(q * 26) * math.exp(-q * 5)))
         eye = 9 if t < look_left_at else (5 if x > 150 else 6)
     s.put(d.draw(spin, lean, lid, eye, 1 if q > 0 else 0), x - 62, y - 57 + dy, eye=True)
@@ -323,7 +321,7 @@ def room_frame(t):
     lx, ly = lamp(s, t)
     # ---- 后一排
     turn = T_ON + .15
-    for kind, x, y, n, sd in (("窑", 303, 201, "kiln", 1), ("虫", 335, 116, "bug", 2), ("壳", 256, 125, "nest", 0), (None, 168, 122, "saucer", 3)):
+    for kind, x, y, n, sd in (("窑", 303, 201, "kiln", 1), ("虫", 317, 116, "bug", 2), ("壳", 249, 125, "nest", 0), (None, 168, 122, "saucer", 3)):
         if kind is None and t < WAKE[n]:                             # 大飞碟用一根链子拴在管子上睡
             for yy_ in range(77, 98):
                 s.c[yy_, 166 + (yy_ // 3 % 2)] = (58, 44, 36)
@@ -348,12 +346,12 @@ def room_frame(t):
         else:
             s.put(pic("heap"), 172, FLOOR - 16)
     # ---- 前一排
-    s.put(pic("crate", 22, 17, 4), 130, FLOOR - 20)
-    eyes.append(draw_cop(s, t, "cha", 150, FLOOR, lambda u: cop("cha").frame("sleep", u), WAKE["cha"], ("wake", 0), turn))
+    s.put(pic("crate", 22, 17, 4), 137, FLOOR - 20)
+    eyes.append(draw_cop(s, t, "cha", 157, FLOOR, lambda u: cop("cha").frame("sleep", u), WAKE["cha"], ("wake", 0), turn))
     eyes.append(draw_cop(s, t, "xun_nan", 341, FLOOR, lambda u: 77, WAKE["nan"], ("recover", 0), turn + .34, True))
     # ---- 扒住门框的手；后来就是这只手伸出去
     if T_GRAB <= t < T_REACH and not late or (late and t < T_REACH):
-        s.put(pic("hand"), 336, 128)
+        s.put(pic("hand", round(min(.3, t - T_GRAB), 2)), DOOR[0] - 32, 106)
     if late and t >= T_REACH:
         k_ = span(t, T_REACH, T_PRESS)
         s.put(pic("arm", round(k_ * 34) / 34, round(press, 1)), 0, 0)
@@ -557,42 +555,81 @@ def face_frame(t):
 
 
 # ---------------------------------------------------------------- 监控墙
-CW, CH, SW, SH = 96, 54, 88, 47
-ORDER = ["城", "云", "砂岩", "菌乙", "雪原",
-         "峡谷", "法务街", "森林", "日光房", "市集",
-         "水底", "芦苇", "墙", "金楼", "菌甲",
-         "列车", "冰瀑", "落地", "猫屋", "河岸",
-         "发射", "菌筏", "小镇", "地铁", "猫室"]
+WW, WH = 776, 400                                                    # 墙比画面大，镜头扫过去
+# 外框 x, y, 宽, 高；看哪；放大几倍的取景（2 = 近，3 = 远）；过一会儿切到哪；颜色（g 绿屏、a 琥珀屏）
+WALL = [
+    (0, 0, 118, 66, "城", 3, None, ""), (0, 66, 118, 100, "芦苇", 2, "森林", ""), (0, 166, 118, 62, "地铁", 3, None, ""), (0, 228, 118, 102, "冰瀑", 2, None, ""), (0, 330, 118, 70, "菌甲", 3, None, ""),
+    (118, 0, 144, 84, "砂岩", 2, None, ""), (118, 84, 72, 54, "列车", 3, None, "g"), (190, 84, 72, 54, "猫屋", 3, None, ""), (118, 138, 144, 100, "森林", 2, "河岸", ""),
+    (118, 238, 60, 54, "发射", 3, None, ""), (178, 238, 84, 54, "法务街", 3, None, ""), (118, 292, 144, 108, "菌乙", 2, None, ""),
+    (262, 0, 78, 56, "菌筏", 3, None, ""), (340, 0, 90, 56, "河岸", 3, None, "g"), (262, 56, 168, 94, "云", 2, "冰瀑", ""), (262, 150, 96, 54, "峡谷", 3, None, ""), (358, 150, 72, 54, "法院", 3, None, ""),
+    (262, 204, 168, 110, "小镇", 2, "水底", ""), (262, 314, 96, 86, "日光房", 2, None, ""), (358, 314, 72, 86, "雪原", 3, None, ""),
+    (430, 0, 90, 80, "猫室", 2, None, ""), (520, 0, 120, 80, "金楼", 2, None, ""), (430, 80, 130, 70, "市集", 2, None, ""), (560, 80, 80, 70, "森林", 3, None, "g"),
+    (430, 150, 210, 122, "墙", 2, None, ""), (430, 272, 75, 58, "芦苇", 3, None, ""), (505, 272, 70, 58, "城", 3, "地铁", ""), (575, 272, 65, 58, "水底", 3, None, ""),
+    (430, 330, 120, 70, "落地", 2, None, ""), (550, 330, 90, 70, "菌乙", 3, None, "a"),
+    (640, 0, 136, 96, "雪原", 2, None, ""), (640, 96, 136, 54, "列车", 3, None, ""), (640, 150, 136, 64, "砂岩", 2, "金楼", ""), (640, 214, 136, 92, "峡谷", 2, None, ""), (640, 306, 136, 46, "云", 3, None, ""), (640, 352, 136, 48, "小镇", 3, None, ""),
+]
+BIG = (535, 211)                                                     # 最大那块的正中
 DIG = {c: [int(v, 2) for v in r.split()] for c, r in {
     "0": "111 101 101 101 111", "1": "010 110 010 010 111", "2": "111 001 111 100 111", "3": "111 001 111 001 111", "4": "101 101 111 001 001",
     "5": "111 100 111 001 111", "6": "111 100 111 101 111", "7": "111 001 010 010 010", "8": "111 101 111 101 111", "9": "111 101 111 001 111"}.items()}
 
 
 @lru_cache(None)
+def screen(i):
+    """第 i 台的玻璃：左上角、宽、高、哪些格子是玻璃、右边留多宽的操作面板。"""
+    x, y, w, h = WALL[i][:4]
+    r = rnd(i, 72)
+    side = int(r.integers(13, 17)) if w > 116 and i not in (24, 0) and r.random() < .55 else 0
+    b = int(r.integers(4, 7)) if w > 100 else 4
+    sw, sh = w - 2 * b - side, h - 7 - (b > 4)
+    yy, xx = np.mgrid[0:sh, 0:sw] + .5
+    k = (4, 6, 9)[int(r.integers(0, 3))] if w > 80 else 5                # 老的那几台角更圆
+    g = np.hypot(np.clip(np.abs(xx - sw / 2) - sw / 2 + k, 0, 19), np.clip(np.abs(yy - sh / 2) - sh / 2 + k, 0, 19)) < k + .2
+    return x + b, y + 2 + (b > 4), sw, sh, g, side
+
+
+@lru_cache(None)
 def casing():
-    """一墙的壳子：每台外壳大小差一点、旧得不一样，缝里黑。"""
-    s = A.F(W, H, 71)
+    """一墙的壳子：每台外壳大小、新旧都不一样，缝里黑；宽的几台右边带一条面板，旋钮和散热口。"""
+    s = A.F(WW, WH, 71)
     s.put(s.X > -1, 1, A.冷铁, -.20)
-    for i in range(25):
-        x, y = i % 5 * CW, i // 5 * CH
+    for i, (x, y, w, h, *_) in enumerate(WALL):
         r = rnd(i, 71)
-        dx = np.abs(s.X - x - CW / 2) - CW / 2
-        dy = np.abs(s.Y - y - CH / 2) - CH / 2
-        d = np.maximum(dx, dy)
-        m = (d < -.4) & (np.hypot(np.clip(dx + 5, 0, 9), np.clip(dy + 5, 0, 9)) < 4.8)
-        s.put(m, 6 + np.clip(-d, 0, 3) * .9, A.漆 if i in (3, 11, 18) else A.冷铁, float(r.uniform(-.06, .05)))
+        d = np.maximum(np.abs(s.X - x - w / 2) - w / 2, np.abs(s.Y - y - h / 2) - h / 2)
+        c = np.hypot(np.clip(np.abs(s.X - x - w / 2) - w / 2 + 5, 0, 9), np.clip(np.abs(s.Y - y - h / 2) - h / 2 + 5, 0, 9)) < 4.8
+        m = (d < -.4) & c
+        mt = A.漆 if i in (3, 11, 18, 21, 28, 33) else A.冷铁
+        z = 6 + float(r.uniform(0, 3))
+        s.put(m, z + np.clip(-d, 0, 3) * .9, mt, float(r.uniform(-.07, .06)))
         A.掉漆(s, m, .22, i)
+        gx, gy, sw, sh, g, side = screen(i)
+        if side:
+            px = gx + sw + side / 2 + 1
+            for j in range(2):
+                s.stone(px, gy + 7 + j * 11, 3.6, 3.6, 2.4, A.白铁, z + 4, -.06, 2, 0)
+                a = float(r.uniform(-2.4, 2.4))
+                s.tube([(px, gy + 7 + j * 11), (px + 2.6 * math.sin(a), gy + 7 + j * 11 - 2.6 * math.cos(a))], 1.2, None, A.黑洞, z + 8)
+            y_ = gy + 26
+            while y_ < gy + sh - 4:
+                s.put(A.rect(s, px - 4, y_, px + 4, y_ + 1.4), z + 3.6, A.黑洞, 0, 0)
+                y_ += 4
     return A.shade(s, cold=True, 底=.10, 亮=.46, 天=.16, 面=.18, 反=.1)[..., :3].astype(np.float32)
-
-
-_yy, _xx = np.mgrid[0:SH, 0:SW] + .5
-GLASS = np.hypot(np.clip(np.abs(_xx - SW / 2) - SW / 2 + 5, 0, 9), np.clip(np.abs(_yy - SH / 2) - SH / 2 + 5, 0, 9)) < 5.2
 
 
 @lru_cache(None)
 def feed(n):
     import feeds
     return feeds.Cam(n)
+
+
+WALL_CAM, LAND_CAM = (150, 130), (190, 190)                          # 取景的中心
+
+
+def cut(f, i, c):
+    _, _, sw, sh, _, _ = screen(i)
+    k = WALL[i][5]
+    x, y = max(0, min(W - sw * k, c[0] - sw * k // 2)), max(0, min(H - sh * k, c[1] - sh * k // 2))
+    return np.asarray(f, np.float32)[y:y + sh * k, x:x + sw * k].reshape(sh, k, sw, k, 3).mean((1, 3))
 
 
 @lru_cache(None)
@@ -608,22 +645,23 @@ def first_cg():
             cg.burst()
         f = cg.wide(t, w, 1 / FPS)
         if t > cg.T_BACK + .8 and i % 3 == 0:
-            wall.append(np.asarray(f, np.float32)[52:52 + SH * 3, 30:30 + SW * 3].reshape(SH, 3, SW, 3, 3).mean((1, 3)))
+            wall.append(cut(f, 24, WALL_CAM))
     for i in range(int(cg.T_SKID * FPS)):
         f = cg.skid(i / FPS, 1 / FPS)
         if i > (cg.T_SKID - 1.6) * FPS and i % 3 == 0:
-            land.append(np.asarray(f, np.float32)[118:118 + SH * 3, 60:60 + SW * 3].reshape(SH, 3, SW, 3, 3).mean((1, 3)))
+            land.append(cut(f, 28, LAND_CAM))
     return wall, land
 
 
-def snow(r, k=1.0):
+def snow(r, SH, SW, k=1.0):
     n = r.random((SH, SW))
     v = np.where(n > .7, 176, np.where(n > .42, 104, 46)) * k
     v = v * np.where(np.arange(SH) % 2 == 0, 1.05, .82)[:, None]
     return v[..., None] * np.array((.80, 1.0, .98))
 
 
-def bars():
+def bars(SH, SW):
+    _yy, _xx = np.mgrid[0:SH, 0:SW] + .5
     c = np.array([(150, 156, 150), (156, 150, 62), (60, 146, 146), (62, 140, 70), (142, 64, 136), (150, 52, 48), (48, 58, 138)], float)
     f = c[np.minimum((_xx * 7 / SW).astype(int), 6)]
     f[_yy > SH * .74] *= .35
@@ -634,6 +672,7 @@ def broken(f, r, k, i):
     """k 坏到几成。撕开、错色、竖着滚、雪花、彩条、只剩一条亮线。"""
     if k <= 0:
         return f
+    SH, SW = f.shape[:2]
     o = f.copy()
     y = 0
     while y < SH:                                                    # 一条一条往旁边错
@@ -653,36 +692,46 @@ def broken(f, r, k, i):
             a, b, w, h = int(r.integers(0, SW - 8)), int(r.integers(0, SH - 4)), int(r.integers(5, 30)), int(r.integers(2, 8))
             o[b:b + h, a:a + w] = o[b, a] * r.uniform(.4, 1.5) if r.random() < .6 else 255 - o[b:b + h, a:a + w]
     z = r.random()
-    if z < (k - .35) * .9:
-        o = snow(r, .9)
-    elif z > 1 - (k - .5) * .45:
-        o = bars()
+    if z < (k - .35) * .5:
+        o = snow(r, SH, SW, .9)
+    elif z > 1 - (k - .5) * .34:
+        o = bars(SH, SW)
     return np.clip(o, 0, 235)
+
+
+def wall_cam(t):
+    """镜头：先看左上一角一台台亮起来，再慢慢往右下扫，最后停在最大那块。"""
+    k = span(t, T_PAN, T_STOP)
+    k = k * k * k * (k * (6 * k - 15) + 10)                              # 起步和停下都是慢慢的
+    return int(round((WW - W) * k)), int(round(8 + 68 * k - 34 * math.sin(math.pi * k) * (1 - k)))
 
 
 def wall_frame(t):
     f = casing().copy()
     u = t - T_WALL
     tick = int(t * 15)
+    cx, cy = wall_cam(t)
     import feeds
-    for i, n in enumerate(ORDER):
-        gx, gy = i % 5, i // 5
-        x, y = gx * CW + 4, gy * CH + 2
+    for i, (ox, oy, ow, oh, n, zoom, n2, tint) in enumerate(WALL):
+        if ox + ow <= cx or ox >= cx + W or oy + oh <= cy or oy >= cy + H:
+            continue
+        x, y, SW, SH, GLASS, side = screen(i)
         r0 = rnd(i, 5)
-        dist = math.hypot(gx - 2, (gy - 2) * .9)
-        a = .10 + .16 * dist + float(r0.uniform(0, .16))             # 从正中往外一台台亮
+        a = .10 + .16 * math.hypot(x + SW / 2 - 240, (y + SH / 2 - 143) * 1.4) / 96 + float(r0.uniform(0, .16))       # 从正中往外一台台亮
+        dist = math.hypot(x + SW / 2 - BIG[0], (y + SH / 2 - BIG[1]) * 1.5) / 96
         jit = float(r0.uniform(0, .07))
         q = u - a
         r = rnd(tick, i, 11)
         led = (58, 24, 20)
+        sw_t = T_PAN + 1.2 + float(r0.uniform(0, 4.2)) if n2 else 1e9      # 有几台看着看着切到另一颗星球
         if q < 0:
             p = np.zeros((SH, SW, 3)) + (9, 13, 15)
         elif q < .07:                                                # 开机：一条横线撑开
-            h = 1 + int(q / .07 * 14)
+            h = 1 + int(q / .07 * SH * .3)
             p = np.zeros((SH, SW, 3)) + (12, 18, 20)
             p[SH // 2 - h:SH // 2 + h] = (190, 214, 204)
-        elif q < .07 + .13 + jit * 2:
-            p = snow(r)
+        elif q < .07 + .13 + jit * 2 or 0 <= t - sw_t < .16:
+            p = snow(r, SH, SW)
         else:
             led = (76, 190, 128)
             tt = math.floor((t + jit) * 10) / 10                     # 监控一秒十格，各台不同步
@@ -692,33 +741,39 @@ def wall_frame(t):
                 if n == "墙":
                     led = (224, 66, 48) if int(t * 4) % 2 else (90, 26, 22)
             else:
-                p = feeds.cctv(feed(n).shot(tt * 1.6 + i * 3.1))
-            e = t - T_ERR - .30 * dist - float(r0.uniform(0, .25)) * (dist > 0)
+                p = feeds.cctv(feed(n2 if t > sw_t else n).shot(tt * 1.3 + i * 3.1, SW, SH, zoom))
+            if tint:                                                 # 老的单色屏
+                g = p @ np.array((.3, .59, .11))
+                p = np.floor(g[..., None] * np.array({"g": (.50, .98, .66), "a": (1.22, .80, .30)}[tint]) / 10) * 10
+            e = t - T_ERR - .30 * dist - float(r0.uniform(0, .25)) * (n != "墙")
             if e > 0:
-                p = broken(p, r, min(1.0, .28 + e * .62), i)
+                p = broken(p, r, min(1.0, .28 + e * .50), i)
                 led = (224, 66, 48)
             if n == "墙" and T_ERR - .9 < t < T_ERR and int(t * 9) % 4 == 0:      # 先抖一两下，像接触不好
                 p = np.roll(p, int(r.integers(-9, 9)), 1)
         gl = p * 1.0
-        k = (_xx + _yy * .8 > 12) & (_xx + _yy * .8 < 17) & (_yy < 14)
+        yy, xx = np.mgrid[0:SH, 0:SW] + .5
+        o = SH * .28
+        k = (xx + yy * .8 > o) & (xx + yy * .8 < o + 3 + SH * .05) & (yy < o)
         gl[k] += 12
-        z = f[y:y + SH, x:x + SW]
-        z[GLASS] = gl[GLASS]
+        f[y:y + SH, x:x + SW][GLASS] = gl[GLASS]
         # 亮着的屏幕把自己的壳子内沿照亮一圈
         c = p.mean((0, 1)) * .30
-        f[y - 1, x + 3:x + SW - 3] += c
-        f[y + SH, x + 3:x + SW - 3] += c * 1.2
-        f[y + 3:y + SH - 3, x - 1] += c
-        f[y + 3:y + SH - 3, x + SW] += c
+        f[y - 1, x + 4:x + SW - 4] += c
+        f[y + SH, x + 4:x + SW - 4] += c * 1.2
+        f[y + 4:y + SH - 4, x - 1] += c
+        f[y + 4:y + SH - 4, x + SW] += c
         # 编号和小灯
+        yb = oy + oh - 5
         for j, ch in enumerate("%02d" % (i + 1)):
             for ry, row in enumerate(DIG[ch]):
                 for rx in range(3):
-                    if row >> (2 - rx) & 1 and y + SH + ry < H:
-                        f[y + SH + ry, x + 5 + j * 4 + rx] = (108, 122, 116)
-        f[min(H - 1, y + SH + 1):y + SH + 3, x + SW - 9:x + SW - 6] = led
+                    if row >> (2 - rx) & 1 and yb + ry < WH - 0:
+                        f[yb + ry, x + 5 + j * 4 + rx] = (108, 122, 116)
+        f[yb + 1:yb + 3, x + SW - 9:x + SW - 6] = led
+    f = f[cy:cy + H, cx:cx + W].copy()
     # 整墙一起坏：横着撕、三色分家、一块块错位。全屏明暗的闪每秒不超过三次
-    k = span(t, T_ERR + 1.5, T_BLACK)
+    k = span(t, T_ERR + 1.9, T_BLACK)
     if k > 0:
         r = rnd(tick, 99)
         y = 0

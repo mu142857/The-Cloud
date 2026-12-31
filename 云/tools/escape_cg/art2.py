@@ -175,12 +175,12 @@ def door():
 
 
 # ---------------------------------------------------------------- 台子和旧屏幕
-DESK_SCREENS = [(58 + 24 * i, 96 + 21 * j, 20, 16) for j in range(3) for i in range(3)]       # 左上角、宽、高（世界坐标）
+DESK_SCREENS = [(56, 94, 32, 25), (92, 94, 16, 12), (112, 94, 17, 12), (92, 110, 37, 27), (56, 123, 15, 13), (75, 123, 13, 13), (56, 140, 32, 16), (92, 141, 16, 15), (112, 141, 17, 15)]       # 有大有小。 左上角、宽、高（世界坐标）
 
 
 def console():
     s = F(170, H, 31)
-    # 屏幕架：三排三列，每台大小差一点，前后也差一点
+    # 屏幕架：大大小小九台塞在一起，前后也差一点
     s.poly([(53, 91), (131, 90), (133, 160), (52, 160)], 6, 冷铁, -.10)
     for i, (x, y, w, h) in enumerate(DESK_SCREENS):
         z = 10 + (i * 5 % 3)
@@ -505,44 +505,142 @@ def boss(lid=1.0, bow=0.0, look=(0, .3), shrink=1.0, power=1.0, grab=False, ligh
 
 
 # ---------------------------------------------------------------- 越过所有人头顶的那条胳膊
-def long_arm(t, press=0.0, shoulder=(372, 118)):
-    """t 0..1：从门口一路伸到台子上。整张世界坐标。返回图和指尖。"""
-    s = F(RW_, H, 47)
-    sx, sy = shoulder
-    tip0, tip1 = np.array((330., 150.)), np.array((KNOB[0] + 1., KNOB[1] - 5. + press * 4))
-    k = t * t * (3 - 2 * t)
-    tip = tip0 + (tip1 - tip0) * k
-    tip[1] -= 26 * math.sin(math.pi * k)                                # 从大家头顶上绕过去
-    wr = tip + np.array((15 + 4 * (1 - k), -19 - 5 * k))                 # 手腕
-    n = 3 + int(round(5 * k))                                            # 一节套一节抽出来：越伸越多节
-    mid = np.array(((sx + wr[0]) / 2 + 4, min(sy, wr[1]) - 12 * math.sin(math.pi * min(1, k + .15)) + 3))
-    P = [(sx, sy), tuple(mid), tuple(wr)]
-    L = np.array(底.spline(P, 1.0))
-    s.tube(P, 15, 11, 漆, 20, .03)
-    for j in range(1, n + 1):
-        a = L[int((len(L) - 1) * j / (n + 1))]
-        b = L[min(len(L) - 1, int((len(L) - 1) * j / (n + 1)) + 3)]
+# ---- 手（12-30 作者：「大机器人的手有问题」，重画）。一只手 = 一块手背、四根三节的指头、一根两节的拇指；
+#      指头和指头之间一定留一道黑缝，每个关节一颗轴，指尖是磨亮的铁。角度：180 朝左，90 朝下。
+_REACH = dict(pa=182, f=[(23, 9.5, 158, 146, 132), (27, 3.2, 176, 164, 148), (26, -3.6, 194, 182, 166), (21, -10, 215, 202, 186)], th=(8, 13, 122, 146))
+_PRESS = dict(pa=166, f=[(24, 4, 132, 94, 90), (20, 7, 118, 48, -30), (12, 8, 112, 44, -30), (4.5, 8.5, 106, 40, -30)], th=(6, 1, 168, 128))
+_LEN = [(13, 11, 10.5), (13, 10, 8), (12.5, 9.5, 7.5), (11, 8, 6.5)]
+
+
+def _pose(k):
+    m = lambda a, b: a + (b - a) * k
+    return dict(pa=m(_REACH["pa"], _PRESS["pa"]), f=[tuple(m(a, b) for a, b in zip(p, q)) for p, q in zip(_REACH["f"], _PRESS["f"])],
+                th=tuple(m(a, b) for a, b in zip(_REACH["th"], _PRESS["th"])))
+
+
+def _chain(b, angs, lens):
+    P = [b]
+    for a, n in zip(angs, lens):
+        P.append((P[-1][0] + n * math.cos(math.radians(a)), P[-1][1] + n * math.sin(math.radians(a))))
+    return P
+
+
+def _base(w, pa, u, v):
+    c, n = math.cos(math.radians(pa)), math.sin(math.radians(pa))
+    return w[0] + u * c + v * n, w[1] + u * n - v * c
+
+
+def _plate(s, a, b, w0, w1, z, h=4.0, ch=1.8, tone=.05, mat=None, gap=True):
+    """一块方铁壳：从 a 到 b，两头宽 w0、w1，四边磨出斜口。gap：压在别的东西上的时候，周围留一道黑缝（悬空的边不留）。"""
+    a, b = np.array(a, float), np.array(b, float)
+    n = max(1e-6, float(np.hypot(*(b - a))))
+    c, d = (b - a) / n
+    u = (s.X - a[0]) * c + (s.Y - a[1]) * d
+    v = np.abs(-(s.X - a[0]) * d + (s.Y - a[1]) * c)
+    hw = (w0 + (w1 - w0) * np.clip(u / n, 0, 1)) / 2
+    e = np.minimum(np.minimum(u, n - u), hw - v)
+    e = np.minimum(e, (np.minimum(u, n - u) + hw - v - ch) * .75)            # 切掉四个角
+    if gap:
+        s.put((e > -1.3) & (s.Z > -50), z - .5, 黑洞, 0, 0)
+    m = e > 0
+    s.put(m, z + h * np.clip(e / 2.2, 0, 1) + .8 * np.clip(1 - v / np.maximum(hw, 1), 0, 1), 漆 if mat is None else mat, tone)
+    return m
+
+
+def _finger(s, P, w, z, tone=.05):
+    """一根指头：一节节方铁壳，节和节之间露一截细轴，指尖包一块白铁。"""
+    n = len(P) - 1
+    s.tube(P, w * .62, w * .5, 漆, z - 1, -.12, e=0)
+    for j in range(n - 1, -1, -1):
+        a, b = np.array(P[j]), np.array(P[j + 1])
         u = (b - a) / max(1e-6, np.hypot(*(b - a)))
-        w = 10.5 - 3.2 * j / (n + 1)
-        s.tube([(a[0] - u[1] * w, a[1] + u[0] * w), (a[0] + u[1] * w, a[1] - u[0] * w)], 5, None, 锈铁, 26, .0)
-        s.tube([(a[0] - u[1] * w + u[0] * 3, a[1] + u[0] * w + u[1] * 3), (a[0] + u[1] * w + u[0] * 3, a[1] - u[0] * w + u[1] * 3)], 2, None, 白铁, 27, .02)
-    if sx > 380:                                                         # 从门框边上、他脸的旁边出来：箍一圈袖口，后头那截不画
-        a = L[int(np.argmin(np.abs(L[:, 0] - 369)))]
-        s.tube([(369, a[1] - 11), (369, a[1] + 11)], 7, None, 锈铁, 30, .0)
-        s.tube([(366, a[1] - 11), (366, a[1] + 11)], 2, None, 白铁, 31, .02)
-    # 底下拖着的一根油管
-    s.tube([(sx, sy + 9), (mid[0], mid[1] + 17), (wr[0] + 8, wr[1] + 9)], 3, None, 漆, 14, .06, e=0)
-    # 手：一大块手背，三根指头蜷着，食指戳下去
-    hx, hy = wr
-    s.stone(hx - 3, hy + 3, 13, 10, 9, 漆, 28, .05, 2.5, .03)
-    s.tube([(hx + 9, hy - 5), (hx + 9, hy + 9)], 5, None, 锈铁, 37, .02)
-    for j in range(3):
-        s.tube([(hx - 5 + j * 5, hy + 7), (hx - 6 + j * 5, hy + 14), (hx - 1 + j * 5, hy + 16)], 6, 5, 漆, 33 - j, .02)
-        铆(s, hx - 5 + j * 5, hy + 6, r=1.1, t=.2)
-    s.tube([(hx - 10, hy + 2), (hx - 15, hy + 8), (tip[0] - 1, tip[1] - 6), (tip[0], tip[1])], 7.4, 5.4, 漆, 38, .07)
-    s.stone(hx - 14.6, hy + 7.4, 4, 4, 3, 漆, 44, .08, 2.6, 0)
-    铆(s, hx - 14.6, hy + 7.4, r=1.2, t=.2)
-    return s, tuple(tip)
+        w0, w1 = w * (1 - .10 * j), w * (1 - .10 * j - .06)
+        if j == n - 1:
+            _plate(s, a + u * .9, b, w0, w1 * .84, z, 3.4, 1.2, tone)
+            _plate(s, b - u * 3.4, b + u * .6, w1 * .92, w1 * .66, z + 2.4, 2.4, 1.2, .0, 白铁, False)
+        else:
+            _plate(s, a + u * (.9 if j else -1), b - u * .7, w0, w1, z + (n - j) * .6, 3.6, .9, tone + .02 * (j == 0))
+
+
+def draw_hand(s, wr, k, z=26):
+    """wr 手腕，k 0 张开够过去 → 1 食指戳下去、其余三根蜷起来。"""
+    q = _pose(k)
+    B = lambda u, v: _base(wr, q["pa"], u, v)
+    for j in (3, 2, 1):                                                  # 小指在最里头，食指最靠外
+        u, v, *a = q["f"][j]
+        _finger(s, _chain(B(u, v), a, _LEN[j]), 9.0 - .4 * j, z + (3 - j) * 2 * k, .02 - .10 * k)
+    wd = 1 - .20 * k
+    _plate(s, B(-5, 0), B(6, 0), 17, 19 * wd, z + 11, 5, 2, .0)                    # 腕口
+    _plate(s, B(4, 0), B(27 - 3 * k, 0), 21 * wd, 27 * wd, z + 14, 5, 5, .04)      # 手背
+    _plate(s, B(7, -1.5), B(20, -1.5), 11 * wd, 15 * wd, z + 19, 3, 3, .10)       # 手背上再压一块甲
+    for u, v in ((9.5, -1.5), (18, -5.5 * wd), (18, 2.5 * wd)):
+        铆(s, *B(u, v), r=1.0, t=.2)
+    _plate(s, B(-7.5, 0), B(-4, 0), 20, 20, z + 18, 2.5, 1, .0, 锈铁)
+    u, v, *a = q["f"][0]
+    _finger(s, _chain(B(u, v), a, _LEN[0]), 9.8, z + 15 + 6 * k, .07)
+    u, v, a, b = q["th"]
+    _finger(s, _chain(B(u, v), (a, b), (12, 10)), 10, z + 24, .06)
+
+
+def grip(t):
+    """扒住门框的四根指头：从门洞里绕出来，一根一根搭上去。t 秒；画布 48×56，门边在 x=32。"""
+    s = F(48, 56, 5)
+    _plate(s, (39, 3), (40, 53), 15, 15, 2, 4, 4, -.05)                        # 门边后头露出来的手背
+    for j, (n, dy) in enumerate(((19, -2.0), (22.5, -.8), (21.5, .6), (16.5, 2.2))):
+        g = min(1.0, max(0.0, (t - .05 * (3 - j)) / .09))
+        y = 8 + j * 12.6
+        up = (1 - g) * 6
+        x1 = 34 - n * .42
+        P = [(40, y), (x1 + 3 * (1 - g), y + dy * .4 - up), (34 - n - 3 + 11 * (1 - g), y + dy + 1.0 - up * 2.2)]
+        _finger(s, P, 11.2 - (j == 3) * 1.4, 14, .07)
+        _plate(s, (33, y - .3 - up * .3), (43, y), 10.8, 11.6, 22, 4, 2.4, .10)     # 指根的方节，正卡在门边上
+        铆(s, 38, y, r=1.1, t=.22)
+    return s
+
+
+SHOULDER, ELBOW = (383, 196), (355, 131)
+
+
+def long_arm(t, press=0.0):
+    """t 0..1：上臂从他肩膀抬起来，肘架在门口，前臂从肘里一节一节抽出去，越过所有人头顶。返回图和指尖。"""
+    s = F(RW_, H, 47)
+    k = t * t * (3 - 2 * t)
+    hk = min(1.0, max(0.0, (t - .62) / .38))                             # 快到了才收成戳的手势
+    hk = hk * hk * (3 - 2 * hk)
+    end = np.array((KNOB[0] + 1., KNOB[1] - 4.5 + press * 4))
+    q = _pose(1.0)
+    u, v, *a = q["f"][0]
+    off = np.array(_chain(_base((0, 0), q["pa"], u, v), a, _LEN[0])[-1])
+    w1 = end - off
+    w0 = np.array((336., 124.))
+    wr = w0 + (w1 - w0) * k - np.array((0, 13 * math.sin(math.pi * k)))
+    ex, ey = ELBOW
+    # 上臂
+    _plate(s, (388, 212), (380, 184), 32, 27, 24, 6, 7, .0)
+    for x_, y_ in ((373, 198), (383, 189), (376, 207)):
+        铆(s, x_, y_, r=1.2, t=.2)
+    _plate(s, (379, 190), (ex + 9, ey + 24), 21, 19, 18, 5, 2, .0)
+    _plate(s, (ex + 10, ey + 28), (ex + 2, ey + 5), 19, 18, 21, 5, 2, .03)
+    # 前臂：一节套一节，套筒口有一圈亮边；伸得越长抽出来的节越多
+    P = np.array(底.spline([(ex, ey), ((ex + wr[0]) / 2 + 4, min(ey, wr[1]) - 5 * math.sin(math.pi * min(1, k + .1)) + 2), tuple(wr)], 1.0))
+    n = 1 + int(round(4 * k))
+    for j in range(n - 1, -1, -1):
+        A0, A1 = int((len(P) - 1) * j / n), int((len(P) - 1) * (j + 1) / n)
+        w = 18.5 - 1.4 * j
+        seg = [tuple(p) for p in P[A0:A1 + 1:max(1, (A1 - A0) // 4)]] + [tuple(P[A1])]
+        s.tube(seg, w, w - .6, 漆, 20 + (n - j) * 1.5, .03 - .012 * j)
+        d = P[A1] - P[max(0, A1 - 3)]
+        d = d / max(1e-6, np.hypot(*d))
+        c = P[A1]
+        for o, th, mt, tn in ((-1.6, 4.2, 锈铁, .0), (.6, 1.6, 白铁, .02)):
+            h_ = w / 2 + 1.4
+            s.tube([(c[0] + d[0] * o - d[1] * h_, c[1] + d[1] * o + d[0] * h_), (c[0] + d[0] * o + d[1] * h_, c[1] + d[1] * o - d[0] * h_)], th, None, mt, 34 + (o > 0), tn)
+    # 肘：一块切了角的方甲，和胳膊一个颜色
+    _plate(s, (ex + 9, ey + 11), (ex - 8, ey - 9), 23, 23, 36, 6, 7, .05)
+    _plate(s, (ex + 4, ey + 5), (ex - 3, ey - 3), 9, 9, 44, 2, 2.6, -.04)
+    铆(s, ex + .5, ey + 1, r=1.5, t=.2)
+    draw_hand(s, wr, hk)
+    return s, end
 
 
 # ---------------------------------------------------------------- 大特写：整屏一张脸
