@@ -56,9 +56,14 @@ static func wide(s: String, size := 14) -> float:
 	return ceilf(UITheme.font().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
 
 
-## 折行。折成几行定了以后，把宽收到刚好还是这么多行：不让最后剩一两个字单独一行。
+## 折行。两行放得下的，先在句号、逗号后面断；断不出来才按宽断。
+## 折成几行定了以后，把宽收到刚好还是这么多行：不让最后剩一两个字单独一行。
 static func fold(s: String, w: float) -> PackedStringArray:
 	var out := _lines(s, w)
+	if out.size() == 2:
+		var said := _at_stop(s, w)
+		if not said.is_empty():
+			return said
 	while out.size() > 1 and w > 24.0:
 		var next := _lines(s, w - 2.0)
 		if next.size() != out.size() or widest(next) > w - 2.0:
@@ -73,6 +78,25 @@ static func widest(rows: PackedStringArray) -> float:
 	for r in rows:
 		w = maxf(w, wide(r))
 	return w
+
+
+## 在标点后面断成两行，挑两行最齐的那处，差不多齐就挑句号。哪边都放不下、或者有一行短得只剩一两个字，就是空的。
+static func _at_stop(s: String, w: float) -> PackedStringArray:
+	var han := UITheme.has_han(s)
+	var best := INF
+	var out := PackedStringArray()
+	for i in range(1, s.length() - 1):
+		var full := s[i] in ("。！？…" if han else ".!?")
+		if not full and not s[i] in ("，；：、" if han else ",;:") or (s[i + 1] in CLOSERS if han else s[i + 1] != " "):
+			continue
+		var two := PackedStringArray([s.left(i + 1), s.substr(i + 1).strip_edges()])
+		var broad := widest(two)
+		if broad > w or minf(wide(two[0]), wide(two[1])) < 28.0:
+			continue
+		if broad - (14.0 if full else 0.0) < best:
+			best = broad - (14.0 if full else 0.0)
+			out = two
+	return out
 
 
 ## 标点不放行首；西文按词。

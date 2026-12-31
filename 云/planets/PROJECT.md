@@ -36,6 +36,27 @@
 - 摊前按 E 说话，选买 / 偷 / 走开。偷的时候鼠标瞄准、点一下伸手，X / J / Esc 收手走人。查人的桌边按 E 拿回一件。
 - 左下角有中英法提示：平时是基本键位，站在能往下 / 能选路的地方会多出「↑ 上台阶」「↓ 下台阶」「↓ 下梯子」「↓ 跳下去」「↓ 走下面」「↑ 走上面」。
 
+### 2026-12-30 · Claude · 金融街店铺接线第 2 步：古董店、帽子店、俱乐部能偷（检查脚本没跑过）
+- `scripts/steal_game.gd` 多一个 `kit` 变量，不递就和原来一样，砂岩星不变。金融街的包、话、脸由 `scripts/oscar_mall/shops/steal.gd` 递进去，半身像在 `bust.gd`。
+- 店主走神的时候下手才稳。偷过一次他护着包三分钟，离开金融街再回来也会松。没挣脱就是当场抓住，东西和钱全还回去。
+- `tools/oscar_shops_check.gd` 加了三家偷窃和一段砂岩星的，**没跑**（作者在用电脑），GDScript 没编译过，新图没导入。
+- 还没接：保安、打工。
+
+### 2026-12-30 · Claude · 擦鞋、拍卖行能玩了（Godot 没跑过，没提交）
+- 新脚本 `planets/scripts/oscar_mall/jobs/shoes.gd`、`auction.gd`，和食堂共用 `job.gd`（加了会淡入的底噪 `hum`）。各四单，两分钟以内，没有失败，中途走给已经挣到的。
+- 图由 `planets/tools/oscar_jobs/shoes_out.py`、`auction_out.py` 写到 `planets/art/oscar/mall/jobs/`，**还没导入**。
+- 查过：把 .gd 翻成 Python 自动玩（`gdrun check`），键盘、鼠标、中途走都收工。没查：Godot 编译、手感、声音。`oscar_jobs_check.gd` 加了这两家，没跑。
+- 说明在 `docs/奥斯卡商业城/打工/说明.md`。
+
+### 2026-12-30 · Claude · 金融街店铺接线第 1 步：九家能说话、买、卖（检查脚本没跑过）
+- 典当行有柜台，背包能装买来的东西。代码在 `scripts/oscar_mall/shops/`，`mall.gd` 只挂上去。
+- 检查脚本 `tools/oscar_shops_check.gd` 写了，**没跑**（作者在用电脑），GDScript 没编译过。
+- 还没接：偷窃、保安、打工。
+
+### 2026-12-30 · Claude · 金融街店铺开张，第一步只出图
+- 九家店主站位、选项框、古董店 / 帽子店 / 俱乐部的偷窃界面、典当行柜台、十二格流程图，三语台词第一版。
+- 数据 `data/oscar_mall_shops.json` 由 `tools/oscar_shops/book.py` 生成，别手改。说明在 `../docs/奥斯卡商业城/店铺/说明.md`。
+
 ### 2026-12-30 · Claude · 食堂打菜能玩了（还没接进商业城，没提交）
 - 新加 `scripts/oscar_mall/jobs/canteen.gd`，和三家共用的 `job.gd`。`open({})` 打开，`done(pay)` 给工钱，里面不碰钱。四单一分多钟。台词和每单的数在 `data/oscar_mall_jobs.json`，由 `tools/oscar_jobs/lines.py` 从 `docs/奥斯卡商业城/打工台词.md` 抄来，别手改。图在 `art/oscar/mall/jobs/`。
 - 数肉的经理从鼹鼠换成仓鼠，肉掉得越多腮帮越鼓。

@@ -44,7 +44,7 @@ G = None
 def shot(k, t=3.0, busy=None, cell=(0, 0), q=None, front=True, tape_=True):
     """→ (一屏, 镜头, 对方在屏幕上的 x、脚、头顶)"""
     global G; G = G or Mall(); q = {**SET[k], **(q or {})}; add = []
-    for i, (n, b, x, y, f, lit, w) in enumerate(q["add"]): b = busy if busy is not None and i == q.get("who") else b; add.append((PE.sprite(n, bool(b), f, lit, w), x, y))
+    for i, (n, b, x, y, f, lit, w) in enumerate(q["add"]): b = busy if busy is not None and i == q.get("who") else b; add.append((PE.sprite(n, int(b), f, lit, w), x, y))
     G.cast(q["drop"], add); G.main = G.main0.copy()
     if q.get("board"): G.main.alpha_composite(board((("金", "+3"), ("云", "-6"), ("纸", "-9"))), (1752 - 66, 1209))
     if q.get("tape") and tape_:                                                                                      # 软尺：从左边翅膀尖绕过两只角，再垂下来

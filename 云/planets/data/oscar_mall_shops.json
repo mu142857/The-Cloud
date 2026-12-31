@@ -33,7 +33,7 @@
   "see": 150,
   "lose": 3.0,
   "blend": 26,
-  "wary": 90,
+  "wary": 180,
   "metro": [
    330,
    1750
@@ -686,6 +686,330 @@
        -0.25
       ]
      ]
+    },
+    "chat": {
+     "ask": [
+      [
+       [
+        "你看这罐子几岁？",
+        "How old would you say this jar is?",
+        "Quel âge a cette jarre, selon vous ?"
+       ],
+       [
+        [
+         [
+          "三千。",
+          "3,000.",
+          "Trois mille."
+         ],
+         [
+          "价签上也这么写。",
+          "That’s what the price tag says.",
+          "C’est écrit sur l’étiquette."
+         ],
+         0.4
+        ],
+        [
+         [
+          "上礼拜。",
+          "Last week.",
+          "Une semaine."
+         ],
+         [
+          "小点儿声。",
+          "Keep your voice down.",
+          "Parlez moins fort."
+         ],
+         0.2
+        ],
+        [
+         [
+          "看看罐底？",
+          "Look under it?",
+          "Et dessous ?"
+         ],
+         [
+          "罐底怎么了？",
+          "What about the bottom?",
+          "Quoi, dessous ?"
+         ],
+         -0.25
+        ]
+       ]
+      ],
+      [
+       [
+        "贴着罐口听。听见什么了？",
+        "Listen to the jar. What do you hear?",
+        "Écoutez la jarre. Alors ?"
+       ],
+       [
+        [
+         [
+          "钱响。",
+          "Money.",
+          "De l’argent."
+         ],
+         [
+          "行家。",
+          "An expert.",
+          "Un connaisseur."
+         ],
+         0.4
+        ],
+        [
+         [
+          "什么也没有。",
+          "Nothing.",
+          "Rien."
+         ],
+         [
+          "那就是真品。假的漏风。",
+          "Then it’s real. Fakes whistle.",
+          "Alors elle est vraie. Les fausses sifflent."
+         ],
+         0.3
+        ],
+        [
+         [
+          "你箱子里有声音。",
+          "Your crate’s noisy.",
+          "Votre caisse bouge."
+         ],
+         [
+          "我箱子里？",
+          "My crate?",
+          "Ma caisse ?"
+         ],
+         -0.35
+        ]
+       ]
+      ],
+      [
+       [
+        "这道裂是哪一年的？",
+        "What year is this crack?",
+        "De quand date cette fissure ?"
+       ],
+       [
+        [
+         [
+          "昨天的。",
+          "Yesterday.",
+          "D’hier."
+         ],
+         [
+          "昨天也是历史。",
+          "Yesterday is history too.",
+          "Hier aussi, c’est de l’histoire."
+         ],
+         0.4
+        ],
+        [
+         [
+          "搬货那年。",
+          "The year they moved it.",
+          "Du déménagement."
+         ],
+         [
+          "那年真乱。上礼拜。",
+          "Wild times. Last week.",
+          "Quelle époque. La semaine dernière."
+         ],
+         0.35
+        ],
+        [
+         [
+          "账本上有。",
+          "Check your records.",
+          "Voyez vos papiers."
+         ],
+         [
+          "对，在箱子里。",
+          "Right. In the crate.",
+          "Oui. Dans la caisse."
+         ],
+         -0.3
+        ]
+       ]
+      ],
+      [
+       [
+        "碗底写了个「三」，什么意思？",
+        "It says “3” under the bowl. Meaning?",
+        "Il y a un « 3 » sous le bol. Pourquoi ?"
+       ],
+       [
+        [
+         [
+          "三千。",
+          "3,000.",
+          "Trois mille."
+         ],
+         [
+          "我就知道。",
+          "I knew it.",
+          "Je le savais."
+         ],
+         0.4
+        ],
+        [
+         [
+          "食堂三号窗口。",
+          "Canteen window 3.",
+          "Cantine, guichet 3."
+         ],
+         [
+          "食堂也有历史。",
+          "Canteens have history.",
+          "Une cantine aussi a une histoire."
+         ],
+         0.35
+        ],
+        [
+         [
+          "三个人用过。",
+          "Three people used it.",
+          "Il a servi à trois."
+         ],
+         [
+          "名人？",
+          "Famous people?",
+          "Des gens connus ?"
+         ],
+         0.3
+        ]
+       ]
+      ]
+     ],
+     "topics": [
+      [
+       [
+        "这罐子真漂亮。",
+        "Lovely jar.",
+        "Belle jarre."
+       ],
+       [
+        "别夸。一夸又得涨价。",
+        "Don’t. I’ll have to raise the price.",
+        "Taisez-vous. Le prix va monter."
+       ],
+       0.35
+      ],
+      [
+       [
+        "旁边那个多少钱？",
+        "How much is that one?",
+        "Et celle d’à côté ?"
+       ],
+       [
+        "那是垃圾桶。也是老的。",
+        "That’s the bin. Also old.",
+        "C’est la poubelle. Ancienne aussi."
+       ],
+       0.4
+      ],
+      [
+       [
+        "有假的吗？",
+        "Any fakes?",
+        "Vous avez des faux ?"
+       ],
+       [
+        "有过。都卖完了。",
+        "I did. All sold.",
+        "J’en avais. Tous vendus."
+       ],
+       0.4
+      ],
+      [
+       [
+        "我家也有一个。",
+        "I have one at home.",
+        "J’ai la même."
+       ],
+       [
+        "那您住在博物馆里。",
+        "Then you live in a museum.",
+        "Alors vous vivez dans un musée."
+       ],
+       0.35
+      ],
+      [
+       [
+        "您干这行多久了？",
+        "How long in this trade?",
+        "Depuis longtemps ici ?"
+       ],
+       [
+        "比这些古董久。",
+        "Longer than these antiques.",
+        "Depuis plus longtemps que ces antiquités."
+       ],
+       0.35
+      ],
+      [
+       [
+        "放大镜借我看看？",
+        "Can I try the lens?",
+        "Prêtez-moi la loupe ?"
+       ],
+       [
+        "给了你，我就看见你了。",
+        "Then I’d be able to see you.",
+        "Sans elle, c’est vous que je verrais."
+       ],
+       -0.25
+      ]
+     ],
+     "look": [
+      [
+       "草怎么在动？",
+       "Why is the straw moving?",
+       "Pourquoi la paille bouge ?"
+      ],
+      [
+       "我数数货。",
+       "Let me count my stock.",
+       "Je compte mes pièces."
+      ]
+     ],
+     "feel": [
+      [
+       "这件是软的。",
+       "This one’s soft.",
+       "Celle-ci est molle."
+      ],
+      [
+       "我进过活的？",
+       "Did I buy a live one?",
+       "J’ai acheté du vivant ?"
+      ]
+     ],
+     "done": [
+      [
+       "都在。",
+       "All there.",
+       "Tout y est."
+      ]
+     ],
+     "free": [
+      [
+       "古董跑了！",
+       "An antique got away!",
+       "Une pièce s’est sauvée !"
+      ]
+     ],
+     "caught": [
+      "这只手不是我的货。东西放下。",
+      "This hand isn’t my stock. Put it back.",
+      "Cette main n’est pas à vendre. Reposez ça."
+     ],
+     "mutter": [
+      "箱子轻了？",
+      "Is it lighter?",
+      "Plus légère, non ?"
+     ]
     }
    }
   },
@@ -879,6 +1203,330 @@
        -0.35
       ]
      ]
+    },
+    "chat": {
+     "ask": [
+      [
+       [
+        "他的头几寸？我看不见。",
+        "What’s his head size? I can’t see.",
+        "Son tour de tête ? Je ne vois rien."
+       ],
+       [
+        [
+         [
+          "量不完。",
+          "Off the tape.",
+          "Ça dépasse."
+         ],
+         [
+          "那算两顶的钱。",
+          "Then I’ll charge for two hats.",
+          "Alors je facture deux chapeaux."
+         ],
+         0.4
+        ],
+        [
+         [
+          "我也看不见。",
+          "Me neither.",
+          "Moi non plus."
+         ],
+         [
+          "你的帽子也滑了？",
+          "Did yours slip too?",
+          "Le vôtre a glissé aussi ?"
+         ],
+         0.25
+        ],
+        [
+         [
+          "把帽子抬抬。",
+          "Lift your hat.",
+          "Levez-le."
+         ],
+         [
+          "哦！亮了。",
+          "Oh! There’s the light.",
+          "Oh ! La lumière."
+         ],
+         -0.35
+        ]
+       ]
+      ],
+      [
+       [
+        "我量到哪儿了？",
+        "Where am I now?",
+        "J’en suis où ?"
+       ],
+       [
+        [
+         [
+          "量到角了。",
+          "The antlers.",
+          "Aux bois."
+         ],
+         [
+          "角也算头。另收钱。",
+          "Antlers count as head. That’s extra.",
+          "Les bois comptent. C’est en plus."
+         ],
+         0.4
+        ],
+        [
+         [
+          "量到墙了。",
+          "The wall.",
+          "Au mur."
+         ],
+         [
+          "难怪这么平。",
+          "No wonder it’s flat.",
+          "Je me disais, c’est plat."
+         ],
+         0.4
+        ],
+        [
+         [
+          "量到我手了。",
+          "My hand.",
+          "À ma main."
+         ],
+         [
+          "您的手怎么在这儿？",
+          "What’s your hand doing there?",
+          "Que fait votre main ici ?"
+         ],
+         -0.35
+        ]
+       ]
+      ],
+      [
+       [
+        "客人怎么不说话？",
+        "Why is he so quiet?",
+        "Pourquoi ne dit-il rien ?"
+       ],
+       [
+        [
+         [
+          "他在忍。",
+          "He’s enduring.",
+          "Il supporte."
+         ],
+         [
+          "忍一忍就戴进去了。",
+          "A bit more and it’ll fit.",
+          "Encore un effort et ça rentre."
+         ],
+         0.4
+        ],
+        [
+         [
+          "他在看你。",
+          "He’s looking at you.",
+          "Il vous regarde."
+         ],
+         [
+          "我看不见他。这不公平。",
+          "I can’t see him. Unfair.",
+          "Moi, je ne le vois pas. C’est injuste."
+         ],
+         0.35
+        ],
+        [
+         [
+          "他看见我了。",
+          "He saw me.",
+          "Il m’a vu."
+         ],
+         [
+          "看见您干什么了？",
+          "Saw you do what?",
+          "Vu faire quoi ?"
+         ],
+         -0.3
+        ]
+       ]
+      ],
+      [
+       [
+        "我的帽子歪了吗？",
+        "Is my hat crooked?",
+        "Mon chapeau est de travers ?"
+       ],
+       [
+        [
+         [
+          "歪了。",
+          "Yes.",
+          "Oui."
+         ],
+         [
+          "那就对了。歪的贵。",
+          "Good. Crooked costs more.",
+          "Tant mieux. C’est plus cher."
+         ],
+         0.4
+        ],
+        [
+         [
+          "正的。",
+          "No.",
+          "Non."
+         ],
+         [
+          "糟糕，得掰歪。",
+          "Oh no. I’ll have to bend it.",
+          "Zut. Il faut le tordre."
+         ],
+         0.35
+        ],
+        [
+         [
+          "掉了。",
+          "It fell off.",
+          "Il est tombé."
+         ],
+         [
+          "掉了怎么还是黑的？",
+          "Then why is it still dark?",
+          "Alors pourquoi il fait noir ?"
+         ],
+         0.3
+        ]
+       ]
+      ]
+     ],
+     "topics": [
+      [
+       [
+        "天黑了。",
+        "It’s night.",
+        "Il fait nuit."
+       ],
+       [
+        "哦，难怪。",
+        "Oh. That explains it.",
+        "Ah. Tout s’explique."
+       ],
+       0.4
+      ],
+      [
+       [
+        "这顶多少钱？",
+        "How much is this one?",
+        "Combien, celui-ci ?"
+       ],
+       [
+        "帽子便宜。脑袋贵。",
+        "The hat’s cheap. The head isn’t.",
+        "Le chapeau, rien. La tête, si."
+       ],
+       0.35
+      ],
+      [
+       [
+        "有小一点的吗？",
+        "Got a smaller one?",
+        "Plus petit ?"
+       ],
+       [
+        "有小一点的头吗？",
+        "Got a smaller head?",
+        "Vous avez une tête plus petite ?"
+       ],
+       0.4
+      ],
+      [
+       [
+        "他的角怎么办？",
+        "What about the antlers?",
+        "Et ses bois ?"
+       ],
+       [
+        "锯帽子。不锯客人。",
+        "Saw the hat. Never the client.",
+        "On scie le chapeau. Jamais le client."
+       ],
+       0.35
+      ],
+      [
+       [
+        "你踩着什么呢？",
+        "What’s under your feet?",
+        "Vous êtes sur quoi ?"
+       ],
+       [
+        "别人订的帽子。",
+        "Hats other people ordered.",
+        "Les chapeaux des autres."
+       ],
+       0.4
+      ],
+      [
+       [
+        "我帮你扶着帽子？",
+        "Shall I lift your hat?",
+        "Je tiens le chapeau ?"
+       ],
+       [
+        "好。您另一只手呢？",
+        "Yes. Where’s your other hand?",
+        "Oui. Et votre autre main ?"
+       ],
+       -0.3
+      ]
+     ],
+     "look": [
+      [
+       "谁在翻纸？",
+       "Who’s rustling paper?",
+       "Qui froisse du papier ?"
+      ],
+      [
+       "我找把剪子。",
+       "I need my scissors.",
+       "Je cherche mes ciseaux."
+      ]
+     ],
+     "feel": [
+      [
+       "这顶没有帽檐。",
+       "This hat has no brim.",
+       "Ce chapeau n’a pas de bord."
+      ],
+      [
+       "怎么是热的？",
+       "Why is it warm?",
+       "Pourquoi c’est chaud ?"
+      ]
+     ],
+     "done": [
+      [
+       "算了，用牙咬。",
+       "Never mind. I’ll use my beak.",
+       "Tant pis, avec le bec."
+      ]
+     ],
+     "free": [
+      [
+       "帽子会跑！",
+       "The hat ran off!",
+       "Le chapeau s’enfuit !"
+      ]
+     ],
+     "caught": [
+      "这个尺寸我认得，是手。放回去。",
+      "I know this size. It’s a hand. Put it back.",
+      "Je connais cette taille. C’est une main. Reposez."
+     ],
+     "mutter": [
+      "盒子怎么空了一格？",
+      "One box is empty?",
+      "Une case vide ?"
+     ]
     }
    }
   },
@@ -1068,6 +1716,331 @@
        ],
        -0.35
       ]
+     ]
+    },
+    "chat": {
+     "ask": [
+      [
+       [
+        "那是六还是九？",
+        "Is that a six or a nine?",
+        "C’est un six ou un neuf ?"
+       ],
+       [
+        [
+         [
+          "九。",
+          "Nine.",
+          "Un neuf."
+         ],
+         [
+          "那我发财了！",
+          "Then I’m rich!",
+          "Alors je suis riche !"
+         ],
+         0.4
+        ],
+        [
+         [
+          "六。",
+          "Six.",
+          "Un six."
+         ],
+         [
+          "那更该买了。",
+          "Then it’s time to buy more.",
+          "Alors il faut racheter."
+         ],
+         0.35
+        ],
+        [
+         [
+          "你口袋开了。",
+          "Pocket’s open.",
+          "Votre poche."
+         ],
+         [
+          "我口袋怎么了？",
+          "What about my pocket?",
+          "Quoi, ma poche ?"
+         ],
+         -0.35
+        ]
+       ]
+      ],
+      [
+       [
+        "红的是涨，还是跌？",
+        "Is red up or down?",
+        "Le rouge, ça monte ou ça descend ?"
+       ],
+       [
+        [
+         [
+          "涨。",
+          "Up.",
+          "Ça monte."
+         ],
+         [
+          "那我全买！",
+          "Then I’m buying everything!",
+          "Alors j’achète tout !"
+         ],
+         0.4
+        ],
+        [
+         [
+          "跌。",
+          "Down.",
+          "Ça descend."
+         ],
+         [
+          "便宜了！我全买！",
+          "A bargain! I’m buying everything!",
+          "C’est donné ! J’achète tout !"
+         ],
+         0.4
+        ],
+        [
+         [
+          "灯坏了。",
+          "It’s broken.",
+          "C’est en panne."
+         ],
+         [
+          "灯涨了没有？",
+          "Are lamps up?",
+          "Et les lampes, ça monte ?"
+         ],
+         0.35
+        ]
+       ]
+      ],
+      [
+       [
+        "我该不该卖？",
+        "Should I sell?",
+        "Je vends ?"
+       ],
+       [
+        [
+         [
+          "该。",
+          "Yes.",
+          "Oui."
+         ],
+         [
+          "那我再等等。",
+          "Then I’ll wait a bit.",
+          "Alors j’attends un peu."
+         ],
+         0.4
+        ],
+        [
+         [
+          "再等等。",
+          "Wait.",
+          "Attendez."
+         ],
+         [
+          "我等了九年了。",
+          "I’ve waited nine years.",
+          "J’attends depuis neuf ans."
+         ],
+         0.35
+        ],
+        [
+         [
+          "你还剩多少钱？",
+          "How much is left?",
+          "Il vous reste combien ?"
+         ],
+         [
+          "问得好，我数数。",
+          "Good question. Let me count.",
+          "Bonne question. Je compte."
+         ],
+         -0.35,
+         "small_change"
+        ]
+       ]
+      ],
+      [
+       [
+        "刚才跳了多少？",
+        "How much did it jump?",
+        "Ça a bougé de combien ?"
+       ],
+       [
+        [
+         [
+          "三块。",
+          "Three.",
+          "De trois."
+         ],
+         [
+          "我赚了三块！我请客！",
+          "I made three! Drinks on me!",
+          "J’ai gagné trois ! C’est ma tournée !"
+         ],
+         0.4
+        ],
+        [
+         [
+          "那是只虫子。",
+          "That was a bug.",
+          "C’était un insecte."
+         ],
+         [
+          "连虫子都看好它。",
+          "Even bugs believe in it.",
+          "Même les insectes y croient."
+         ],
+         0.4
+        ],
+        [
+         [
+          "没跳。",
+          "It didn’t.",
+          "Ça n’a pas bougé."
+         ],
+         [
+          "那是我的心跳。",
+          "Then that was my heart.",
+          "Alors c’était mon cœur."
+         ],
+         0.35
+        ]
+       ]
+      ]
+     ],
+     "topics": [
+      [
+       [
+        "脖子酸吗？",
+        "Sore neck?",
+        "Mal au cou ?"
+       ],
+       [
+        "跌的时候才酸。",
+        "Only when it drops.",
+        "Seulement quand ça baisse."
+       ],
+       0.35
+      ],
+      [
+       [
+        "你是会员？",
+        "Are you a member?",
+        "Vous êtes membre ?"
+       ],
+       [
+        "以前是。现在站门口。",
+        "I was. Now I stand outside.",
+        "Je l’étais. Maintenant, je reste dehors."
+       ],
+       0.4
+      ],
+      [
+       [
+        "今天赚了吗？",
+        "A good day?",
+        "Bonne journée ?"
+       ],
+       [
+        "还没亏完。",
+        "I haven’t lost it all yet.",
+        "Je n’ai pas encore tout perdu."
+       ],
+       0.4
+      ],
+      [
+       [
+        "那是什么公司？",
+        "What company is that?",
+        "C’est quoi, cette société ?"
+       ],
+       [
+        "不知道。名字短，买得快。",
+        "No idea. Short name, quick to buy.",
+        "Aucune idée. Nom court, vite acheté."
+       ],
+       0.4
+      ],
+      [
+       [
+        "怎么不进去坐？",
+        "Why not sit inside?",
+        "Pourquoi rester dehors ?"
+       ],
+       [
+        "里面看不见牌子。",
+        "You can’t see the board from in there.",
+        "De là-bas, on ne voit pas le tableau."
+       ],
+       0.35
+      ],
+      [
+       [
+        "你掉东西了。",
+        "You dropped something.",
+        "Vous avez perdu ça."
+       ],
+       [
+        "掉了？掉了多少？",
+        "Dropped? By how much?",
+        "Ça baisse ? De combien ?"
+       ],
+       -0.3
+      ]
+     ],
+     "look": [
+      [
+       "我的单子呢？",
+       "Where’s my slip?",
+       "Où est mon ordre ?"
+      ],
+      [
+       "我摸摸还剩多少。",
+       "Let me feel what’s left.",
+       "Je tâte ce qu’il reste."
+      ]
+     ],
+     "feel": [
+      [
+       "我还有这么多？",
+       "I still have this much?",
+       "Il me reste tout ça ?"
+      ],
+      [
+       "这钱怎么会动？",
+       "Why is my money moving?",
+       "Mon argent bouge ?"
+      ]
+     ],
+     "done": [
+      [
+       "还在。不多，还在。",
+       "Still there. Not much, but there.",
+       "C’est là. Peu, mais là."
+      ]
+     ],
+     "free": [
+      [
+       "又跌了！",
+       "It dropped again!",
+       "Encore une chute !"
+      ]
+     ],
+     "caught": [
+      "我今天总算抓住了一样。还给我。",
+      "Finally caught something today. Give it back.",
+      "J’ai enfin attrapé quelque chose. Rendez-moi ça."
+     ],
+     "mutter": [
+      "口袋漏风？",
+      "Is there a draft?",
+      "Un courant d’air ?"
      ]
     }
    }
@@ -1430,6 +2403,7 @@
   ],
   "calm": 8,
   "turn": 2,
+  "guard": 18,
   "who": [
    {
     "id": "antique",

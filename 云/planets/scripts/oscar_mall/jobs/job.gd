@@ -87,16 +87,14 @@ func _init() -> void:
 
 func _ready() -> void:
 	add_child(hint)
-	for i in 6:
-		var p := AudioStreamPlayer.new()
-		p.bus = "SFX"
-		add_child(p)
-		_players.append(p)
 
 
 func open(_info: Dictionary = {}) -> void:
 	rule = _read(TEXT).get(_name(), {})
 	info = _read(ART + _name() + ".json")
+	_players.clear()                      # 上回收摊时还在响的那几个被拿去淡出了，重新备一套
+	for i in 6:
+		_players.append(_player())
 	pay = 0
 	says.clear()
 	pop.clear()
@@ -225,6 +223,7 @@ func _process(delta: float) -> void:
 		shown = false
 		hide()
 		AUDIO_FADE.release(self, 0.3)
+		_art.clear()                      # 一家的图有二三十 MB，收了摊就放掉
 		done.emit(pay)
 		return
 	_mid = lerpf(_mid, ptr.x, 1.0 - exp(-delta * 2.2))
@@ -245,6 +244,26 @@ func _process(delta: float) -> void:
 		hint.text = words
 		hint.rest(246.0)
 	queue_redraw()
+
+
+func _player() -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	p.bus = "SFX"
+	add_child(p)
+	return p
+
+
+## 一直响着的底噪，慢慢进来；收摊时由 AUDIO_FADE 淡出去。
+func hum(what: String, db: float, sec := 1.2) -> void:
+	for folder: String in SOUND:
+		if ResourceLoader.exists(folder + what + ".wav"):
+			var p := _player()
+			p.stream = load(folder + what + ".wav")
+			p.volume_db = -50.0
+			p.finished.connect(p.play)
+			p.play()
+			create_tween().tween_property(p, "volume_db", db, sec).set_trans(Tween.TRANS_SINE)
+			return
 
 
 func sfx(what: String, db := -10.0, pitch := 1.0) -> void:
@@ -319,12 +338,12 @@ static func _fold(words: String, limit: float) -> PackedStringArray:
 
 
 ## 画第 i 帧。(x, y) 是那一层的原点；clip 那一行往下不画。
-func put(what: String, i: int, x: float, y: float, clip := 999.0) -> void:
+func put(what: String, i: int, x: float, y: float, clip := 999.0, tint := Color.WHITE) -> void:
 	var f: Array = info[what][i]
 	var top := y + f[5]
 	var tall := minf(f[3], clip - top)
 	if tall > 0.0 and f[2] > 0.0:
-		draw_texture_rect_region(_sheet(what), Rect2(x + f[4], top, f[2], tall), Rect2(f[0], f[1], f[2], tall))
+		draw_texture_rect_region(_sheet(what), Rect2(x + f[4], top, f[2], tall), Rect2(f[0], f[1], f[2], tall), tint)
 
 
 func _sheet(what: String) -> Texture2D:

@@ -45,10 +45,20 @@ def latin(s):
     """这套字里弯引号、省略号是汉字那么宽的一格，英法文里换成直的"""
     return s if han(re.sub("[…]", "", s)) else s.replace("’", "'").replace("“", '"').replace("”", '"').replace("…", "...")
 def fold(s, w):
-    """折行。折成几行定了以后，把宽收到刚好还是这么多行：不让最后剩一两个字单独一行"""
+    """折行。两行放得下的，先在句号、逗号后面断；断不出来才按宽断。折成几行定了以后，把宽收到刚好还是这么多行：不让最后剩一两个字单独一行"""
     s = latin(s); L = lines(s, w); n = len(L)
+    if n == 2 and (two := at_stop(s, w)): return two
     while n > 1 and w > 24 and len(q := lines(s, w - 2)) == n and max(map(wide, q)) <= w - 2: L = q; w -= 2
     return L
+def at_stop(s, w):
+    """在标点后面断成两行，挑两行最齐的，差不多齐就挑句号。和 book.gd 的 _at_stop() 一样"""
+    h = han(s); best = []
+    for i in range(1, len(s) - 1):
+        full = s[i] in ("。！？…" if h else ".!?")
+        if not full and s[i] not in ("，；：、" if h else ",;:") or (s[i + 1] in "，。？！、…」”：；" if h else s[i + 1] != " "): continue
+        two = [s[:i + 1], s[i + 1:].strip()]; a, b = map(wide, two)
+        if max(a, b) <= w and min(a, b) >= 28: best.append((max(a, b) - 14 * full, i, two))
+    return min(best)[2] if best else None
 def lines(s, w):
     """按宽折行；标点不放行首，西文按词"""
     o = [""]

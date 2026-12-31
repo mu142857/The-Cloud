@@ -239,7 +239,7 @@ func _key(x: float, y: float, k: String, codes: Array) -> void:
 func _paint() -> void:
 	_cv.draw_texture_rect(BOOK.pic(BOOK.ART + "当铺_底.png"), Rect2(0, 0, 480, 270), false)
 	var owl := BOOK.pic(BOOK.ART + "当铺_店主.png")
-	_cv.draw_texture_rect_region(owl, Rect2(165, 4, 180, 76), Rect2(roundf(_face) * 360.0, 0, 360, 152))
+	_cv.draw_texture_rect_region(owl, Rect2(165, 4, 180, 76), Rect2(_owl() * 360.0, 0, 360, 152))
 	_spr(BOOK.pic(BOOK.ART + "当铺_框.png"), Vector2(4, 4))
 	_draw_say()
 	var who := BOOK.line(BOOK.shop("pawn").who)
@@ -248,6 +248,17 @@ func _paint() -> void:
 	_draw_left()
 	_draw_middle()
 	_draw_right()
+
+
+## 他哪一张脸：0-3 是转头。正对着你的时候，说话张嘴（4 半张、5 张开），念到标点合一下；闲着隔几秒眨一次（6）
+func _owl() -> int:
+	var turn := roundi(_face)
+	if turn > 0:
+		return turn
+	var i := int(_t * SPEED)
+	if i < _say.length():
+		return 0 if _say[i] in " .,!?。，！？、" else [4, 5, 4, 0][int(_t / 0.09) % 4]
+	return 6 if fposmod(_t, 3.4) > 3.26 else 0
 
 
 func _draw_say() -> void:

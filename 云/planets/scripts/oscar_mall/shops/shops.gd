@@ -1,18 +1,20 @@
 extends Node
-## 金融街的九家店：走到店主跟前按 E，先出选项（对话、交易、卖东西、打工、走开），说完话还回到选项。
+## 金融街的九家店：走到店主跟前按 E，先出选项（对话、交易、卖东西、偷窃、打工、走开），说完话还回到选项。
 ## 台词和价钱 book.gd，店主 keepers.gd，牌子 talk_box.gd，典当行柜台 counter.gd，身上的东西 stash.gd。
 ## 钱只走 oscar_metro/fare.gd 的 money() / pay()。开着的时候 open 是真的：mall.gd 看它锁住主角、背包和 Esc。
+## 偷窃 steal.gd。挑他走神的时候选才稳；得手、被他摸到、被抓住以后他就护着包（stash.gd 的 wary），过几分钟或者离开金融街再回来才松。
 ## 打工：scripts/oscar_mall/jobs/<店>.gd 有了才出「打工」，用 open(info) 打开，done(pay) 收工。没有就说「没开工」那句。
 const BOOK := preload("res://planets/scripts/oscar_mall/shops/book.gd")
 const STASH := preload("res://planets/scripts/oscar_mall/shops/stash.gd")
 const BOX := preload("res://planets/scripts/oscar_mall/shops/talk_box.gd")
 const COUNTER := preload("res://planets/scripts/oscar_mall/shops/counter.gd")
 const KEEPERS := preload("res://planets/scripts/oscar_mall/shops/keepers.gd")
+const STEAL := preload("res://planets/scripts/oscar_mall/shops/steal.gd")
 const FARE := preload("res://planets/scripts/oscar_metro/fare.gd")
 const JOBS := "res://planets/scripts/oscar_mall/jobs/%s.gd"
 const REACH := 32.0                          # 离店主多近能说话
 const BESIDE := 22.0                         # 说话时站开多远，不和店主叠在一起
-const READY := ["talk", "trade", "sell", "work", "leave"]      # 接好了的选项。偷窃是下一步
+const READY := ["talk", "trade", "sell", "steal", "work", "leave"]      # 接好了的选项
 
 var mall: Node2D
 var keepers: Node2D
@@ -20,9 +22,11 @@ var box: Control
 var open := false
 var stepping := false                        # 正在挪开半步
 var id := ""
-var mode := ""                               # menu / talk / trade / line / inner / counter / work
+var mode := ""                               # menu / trade / line / inner / counter / steal / work
 var counter: Control
 var job: Control
+var theft: Node
+var _dreamy := false                         # 选单开着，他正走神
 var _menu: Array = []
 var _line := 0
 var _good := 0
@@ -57,6 +61,8 @@ func _exit_tree() -> void:
 	for one: Node in [box, counter, job]:
 		if is_instance_valid(one):
 			one.queue_free()
+	for k: String in STASH.wary.keys():      # 离开金融街，下回来他们就不记得了
+		STASH.relax(k)
 
 
 func _sound(path: String) -> void:
@@ -128,6 +134,7 @@ func _welcome() -> void:
 	p.hands = true
 	p.facing = 1 if float(BOOK.shop(id).at[0]) > p.position.x else -1
 	var s: Dictionary = BOOK.shop(id)
+	keepers.settle(id)
 	_menu = (s.menu as Array).filter(func(m: String) -> bool: return m in READY and (m != "work" or has_job()))
 	box.pick = 0
 	box.show()
@@ -153,6 +160,8 @@ func close() -> void:
 
 func _to_menu(say: Array = [], at := "") -> void:
 	mode = "menu"
+	_dreamy = false
+	keepers.settle(id)
 	box.good = {}
 	box.money = -1
 	box.inner = ""
@@ -187,7 +196,7 @@ func press(k: Variant) -> void:
 		if k is String:
 			counter.press(k)
 		return
-	if mode == "work":
+	if mode in ["work", "steal"]:
 		return
 	if k is int:
 		box.pick = k
@@ -223,6 +232,7 @@ func _in_menu(k: String) -> void:
 					_good = 0
 					_trade()
 				"sell": _sell()
+				"steal": _steal()
 				"work": _work()
 				"leave": close()
 
@@ -314,6 +324,36 @@ func _counter_closed() -> void:
 	_to_menu([], "leave")
 
 
+# ---------------------------------------------------------------- 偷
+func _steal() -> void:
+	if STASH.wary.has(id):                   # 他抱着包呢
+		_speak("who", BOOK.shop(id).steal.guard, func() -> void: _to_menu([], "leave"))
+		return
+	var blind: bool = keepers.blind(id)
+	mode = "steal"
+	box.hide()
+	theft = STEAL.new()
+	add_child(theft)
+	theft.over.connect(_stolen, CONNECT_ONE_SHOT)
+	theft.start(id, blind, mall.cam, _on_top)
+
+
+## 回到街上他说哪句：抓个正着 > 最要紧的那样没了 > 觉得轻了 > 摸到过你的手。什么都没碰就当没这回事
+func _stolen(how: String, took: Array, felt: int) -> void:
+	theft.queue_free()
+	theft = null
+	box.show()
+	var q: Dictionary = BOOK.shop(id).steal
+	if how != "caught" and took.is_empty() and felt == 0:
+		_to_menu([], "steal")
+		return
+	STASH.alarm(id)
+	if took.any(func(t: String) -> bool: return BOOK.thing(t).has("cash")):
+		_sound("res://planets/art/oscar/metro/sfx/coin.wav")
+	var say: Array = q.chat.caught if how == "caught" else q.guard if took.is_empty() else q.after if (q.things as Array)[-1] in took else q.chat.mutter
+	_speak("who", say, func() -> void: _to_menu([], "leave"))
+
+
 # ---------------------------------------------------------------- 打工：脚本是另外写的，这里只管打开、付钱、关
 func _work() -> void:
 	job = (load(JOBS % BOOK.shop(id).job) as GDScript).new()
@@ -334,16 +374,34 @@ func _worked(pay: int) -> void:
 
 # ---------------------------------------------------------------- 每一帧
 func sync(o: Vector2, t: float, dt: float) -> void:
+	STASH.cool(dt)
+	keepers.held = id if open and (mode != "menu" or box.typing() and not _dreamy) else ""
 	keepers.sync(o, t, dt)
+	_dream()
 	if not open or stepping:
 		return
 	if I18n.lang != _lang:                   # 说到一半换了语言
-		if _lang != "" and mode != "work":
+		if _lang != "" and not mode in ["work", "steal"]:
 			_relang()
+		elif is_instance_valid(theft):
+			theft.relang()
 		_lang = I18n.lang
 	box.foot = at_foot()
 	var p: Node2D = mall.player
 	box.head = p.position - o - Vector2(0, float(p.look.tall())) if _who == "me" else box.foot - Vector2(0, float(BOOK.all().cast.shops[id].top))
+
+
+## 选单开着，他走神了就嘀咕一句，回过神来就收住：这就是下手的时候
+func _dream() -> void:
+	if mode != "menu" or not "steal" in _menu:
+		return
+	var now: bool = keepers.blind(id)
+	if now == _dreamy:
+		return
+	_dreamy = now
+	_who = "who"
+	_row = BOOK.shop(id).steal.blind if now else []
+	box.speak(BOOK.line(_row) if now else "")
 
 
 func _relang() -> void:
@@ -361,7 +419,7 @@ func _relang() -> void:
 
 ## 背包和暂停菜单看 open 让路，按键全归这里。
 func _unhandled_input(event: InputEvent) -> void:
-	if not open or mode == "work" or get_tree().paused:
+	if not open or mode in ["work", "steal"] or get_tree().paused:
 		return
 	var key := event as InputEventKey
 	var tap := event as InputEventMouseButton

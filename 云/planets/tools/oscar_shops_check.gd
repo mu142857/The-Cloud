@@ -1,7 +1,8 @@
 extends SceneTree
 ## 金融街九家店真按键走一遍，无窗口：
-## zsh planets/tools/gt_headless.sh 240 日志 -s res://planets/tools/oscar_shops_check.gd -- --shops_test
+## zsh planets/tools/gt_headless.sh 400 日志 -s res://planets/tools/oscar_shops_check.gd -- --shops_test
 ## 九家各开一次、话说完、关掉；买一样、喝一样、卖一样、办卡，每次对钱数；开着的时候不能走、不能开背包、Esc 不弹暂停；最后主角能正常走。
+## 三家各偷：空手收手、偷一样、护包以后再选偷、拿了一样又被攥住（东西和钱全还回去）；最后不递参数包开一次砂岩星的，看还是不是原来那样。
 ## 三种语言的牌子都量一遍，不出屏幕。最后一行「SHOPS 完，出错 0」，SCRIPT ERROR 是 0 才算过。
 const SCENE := "res://planets/scenes/oscar_mall.tscn"
 
@@ -99,8 +100,15 @@ func _all() -> void:
 	await _trade()
 	await _pawn()
 	await _member()
+	Engine.time_scale = 3.0
+	for id: String in ["antique", "hats", "club"]:
+		await _rob(id)
+	await _cool()
+	Engine.time_scale = 1.0
 	await _after()
 	_measure()
+	Engine.time_scale = 3.0
+	await _sand()
 	print("SHOPS 完，出错 %d" % bad)
 	quit(1 if bad > 0 else 0)
 
@@ -202,6 +210,179 @@ func _member() -> void:
 	stash.clear()
 
 
+# ---------------------------------------------------------------- 偷
+## 等到 yes() 是真的，最多 sec 秒（真的秒）
+func _until(yes: Callable, sec := 12.0) -> bool:
+	var end := Time.get_ticks_msec() + int(sec * 1000.0)
+	while Time.get_ticks_msec() < end:
+		if yes.call():
+			return true
+		await process_frame
+	return yes.call()
+
+
+## 光标先停在「偷窃」上，等他走神（或者趁他正看着）按下去，等包拉开
+func _open_bag(id: String, wait_blind: bool) -> Control:
+	await _choose_only("steal")
+	if not wait_blind:
+		shops.keepers.settle(id)
+	if wait_blind:
+		var off: bool = await _until(func() -> bool: return shops.keepers.blind(id))
+		_ok(off, "%s 选单开着，他也会走神：%s" % [id, shops.box._say])
+	await _key(KEY_E)
+	if shops.mode != "steal":
+		_ok(false, "%s 没打开包，停在 %s" % [id, shops.mode])
+		return null
+	var game: Control = shops.theft.game
+	var cue: String = game.cue
+	_ok(cue == ("blind" if wait_blind else "stare"), "%s 打开包，开场是 %s，走神 %.2f" % [id, cue, game.first_attn])
+	await _until(func() -> bool: return game.mode == "play")
+	game._attn = 1.0                         # 检查的时候别让他自己伸手进来搅局
+	game._self_in = INF
+	return game
+
+
+func _choose_only(what: String) -> void:
+	for i in 7:
+		if shops._menu[shops.box.pick] == what:
+			return
+		await _key(KEY_RIGHT)
+
+
+## 找一个打得中的角度伸手，等手收回来
+func _shoot(game: Control, wait_home := true) -> bool:
+	var a: float = game.AIM_MIN
+	while a <= game.AIM_MAX:
+		var hits: Array = [-0.012, 0.0, 0.012].map(func(e: float) -> int: return game._trace(Vector2.from_angle(a + e), game.MAX_BOUNCE + 1, 0.0).hit)
+		if hits[1] >= 0 and hits[0] == hits[1] and hits[2] == hits[1]:
+			game._aim = a
+			game._hand_a = a
+			await _key(KEY_SPACE)
+			if wait_home:
+				await _until(func() -> bool: return game._hook == "idle" or game.mode != "play")
+			return true
+		a += 0.0174533
+	return false
+
+
+## 收手、看完结算，回到街上
+func _quit_bag(game: Control) -> void:
+	await _key(KEY_X)
+	await _until(func() -> bool: return game.mode == "result")
+	await _until(func() -> bool: return game._phase_t > 0.6)
+	await _key(KEY_SPACE)
+	await _until(func() -> bool: return shops.mode != "steal")
+	await _wait(2)
+
+
+func _purse() -> Array:
+	return [fare.money(), stash.stolen.duplicate(), stash.taken.duplicate()]
+
+
+func _rob(id: String) -> void:
+	stash.clear()
+	await _visit(id)
+	# 空手收手
+	var game: Control = await _open_bag(id, true)
+	if game == null:
+		return
+	var n: int = (book.shop(id).steal.things as Array).size()
+	_ok(game._items.size() == n and game._dividers.size() == (book.shop(id).steal.straps as Array).size(), "%s 包里 %d 样，隔层 %d 条" % [id, game._items.size(), game._dividers.size()])
+	_ok(not mall.bag.shown and mall.player.hands and not paused, "%s 偷的时候主角不能走" % id)
+	var was := _purse()
+	await _quit_bag(game)
+	_ok(shops.mode == "menu" and not stash.wary.has(id) and _purse() == was, "%s 空手收手，回到选项，他没起疑" % id)
+	# 偷一样
+	game = await _open_bag(id, true)
+	if game == null:
+		return
+	var hit: bool = await _shoot(game)
+	_ok(hit and game._took.size() == 1, "%s 摸到 %s" % [id, game._took])
+	var got: Array = game._took.duplicate()
+	await _quit_bag(game)
+	var cash := 0
+	for t: String in got:
+		cash += int(book.thing(t).get("cash", 0))
+	_ok(fare.money() == was[0] + cash and stash.stolen.size() == got.filter(func(t: String) -> bool: return not book.thing(t).has("cash")).size(), "%s 得手：钱 %d → %d，偷来的 %s" % [id, was[0], fare.money(), stash.stolen])
+	_ok(shops.mode == "line" and stash.wary.has(id), "%s 他说：%s" % [id, shops.box._say])
+	await _hear("menu")
+	# 护着包
+	await _choose_only("steal")
+	await _key(KEY_E)
+	_ok(shops.mode == "line" and shops.theft == null and shops._row == book.shop(id).steal.guard, "%s 护着包再选偷：%s" % [id, shops.box._say])
+	await _hear("menu")
+	await _wait(130)
+	_ok(not shops.keepers.blind(id) and shops.keepers.guards(id), "%s 护着包的时候不走神" % id)
+	# 拿了一样又被攥住
+	stash.relax(id)
+	was = _purse()
+	game = await _open_bag(id, false)
+	if game == null:
+		return
+	await _shoot(game)
+	var had: int = game._took.size()
+	await _shoot(game, false)
+	await _until(func() -> bool: return game._hook == "out", 1.0)
+	game._catch()
+	await _until(func() -> bool: return shops.mode != "steal")
+	await _wait(2)
+	_ok(had == 1 and _purse() == was, "%s 拿了 %d 样又被攥住：全还回去了，钱 %d" % [id, had, fare.money()])
+	_ok(shops.mode == "line" and shops._row == book.shop(id).steal.chat.caught and stash.wary.has(id), "%s 当场抓住：%s" % [id, shops.box._say])
+	await _hear("menu")
+	await _leave()
+	_ok(not shops.open and not mall.player.hands, "%s 关掉了" % id)
+	fare.pay(fare.money() - 300)
+
+
+## 过几分钟他就松下来
+func _cool() -> void:
+	stash.alarm("club")
+	stash.wary.club = 0.2
+	await _until(func() -> bool: return not stash.wary.has("club"), 3.0)
+	_ok(not stash.wary.has("club") and stash.gone_from("club").is_empty(), "时间到了，他松开包，东西也补上了")
+	stash.clear()
+
+
+## 砂岩星的：不递 kit，隔层、问答、手都该是原来那套；被攥住没挣开也不收场。替街上那边的是 steal.gd 自己的空壳，不碰存档
+func _sand() -> void:
+	var code: GDScript = load("res://planets/scripts/steal_game.gd")
+	var street: Node = (load("res://planets/scripts/oscar_mall/shops/steal.gd") as GDScript).new()
+	mall.add_child(street)
+	street.main.cam = mall.cam
+	street.main.lang = 0
+	street.eco.name = {"zh": "卖菜的", "en": "Greens", "fr": "Légumes"}
+	for t: String in ["coin", "clay_bowl"]:
+		street.eco.things.append({"id": t, "n": 1, "w": 1, "v": 1})
+		street.eco.data.items[t] = {"name": {"zh": t, "en": t, "fr": t}}
+	var game: Control = code.new()
+	game.law = street
+	game.owner_id = "greens_seller"
+	mall.ui.add_child(game)
+	game.open()
+	await _until(func() -> bool: return game.mode == "play")
+	_ok(game.kit.is_empty() and game.mode == "play" and game._talk == code.talk_of("greens_seller"), "砂岩星：打开了，问答是原来的")
+	_ok(game._dividers.slice(0, 2) == Array(code.DIVIDERS), "砂岩星：包里那两条皮带还在，共 %d 条" % game._dividers.size())
+	game._reach_in()
+	await _until(func() -> bool: return game._reach == "feel", 6.0)
+	await _key(KEY_SPACE)
+	game._catch()
+	await _until(func() -> bool: return game._hook != "caught", 6.0)
+	_ok(game.mode == "play" and game._end == "", "砂岩星：没挣开，他只把东西拿回去，接着偷")
+	await _until(func() -> bool: return game._hook == "idle", 6.0)
+	var shut := [false]
+	game.closed.connect(func() -> void: shut[0] = true)
+	await _key(KEY_X)
+	await _until(func() -> bool: return game.mode == "result")
+	await _until(func() -> bool: return game._phase_t > 0.6)
+	await _key(KEY_SPACE)
+	await _until(func() -> bool: return shut[0])
+	_ok(shut[0] and game._end == "end_quit", "砂岩星：收手，关掉了")
+	game.queue_free()
+	street.queue_free()
+	Engine.time_scale = 1.0
+	await _wait(3)
+
+
 func _after() -> void:
 	await _go(1000, 1380)
 	var was: float = mall.player.position.x
@@ -223,6 +404,8 @@ func _measure() -> void:
 			for k: String in ["sold", "poor", "empty", "shut"]:
 				if s.has(k):
 					says.append(s[k])
+			if s.has("steal"):
+				says.append_array([s.steal.blind, s.steal.after, s.steal.guard, s.steal.chat.caught, s.steal.chat.mutter])
 			var most := 0
 			for q: Array in says:
 				most = maxi(most, book.fold(book.line(q), 204.0).size())

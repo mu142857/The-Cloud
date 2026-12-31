@@ -12,8 +12,8 @@ LOTS = {"大奥斯卡用过的牙签": "toothpick", "一只空箱子": "box", "�
 
 RULES = {
     "canteen": {"orders": [{"who": "hare", "meat": 5}, {"who": "rhino", "meat": 7}, {"who": "penguin", "meat": 8}, {"who": "snail", "meat": 9}], "pay": [85, 70, 50, 35, 25, 15]},   # 碗里 0、1、2、3、4、5 块以上各给多少
-    "shoes": {"orders": ["owl", "centipede", "duck", "lizard"], "pay": 75},                                                                            # 按位算，几只脚都一个价
-    "auction": {"orders": [{"who": "toad", "lot": "toothpick"}, {"who": "giraffe", "lot": "box"}, {"who": "owl", "lot": "chair"}, {"who": "snail", "lot": "note"}], "share": 2},   # 提成：成交价的百分之几
+    "shoes": {"orders": ["owl", "centipede", "goat", "lizard"], "pay": 75},                                                                            # 按位算，几只脚都一个价
+    "auction": {"orders": [{"who": "toad", "lot": "toothpick", "start": 900, "stay": [5, 5]}, {"who": "giraffe", "lot": "box", "start": 1200, "stay": [3, 6]}, {"who": "owl", "lot": "chair", "start": 1000, "stay": [3, 6]}, {"who": "snail", "lot": "note", "start": 1500, "stay": [3, 6]}], "share": 2},   # share 提成是成交价的百分之几；start 起拍价；stay 买家最少、最多跟几回
 }
 
 

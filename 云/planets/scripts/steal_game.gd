@@ -223,6 +223,7 @@ const OPT := Rect2(10, 6, 164, 55)       # 选项框（立绘左边）
 
 # ---------------------------------------------------------------- 过渡
 const I18n := preload("res://planets/scripts/steal_text.gd")
+const QUICK := ["seen", "caught"]      # 手一抽就走、不结算的两种收场。caught 只有 kit.strict 才有
 const UITheme := I18n
 const RUSH := 2.6              # 被看见以后收场、合拉链快几倍
 const ENTER_SEC := 1.7         # 拉开市集进来一共多久
@@ -266,6 +267,13 @@ var _time := TIME_LIMIT
 var first_attn := 0.75       # 开场走神几成：平时 0.75，挑对了时候 0.95，他正盯着 0.45（law.gd 传）
 var cue := "plain"           # 选「偷」那一下他看不看得见：blind / plain / stare
 var rule: Dictionary = {}    # 这一回照哪一档（pickings.json 的 bag，law.gd 传）。空的就用这里原来的数
+## 别的星球借用这一套时传的（金融街的店，见 scripts/oscar_mall/shops/steal.gd）。空的 = 砂岩星，每一处都走原来的路。有这几样：
+##   talk 问答，格式同 steal_talk_sand.json；mutter 觉得轻了的那句 [英, 中, 法]
+##   tex {名字: 图}，盖掉同名的图（bag_inside、reach）；items {东西: 图}
+##   straps 隔层（已经画在包里子上了，只管碰撞），at {东西: 放在哪}
+##   face 半身像：draw(这个界面, 左上角)、rows(一句话) → 几行、say_x(几行) → 话框左边
+##   strict 被攥住没挣开 = 抓个正着：马上合上，_end 是 "caught"，不结算
+var kit: Dictionary = {}
 var _clock := TIME_LIMIT     # 怀表满的时候是几秒 = 挑准了时候能有几秒
 var _self_in := INF          # 还有几秒他自己伸手进来（不是起疑）；INF = 他不会
 var _peek_t := 0.0           # 自己伸手前低头看包，还剩几秒
@@ -357,7 +365,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE      # 作者：不能用鼠标
 	_font = UITheme.font()
-	_talk = talk_of(owner_id)
+	_talk = kit.talk if kit.has("talk") else talk_of(owner_id)
 	for n in ["bag_inside", "zip_tooth_a", "zip_tooth_b", "zip_slider", "pebble", "glove", "sleeve", "panel_side", "frame_top",
 			"slot", "key", "key_wide", "watch", "reach", "portrait_bg", "portrait_body", "portrait_basket", "portrait_arm", "portrait_head", "portrait_jaw", "portrait_eyes", "portrait_lamp"]:
 		var from: String = ART + n + ".png"
@@ -366,6 +374,7 @@ func _ready() -> void:
 			if ResourceLoader.exists(ART + who_dir + "/" + n + ".png"): from = ART + who_dir + "/" + n + ".png"
 		_tex[n] = _load(from)
 	_dress()
+	_tex.merge(kit.get("tex", {}), true)
 	if law.main.newlook and ROOMS.has(owner_id):
 		_tex.room = load("res://planets/art/newlook/areas/sand_%s/室内.png" % ROOMS[owner_id][0])
 	_world = SubViewport.new()                      # 同一个世界，另一只眼睛：提示、话框这些界面不会拍进去。要排在 vp 前头：同级的画布先来的先画，反过来第一帧是黑的
@@ -508,10 +517,12 @@ func _new_round() -> void:
 			things.shuffle()
 			var cash := func(q: Dictionary) -> bool: return law.eco.is_money(q["id"])
 			things = things.filter(func(q): return not cash.call(q)) + things.filter(cash)
+	if kit.has("straps"): _dividers = kit.straps.duplicate()
 	for it: Dictionary in things:
-		var at: Vector2 = spots.pop_back()
+		var at: Vector2 = kit.at[it["id"]] if kit.has("at") else spots.pop_back()
 		var tex := _load(ART + "item_" + it["id"] + ".png")
 		if law.main.newlook and _new_path("item_" + it["id"]) != "": tex = _load(_new_path("item_" + it["id"]))
+		if kit.has("items"): tex = kit.items[it["id"]]
 		_tex[it["id"]] = tex
 		var tied: bool = it["id"] == "jar" and is_instance_valid(law.pickings) and _items.filter(func(q): return q["tied"]).size() < law.pickings.ties(owner_id)
 		_items.append({"tied": tied, "id": it["id"], "name": it["name"], "w": it["w"], "v": it["v"], "pos": at, "home": at, "taken": false,
@@ -639,7 +650,7 @@ func _process(delta: float) -> void:
 		"settle":
 			_settle_tick(delta)
 		"leave":        # 倒着走：两片合上，拉头拉回来，又是街上
-			_enter = maxf(0.0, _enter - delta * (RUSH if _end == "seen" else LEAVE_SPEED))
+			_enter = maxf(0.0, _enter - delta * (RUSH if _end in QUICK else LEAVE_SPEED))
 			if _enter <= 0.0:
 				mode = "idle"
 				closed.emit()
@@ -688,7 +699,7 @@ func _gaze_tick(dt: float) -> void:
 
 ## 收场：没收回来的手先收回来，他的手也抽走，两边面板退出去，包暗下去
 func _settle_tick(dt: float) -> void:
-	if _end == "seen":             # 手一抽就走，不结算
+	if _end in QUICK:              # 手一抽就走，不结算
 		_side = minf(1.0, _side + dt * 5.0)
 		_dim = _side
 		_hand_dy = 60.0 * _side
@@ -1107,6 +1118,7 @@ func _tug_key(side: int) -> void:
 
 
 func _let_go(won: bool) -> void:
+	if not won and kit.get("strict", false): return _finish("caught")
 	_tip = _caught_at
 	_hook = "back"
 	_free = true
@@ -1171,7 +1183,7 @@ func _finish(why: String) -> void:
 	_steer = 0.0
 	_floats.clear()
 	_set_mode("settle")
-	_sfx("kitchen_timer" if why == "end_time" else "nav_alert" if why == "seen" else "hatch_close")
+	_sfx("kitchen_timer" if why == "end_time" else "nav_alert" if why in QUICK else "hatch_close")
 
 
 # ================================================================ 钩爪
@@ -1582,7 +1594,7 @@ func _paint() -> void:
 		var c: Color = f["c"]
 		c.a = 1.0 - k
 		_text(f["s"], f["p"] - Vector2(0, 10.0 * k), c, HORIZONTAL_ALIGNMENT_CENTER)
-	if (mode == "result" or mode == "leave") and _end != "seen":
+	if (mode == "result" or mode == "leave") and _end not in QUICK:
 		_draw_result()
 	if mode == "enter" or mode == "leave":
 		_draw_cover()
@@ -1698,9 +1710,10 @@ func _expr() -> int:
 ## 少了东西，嘀咕一句；说过了就只做动作
 func _mutter() -> void:
 	var act: String = MUTTER_ACT.pick_random()
-	if _muttered or not MUTTER.has(owner_id): return _play(act)
+	var row: Array = kit.get("mutter", MUTTER.get(owner_id, []))
+	if _muttered or row.is_empty(): return _play(act)
 	_muttered = true
-	_say_line(MUTTER[owner_id], act)
+	_say_line(row, act)
 
 
 ## 说一句，配一个动作
@@ -1814,11 +1827,11 @@ func _draw_say() -> void:
 	var a := 1.0 - _side           # 收场时淡掉
 	if _say == "" or a <= 0.0:
 		return
-	var rows := _wrap(_say, 140.0)
+	var rows: Array = kit.face.rows(_say) if kit.has("face") else _wrap(_say, 140.0)
 	var w := 0.0
 	for l: String in rows:
 		w = maxf(w, roundf(_font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x))
-	var r := Rect2(Vector2(314.0, 8.0 if rows.size() > 1 else 14.0), Vector2(w + 14.0, 3.0 + 15.0 * rows.size()))
+	var r := Rect2(Vector2(kit.face.say_x(rows) if kit.has("face") else 314.0, 8.0 if rows.size() > 1 else 14.0), Vector2(w + 14.0, 3.0 + 15.0 * rows.size()))
 	_box(r, Color("#ba8a3e"), a)
 	for k in 12:                  # 尖角：一行一行收到左下，指着嘴；左右各一像素金边
 		var y := r.end.y - 1.0 + k * 0.5
@@ -1853,6 +1866,11 @@ func _draw_opts() -> void:
 
 func _draw_portrait() -> void:
 	var o := PORTRAIT.position
+	if kit.has("face"):
+		kit.face.draw(self, o)
+		_spr("frame_top", o)
+		_draw_plate(o)
+		return
 	var sky := Color.WHITE.lerp(LAMP_DARK, _smooth(_lamp_k))
 	var tone := _shade()
 	var strings := tone * sky
@@ -1886,6 +1904,11 @@ func _draw_portrait() -> void:
 	_spr_cell("portrait_jaw", jw, row, ho + EYE_SHIFT[ex] * 0.5, tone)
 	_spr_cut("portrait_arm", 0 if _reach != "" else int(_pose[0]), arms, tone)       # 空着的手在最前面：要拢耳朵、捋胡子
 	_spr("frame_top", o)
+	_draw_plate(o)
+
+
+## 画在半身像上头的：他说的话、名牌、选项、走神条
+func _draw_plate(o: Vector2) -> void:
 	_draw_say()
 	# 名牌
 	var who_name: Dictionary = law.eco.who(owner_id).get("name", {})
@@ -1969,7 +1992,7 @@ func _draw_bag(rise: float) -> void:
 	var a := 1.0 - _dim            # 收场时东西淡掉，偷到的在结算里摆出来
 	if _tex.get("bag_inside") != null:
 		_spr("bag_inside", AREA.position, tint)
-		for i in range(DIVIDERS.size(), _dividers.size()):
+		for i in range(DIVIDERS.size(), 0 if kit.has("straps") else _dividers.size()):
 			var strap: Rect2 = _dividers[i]
 			var sample: Rect2 = DIVIDERS[0 if strap.size.y > strap.size.x else 1]
 			var edge := Vector2(2, 0) if sample == DIVIDERS[0] else Vector2(0, 2)

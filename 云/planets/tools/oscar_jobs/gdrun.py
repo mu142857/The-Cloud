@@ -31,6 +31,10 @@ class GArray(list):
     def remove_at(s, i): del s[i]
     def erase(s, a): s.remove(a) if a in s else None
     def pick_random(s): return random.choice(s)
+    def append(s, a): list.append(s, a)
+    def resize(s, n): s[:] = (s + [0.] * n)[:n]
+    def fill(s, v): s[:] = [v] * len(s)
+    def shuffle(s): random.shuffle(s)
     def any(s, f): return any(f(a) for a in s)
     def all(s, f): return all(f(a) for a in s)
     def find(s, a): return s.index(a) if a in s else -1
@@ -92,6 +96,7 @@ class Color:
         if isinstance(a, str): h = a.lstrip("#"); s.v = [int(h[i:i + 2], 16) / 255 for i in range(0, len(h), 2)]; s.v += [1.] * (4 - len(s.v))
         elif isinstance(a, Color): s.v = a.v[:3] + [b[0] if b else a.v[3]]
         else: s.v = [a, *b] + [1.] * (3 - len(b))
+    def lerp(s, o, k): return Color(*[a + (b - a) * k for a, b in zip(s.v, o.v)])
     def rgba(s): return tuple(round(min(1, max(0, c)) * 255) for c in s.v)
 Color.WHITE = Color("#ffffff")
 
@@ -129,12 +134,19 @@ class InputEventKey(InputEvent):
     def __init__(s, key, on): s.keycode = s.physical_keycode = key; s.pressed = on; s.echo = False
 
 
+class Tween:
+    TRANS_SINE = 1
+    def tween_property(s, o, k, v, sec): assert hasattr(o, k); setattr(o, k, v); return s
+    def set_trans(s, _): return s
+
+
 class View:
     def set_input_as_handled(s): pass
 
 
 class Control(Node):
     def __init__(s): super().__init__(); s.position = Vector2(); s.size = Vector2(); s.texture_filter = s.mouse_filter = 0; s.pic = None
+    def create_tween(s): return Tween()
     def get_rect(s): return Rect2(s.position, s.size)
     def make_input_local(s, e): return e
     def get_viewport(s): return View()
@@ -142,7 +154,7 @@ class Control(Node):
     def draw_texture_rect_region(s, tex, to, src, tint=None):
         for v in (*to.position._l(), *to.size._l()): assert v == int(v), f"画在半格上 {to.position} {to.size}"
         a, b, w, h = *src.position._l(), *src.size._l(); assert (w, h) == tuple(to.size._l()), "拉伸了"; assert a + w <= tex.im.width and b + h <= tex.im.height, "取到图外头"; im = tex.im.crop((int(a), int(b), int(a + w), int(b + h)))
-        if tint: im.putalpha(im.getchannel("A").point(lambda q: round(q * tint.v[3])))
+        if tint and tint.v != [1.] * 4: im = Image.merge("RGBA", [c.point(lambda q, v=v: round(q * v)) for c, v in zip(im.split(), tint.v)])
         s._blit(im, to.position.x, to.position.y)
     def draw_texture(s, tex, at): s._blit(tex.im, at.x, at.y)
     def draw_rect(s, r, c): s._blit(Image.new("RGBA", (max(1, round(r.size.x)), max(1, round(r.size.y))), c.rgba()), r.position.x, r.position.y)
@@ -193,9 +205,10 @@ class KeyTag(Control):
     def cap(on, at, key, ink, down=False): on.draw_rect(Rect2(at.x, at.y, 12, 13), Color("#a06a3a")); on.draw_rect(Rect2(at.x, at.y, 12, 11), Color("#eec784")); m = 0 if key == "X" or key == "E" else -3; on.draw_string(None, at + Vector2(3 + m, 10), key, 0, -1, 14, Color("#2b1d24"))
 
 
+def cp(v): return type(v)(*v._l()) if isinstance(v, Vec) else v          # Godot 的向量一赋值就是新的一份
 def rnd(a): return math.floor(a + .5) if a >= 0 else -math.floor(-a + .5)
-ENGINE = dict(Vector2=Vector2, Vector3=Vector3, Vector4=Vector4, Rect2=Rect2, Color=Color, KeyTag=KeyTag, UITheme=UITheme, I18n=I18n, DevWarp=DevWarp, JSON=JSON, FileAccess=FileAccess, ResourceLoader=ResourceLoader, AudioStreamPlayer=AudioStreamPlayer, Control=Control, CanvasItem=CanvasItem,
-    InputEventMouse=InputEventMouse, InputEventMouseMotion=InputEventMouseMotion, InputEventMouseButton=InputEventMouseButton, InputEventKey=InputEventKey, GStr=GStr, GArray=GArray, GDict=GDict, Dictionary=dict, Array=list, PackedStringArray=GArray, String=str, load=load, preload=preload, wrap=wrap, isinstance=isinstance,
+ENGINE = dict(cp=cp, Tween=Tween, snappedi=lambda a, b: int(rnd(a / b) * b), Vector2=Vector2, Vector3=Vector3, Vector4=Vector4, Rect2=Rect2, Color=Color, KeyTag=KeyTag, UITheme=UITheme, I18n=I18n, DevWarp=DevWarp, JSON=JSON, FileAccess=FileAccess, ResourceLoader=ResourceLoader, AudioStreamPlayer=AudioStreamPlayer, Control=Control, CanvasItem=CanvasItem,
+    InputEventMouse=InputEventMouse, InputEventMouseMotion=InputEventMouseMotion, InputEventMouseButton=InputEventMouseButton, InputEventKey=InputEventKey, GStr=GStr, GArray=GArray, GDict=GDict, Dictionary=dict, Array=list, PackedStringArray=GArray, PackedFloat32Array=GArray, PackedInt32Array=GArray, String=str, load=load, preload=preload, wrap=wrap, isinstance=isinstance,
     ImageTexture=None, Image=None, ProjectSettings=None, NAN=math.nan, PI=math.pi, TAU=math.tau, INF=math.inf, sin=math.sin, cos=math.cos, sqrt=lambda a: math.sqrt(a), exp=math.exp, pow=pow, floorf=lambda a: float(math.floor(a)), ceilf=lambda a: float(math.ceil(a)), roundf=lambda a: float(rnd(a)), roundi=rnd, floori=math.floor, ceili=math.ceil,
     absf=abs, absi=abs, minf=min, maxf=max, mini=lambda a, b: int(min(a, b)), maxi=lambda a, b: int(max(a, b)), clampf=lambda a, b, c: min(max(a, b), c), clampi=lambda a, b, c: int(min(max(a, b), c)), signf=lambda a: float((a > 0) - (a < 0)), fmod=math.fmod, posmod=lambda a, b: a % b, wrapi=lambda a, b, c: b + (a - b) % (c - b),
     lerpf=lambda a, b, k: a + (b - a) * k, move_toward=lambda a, b, d: min(a + d, b) if a < b else max(a - d, b), smoothstep=lambda a, b, x: (lambda k: k * k * (3 - 2 * k))(min(1., max(0., (x - a) / (b - a)))), deg_to_rad=math.radians, rad_to_deg=math.degrees, is_nan=math.isnan, randf=random.random, randf_range=random.uniform, randi_range=random.randint, randi=lambda: random.getrandbits(32), range=range, int=int, float=float, str=lambda *a: GStr("".join(map(str, a))), len=len, print=print, bool=bool,
@@ -274,10 +287,10 @@ class Script:
             out += u; prev = t
         return out
 
-    def zero(s, kind): return {"int": "0", "float": "0.0", "bool": "False", "String": 'GStr("")', "Dictionary": "GDict()", "Vector2": "Vector2()", "Rect2": "Rect2()"}.get(kind, "GArray()" if kind.startswith("Array") else "None")
+    def zero(s, kind): return {"int": "0", "float": "0.0", "bool": "False", "String": 'GStr("")', "Dictionary": "GDict()", "Vector2": "Vector2()", "Rect2": "Rect2()"}.get(kind, "GArray()" if kind.startswith(("Array", "Packed")) else "None")
 
     def declare(s, l, loc):
-        m = re.match(r"(?:static )?(?:var|const) (\w+)\s*(?::\s*([\w\[\], ]+?))?\s*(?::?=\s*(.*?))?:?$", l); assert m, l; return m[1], s.expr(m[3], loc) if m[3] else s.zero(m[2] or "")
+        m = re.match(r"(?:static )?(?:var|const) (\w+)\s*(?::\s*([\w\[\], ]+?))?\s*(?::?=\s*(.*?))?:?$", l); assert m, l; return m[1], f"cp({s.expr(m[3], loc)})" if m[3] else s.zero(m[2] or "")
 
     def go(s, lines):
         loc, match, inner = set(), [], None; first = False
@@ -300,7 +313,7 @@ class Script:
             if b.startswith("var "): k = re.match(r"var (\w+)", b)[1]; k2, v = s.declare(b, loc); loc.add(k); s.code.append((ind, f"{k + '_' if k in RESERVED else k} = {v}")); continue
             m = re.match(r"for (\w+)(?:: [\w\[\]]+)? in (.*):$", b)
             if m: v = s.expr(m[2], loc); loc.add(m[1]); num = f"count({v})"; s.code.append((ind, f"for {m[1]} in {num}:")); continue
-            s.code.append((ind, s.expr(b, loc)))
+            m = re.match(r"([\w.\[\]() +-]+?) = (?!=)(.*)$", b); s.code.append((ind, f"{s.expr(m[1], loc)} = cp({s.expr(m[2], loc)})" if m else s.expr(b, loc)))
 
     def build(s):
         ns = s.base.build() if s.base else {**ENGINE, "Signal": Signal, "count": lambda v: range(int(v)) if isinstance(v, (int, float)) else list(v)}
@@ -374,6 +387,25 @@ def play_canteen(g, mouse, stop=1):
         else: g.way(1 if j.clock % .46 < .23 else -1)
 
 
+def play_shoes(g, mouse, stop=0):
+    """来回擦。鼠标的话一行一行往下找灰的。"""
+    j = g.job
+    if j.mode not in ("rub", "beg"): g.way(0); return
+    soft = j.who == "goat" and j.winced
+    if mouse:
+        f = j.feet[j.cur]; b = j.info.foot[f.kind].box; u = j.t * (4.5 if soft else 7.5); n = [i for i, w in enumerate(f.wear) if w < 1] or [0]; q = j.info.foot[f.kind].bits[n[0]]
+        g.move(f.at.x + (b[0] + b[2]) / 2 + (b[2] - b[0]) * .42 * math.sin(u), f.at.y + q[1])
+    elif soft: g.way(0 if j.clock % .4 < .16 else 1 if j.clock % .8 < .4 else -1)
+    else: g.way(1 if j.clock % .56 < .28 else -1)
+
+
+def play_auction(g, mouse, stop=4):
+    """看他的样子：到第几个样子就收手。鼠标那遍故意举过头。"""
+    j = g.job
+    if j.mode != "wait" or j.t < .55: g.beat = 0; return
+    if j.mood < (9 if mouse and j.no in (1, 2) else 4 if j.no < 2 else 3) and g.beat > .1: g.beat = 0; g.click(Vector2(200, 150)) if mouse else g.tap("E")
+
+
 def run(a):
     one, how, lang, seed = a; I18n.lang = lang; g = Game(one, seed); hand = globals()["play_" + one]; seen = []; shots = 0
     while not g.got and g.sec < 200:
@@ -412,7 +444,7 @@ def film(one, until, seed=4, fps=30, mouse=False):
 
 
 def gif(one, seed="4"):
-    out, g = film(one, lambda j: j.no >= 1, int(seed)); name = {"canteen": "食堂", "shoes": "擦鞋", "auction": "拍卖行"}[one]; pal = Image.new("RGB", (W, H * 8)); [pal.paste(out[int(i * (len(out) - 1) / 7)], (0, H * i)) for i in range(8)]; pal = pal.quantize(255, dither=0); q = [im.quantize(palette=pal, dither=0) for im in out]; to = ROOT / f"docs/奥斯卡商业城/打工/{name}_连玩一单.gif"
+    out, g = film(one, lambda j: j.no >= (2 if one == "shoes" else 1), int(seed)); name = {"canteen": "食堂", "shoes": "擦鞋", "auction": "拍卖行"}[one]; pal = Image.new("RGB", (W, H * 8)); [pal.paste(out[int(i * (len(out) - 1) / 7)], (0, H * i)) for i in range(8)]; pal = pal.quantize(255, dither=0); q = [im.quantize(palette=pal, dither=0) for im in out]; to = ROOT / f"docs/奥斯卡商业城/打工/{name}_连玩{'前两' if one == 'shoes' else '一'}单.gif"
     q[0].save(to, save_all=True, append_images=q[1:], duration=[30] * (len(q) - 1) + [900], loop=0, optimize=False); print(to.name, len(q), "帧", round(len(q) / fps_, 1), "秒", to.stat().st_size // 1024, "KB")
 
 

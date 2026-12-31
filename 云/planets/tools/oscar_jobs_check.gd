@@ -133,3 +133,38 @@ func _canteen(job: Control, mouse: bool, _dt: float) -> void:
 	else:
 		_key(1 if fmod(job.clock, 0.46) < 0.23 else -1)
 		beat = 0.0
+
+
+## 来回擦。山羊缩过脚以后放轻。鼠标那遍盯着头一块还没亮的地方左右拉。
+func _shoes(job: Control, mouse: bool, _dt: float) -> void:
+	if not job.mode in ["rub", "beg"]:
+		_key(0)
+		return
+	var soft: bool = job.who == "goat" and job.winced
+	if mouse:
+		var foot: Object = job.feet[job.cur]
+		var shape: Dictionary = job.info.foot[foot.kind]
+		var first := 0
+		for i in foot.wear.size():
+			if foot.wear[i] < 1.0:
+				first = i
+				break
+		var wide: float = shape.box[2] - shape.box[0]
+		_move(foot.at + Vector2((shape.box[0] + shape.box[2]) / 2.0 + wide * 0.42 * sin(job.t * (4.5 if soft else 7.5)), shape.bits[first][1]))
+	elif soft:
+		_key(0 if fmod(job.clock, 0.4) < 0.16 else 1 if fmod(job.clock, 0.8) < 0.4 else -1)
+	else:
+		_key(1 if fmod(job.clock, 0.56) < 0.28 else -1)
+
+
+## 看他的样子，到舍不得了就不举。鼠标那遍中间两件故意举过头，要走到「收回去」。
+func _auction(job: Control, mouse: bool, _dt: float) -> void:
+	if job.mode != "wait" or job.t < 0.55:
+		beat = 0.0
+		return
+	if beat > 0.1 and (job.mood < 4 or mouse and job.no in [1, 2]):
+		beat = 0.0
+		if mouse:
+			_click(Vector2(200, 150))
+		else:
+			_tap(KEY_E)

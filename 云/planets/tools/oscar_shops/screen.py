@@ -51,6 +51,9 @@ def say_check():
         for t in A:
             for w in t: x, y, W, L = say_box(k, True, w.format(tag="9,999", pawn=300)); (x + W > EDGE or len(L) > 4 or max(map(ui.wide, L)) + 14 > EDGE - x) and bad.append((k, w, x + W, len(L)))
     return bad
+def game_face(k, pose, mouth):
+    """游戏里用的那张 半身像.png 拼出来的：身子、头、手，次序同 bust.gd"""
+    a = Image.open(P / f"art/oscar/shops/偷/{k}/半身像.png"); y = FA.POSES.index(pose) * 160; o = Image.new("RGBA", (360, 160)); [o.alpha_composite(a.crop((c * 360, y, c * 360 + 360, y + 160))) for c in (0, 2 + mouth, 1)]; return o
 class Screen:
     """im：960×540 的图；t：480×270 的字，最后放大两倍盖上去"""
     def __init__(s): s.im = Image.new("RGBA", (960, 540), "#0b0b0e"); s.t = Image.new("RGBA", (480, 270)); s.d = ImageDraw.Draw(s.im)
@@ -65,9 +68,9 @@ class Screen:
         f = ui.BIG if big else ui.FONT; x -= {"l": 0, "c": ui.wide(w, f) / 2, "r": ui.wide(w, f)}[al]; b = y + (26 if big else 13); [ui.text(s.t, x, b + d, w, q, f) for d, q in ((1, "#030505"), (0, c))[not shadow:]]
     def panel(s, x): s.spr(art("panel_side"), x, 84)
     def out(s): a = s.im.copy(); a.alpha_composite(s.t.resize((960, 540), 0)); return a.convert("RGB")
-    def strip(s, k, who, busy, name, words, bar=None, bust=161):
+    def strip(s, k, who, busy, name, words, bar=None, bust=161, pose=None):
         """上面一条：店、半身像、名牌、说话框"""
-        s.spr(back(k), 4, 4); q = Image.new("RGBA", (944, 152)); q.alpha_composite(face(who, busy).crop((0, 0, 360, 152)), (bust * 2, 0)); s.spr(q, 4, 4); s.spr(art("frame_top"), 4, 4)
+        s.spr(back(k), 4, 4); q = Image.new("RGBA", (944, 152)); q.alpha_composite((game_face(k, *pose) if pose else face(who, busy)).crop((0, 0, 360, 152)), (bust * 2, 0)); s.spr(q, 4, 4); s.spr(art("frame_top"), 4, 4)
         x, y, w, L = say_box(k, busy, words); s.box(x, y, w, 3 + 15 * len(L)); s.words = (x, y, w)
         for i in range(12): v = y + 3 + 15 * len(L) - 1 + i * .5; u = x + 9 - i * .5; b = 6 - i * .5; s.rect(u - .5, v, b + 1, .5, "#ba8a3e"); b > .6 and s.rect(u, v, b - .5, .5, "#0a1415")
         for i, l in enumerate(L): s.text(l, x + 7, y + 1 + 15 * i)
@@ -87,8 +90,8 @@ def route(k, to, gone=(), far=1.0):
         n = max(1, int(min(left, l) / 12)); u = min(1, left / l); o += [(a[0] + (b[0] - a[0]) * u * i / n, a[1] + (b[1] - a[1]) * u * i / n) for i in range(1, n + 1)]; left -= l
         if left <= 0: break
     (ax, ay), (bx, by) = o[-2:]; d = math.degrees(math.atan2(by - ay, bx - ax)); w = [q for q in o if math.dist(q, o[-1]) > 13 or q[1] > 257]; return w, d
-def steal(k, took=(), hand=None, held=None, sec=46, bar=.86, opts=True, said=None):
-    q = book.SHOPS[k]["steal"]; s = Screen(); sh = book.SHOPS[k]; s.strip(k, sh["kind"], True, sh["who"][0], said or q["blind"][0], bar)
+def steal(k, took=(), hand=None, held=None, sec=46, bar=.86, opts=True, said=None, pose=None, grip=None):
+    q = book.SHOPS[k]["steal"]; s = Screen(); sh = book.SHOPS[k]; s.strip(k, sh["kind"], True, sh["who"][0], said or q["blind"][0], bar, pose=pose)
     if opts: s.box(10, 6, 164, 50); [(s.rect(11.5, 8.5 + 15.5 * i, 161, 15, "#2f4a40") if i == 0 else 0, s.text(o[0][0], 20 if i == 0 else 17, 8 + 15.5 * i, TEXT if i == 0 else "#c0cfc4")) for i, o in enumerate(q["ask"]["opts"])]
     s.spr(inside(k), 92, 84); s.panel(4); s.panel(392)
     # 包口那排拉链
@@ -97,6 +100,10 @@ def steal(k, took=(), hand=None, held=None, sec=46, bar=.86, opts=True, said=Non
         if n not in took and n != held: s.mid(icon(n), x, y)
     r = hand or ([(240, 284), (240, 258)], -90, 0); a = r[1]; sleeve(s, r[0], a, r[2])
     if held: x, y = r[0][-1]; t = np.radians(a); s.mid(icon(held), x + np.cos(t) * 17, y + np.sin(t) * 17, False); g = art("新/glove").crop((80, 0, 120, 26)); b = Image.new("RGBA", (96, 96)); b.alpha_composite(g, (28, 20)); b = b.rotate(-(a + 90), 0, center=(48, 48)); s.im.alpha_composite(b, (round(x * 2 - 48), round(y * 2 - 48)))
+    if grip:                                                                                                   # 他伸进来的手（_draw_reach）：中心在哪、第几格；攥住了就摆着挣脱的提示
+        x, y, f = grip; t = Image.open(P / f"art/oscar/shops/偷/{k}/手.png").crop((f * 160, 0, f * 160 + 160, 480)); X, Y = round((x - 40) * 2), round((y - 26 - 198) * 2); up = max(0, 172 - Y); t = t.crop((0, up, 160, 480)); d = Image.new("RGBA", t.size, (13, 5, 15, 0)); d.putalpha(t.getchannel("A").point(lambda v: v * 115 // 255)); s.im.alpha_composite(d, (X + 6, Y + up + 6)); s.im.alpha_composite(t, (X, Y + up))
+        if f == 2:                                                                                             # _draw_tug
+            X, Y = x + (-58 if x > 240 else 58), min(max(y - 26, 108), 230); s.box(X - 30, Y - 20, 60, 50); s.text("挣脱！", X, Y - 19, WARM, "c"); key(s, X - 19, Y, 16, "←"); key(s, X + 3, Y, 16, "→"); [s.rect(X - 24 + 7 * i, Y + 20, 6, 3, OK if i < 3 else "#3a2c34") for i in range(7)]; s.rect(X - 24, Y + 25, 30, 1, WARM)
     # 左边的键
     y = 94; key(s, 11, y, 16, "←"); key(s, 28, y, 16, "→"); s.text("瞄准", 48, y - 1); s.text("飞着也能偏", 46, y + 17, DIM, "c"); s.text("Shift 微调", 46, y + 32, DIM, "c"); y += 59; key(s, 20, y, 52, "空格"); s.text("出手", 46, y + 17, TEXT, "c"); y += 45; key(s, 11, y, 16, "↑"); key(s, 28, y, 16, "↓"); s.text("接话", 48, y - 1); s.text("回车马上说", 46, y + 17, DIM, "c"); s.text("X 收手", 46, y + 36, DIM, "c")
     # 右边：怀表、秒、偷到的

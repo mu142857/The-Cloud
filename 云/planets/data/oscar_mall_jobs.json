@@ -156,7 +156,7 @@
   "orders": [
    "owl",
    "centipede",
-   "duck",
+   "goat",
    "lizard"
   ],
   "pay": 75,
@@ -259,19 +259,39 @@
   "orders": [
    {
     "who": "toad",
-    "lot": "toothpick"
+    "lot": "toothpick",
+    "start": 900,
+    "stay": [
+     5,
+     5
+    ]
    },
    {
     "who": "giraffe",
-    "lot": "box"
+    "lot": "box",
+    "start": 1200,
+    "stay": [
+     3,
+     6
+    ]
    },
    {
     "who": "owl",
-    "lot": "chair"
+    "lot": "chair",
+    "start": 1000,
+    "stay": [
+     3,
+     6
+    ]
    },
    {
     "who": "snail",
-    "lot": "note"
+    "lot": "note",
+    "start": 1500,
+    "stay": [
+     3,
+     6
+    ]
    }
   ],
   "share": 2,

@@ -7,6 +7,8 @@ static var bought := {}               # 东西 → 几样
 static var stolen := {}               # 同一样东西，买的和偷的分开记：保安只收偷来的
 static var taken := {}                # 只有一件的东西，已经到过手
 static var card := 0                  # 会员卡还能用几次
+static var wary := {}                 # 刚丢过东西的店 → 还护着包几秒
+static var _gone := {}                # 那家包里已经被拿走的，他松下来才补上
 
 
 static func add(id: String, hot := false) -> void:
@@ -16,6 +18,37 @@ static func add(id: String, hot := false) -> void:
 		taken[id] = true
 	if id == "member":
 		card = int(BOOK.thing(id).times)
+
+
+## 从某家店的包里拿走一样。现钱不进身上，钱数归 fare.gd。
+static func steal(shop: String, id: String) -> void:
+	if not _gone.has(shop):
+		_gone[shop] = []
+	_gone[shop].append(id)
+	if not BOOK.thing(id).has("cash"):
+		add(id, true)
+
+
+static func gone_from(shop: String) -> Array:
+	return _gone.get(shop, [])
+
+
+## 他开始护着包。几秒写在数据的 rules.wary。
+static func alarm(shop: String) -> void:
+	wary[shop] = float(BOOK.all().rules.wary)
+
+
+static func cool(dt: float) -> void:
+	for shop: String in wary.keys():
+		wary[shop] -= dt
+		if wary[shop] <= 0.0:
+			relax(shop)
+
+
+## 过了几分钟，或者离开金融街再回来
+static func relax(shop: String) -> void:
+	wary.erase(shop)
+	_gone.erase(shop)
 
 
 ## 先交偷来的那件。
@@ -82,4 +115,6 @@ static func clear() -> void:
 	bought.clear()
 	stolen.clear()
 	taken.clear()
+	wary.clear()
+	_gone.clear()
 	card = 0

@@ -21,6 +21,8 @@ MORE = {
     "toad": "1c1618 332a24 4c4030 675740 85714f a58e63 c4ad7e e0cd9f",
     "ham":  "3a2119 5a3522 82522d ab7739 cd9a55 e4c084 f3dfb4",             # 仓鼠的金毛
     "grey": "1f1d28 332f3e 4b4757 676271 868190 a9a3ac cbc5c4",             # 犀牛皮
+    "liz":  "12231f 1f3a30 305843 4b7a52 74995f a3b878 d3d79e",             # 蜥蜴
+    "horn": "1a0f14 2e1a19 4a2a20 6b3f26 925c30 bd8544 e2b86c f8e6b4",      # 擦亮的羊蹄
     "pink": "3d1a24 69303a 96505012 b8706a d79a8a efc4ae".replace("5012", "50"),
 }
 for n, s in MORE.items():

@@ -58,6 +58,12 @@
 
 ## 5. 改动记录（新的写在最上面）
 
+### 2026-12-30 · Claude · 擦鞋、拍卖行能玩了（Godot 没跑过，没提交）
+- 新脚本 `planets/scripts/oscar_mall/jobs/shoes.gd`、`auction.gd`，和食堂共用 `job.gd`（加了会淡入的底噪 `hum`）。各四单，两分钟以内，没有失败，中途走给已经挣到的。
+- 图由 `planets/tools/oscar_jobs/shoes_out.py`、`auction_out.py` 写到 `planets/art/oscar/mall/jobs/`，**还没导入**。
+- 查过：把 .gd 翻成 Python 自动玩（`gdrun check`），键盘、鼠标、中途走都收工。没查：Godot 编译、手感、声音。`oscar_jobs_check.gd` 加了这两家，没跑。
+- 说明在 `docs/奥斯卡商业城/打工/说明.md`。
+
 ### 2026-12-30 · Claude · 金融街员工食堂的打菜小游戏写好了（还没接进商业城，没提交）
 - 左右抖勺把肉抖回锅里，四单一分多钟。连玩一单的动图和说明在 [docs/奥斯卡商业城/打工](docs/奥斯卡商业城/打工/说明.md)。没跑过 Godot，细节见 [planets/PROJECT.md](planets/PROJECT.md) 改动记录。
 

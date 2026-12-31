@@ -1,7 +1,7 @@
 """金融街店铺的数据：谁、站哪、卖什么、偷什么、口袋什么格局、台词。改这里，跑 python3 -B oscar_shops/book.py，
 同时写出 data/oscar_mall_shops.json 和 docs/奥斯卡商业城/店铺台词.md。作者改了 md 里的句子，要抄回这里。
 一句话 = [中, 英, 法]。钱都是元。口袋坐标和 scripts/steal_game.gd 的 POCKETS 一样（AREA 92,84 296×180，手从 240,254 伸进去）。"""
-import json
+import json, sys
 from pathlib import Path
 P = Path(__file__).resolve().parents[2]
 T = lambda *a: list(a)
@@ -75,11 +75,15 @@ SHOPS = {
 GUARD = dict(see=T("哎！手里拿的什么？", "Hey! What’s that in your hand?", "Hé ! Vous avez quoi, là ?"), lost=T("刚才那个戴帽子的呢？……怎么全戴帽子。", "Where’s the one in the hat? …They’re all in hats.", "Où est passé celui au chapeau ? … Ils ont tous un chapeau."), caught=T("东西留下，我送您出去。", "Leave that here. I’ll walk you out.", "Laissez ça ici. Je vous raccompagne."), door=T("慢走。下次别偷，来花钱。", "Take care. Next time don’t steal. Spend.", "Bonne route. La prochaine fois, ne volez pas : dépensez."), desk=T("失物台", "Lost and Found", "Objets trouvés"))
 MENU = dict(talk=T("对话", "Talk", "Parler"), trade=T("交易", "Trade", "Acheter"), sell=T("卖东西", "Sell", "Vendre"), steal=T("偷窃", "Steal", "Voler"), work=T("打工", "Work", "Travailler"), leave=T("走开", "Leave", "Partir"), hint=T("说话", "Talk", "Parler"))
 # 牌子和柜台上的字
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from oscar_shops.chat import CHAT
+for _k, _c in CHAT.items():      # 原来那道题排第一，后面是 chat.py 里的
+    _q = SHOPS[_k]["steal"]; _q["chat"] = {**_c, "ask": [[_q["ask"]["q"], _q["ask"]["opts"]]] + _c["ask"]}
 WORDS = dict(buy=T("买", "Buy", "Acheter"), back=T("不买了", "No thanks", "Non merci"), give=T("卖", "Sell", "Vendre"), go=T("走开", "Leave", "Partir"), swap=T("换", "Next", "Autre"), money=T("钱", "Cash", "Argent"), brought=T("带来的", "Yours", "À vous"), tag=T("标价", "Tag", "Prix"), offer=T("他给", "Offer", "Offre"),
  gone=T("卖了 {n} 元", "Sold for {n}", "Vendu {n}"), metro=T("地铁", "Metro", "Métro"), sample=T("小样", "Sample", "Essai"), card=T("会员", "Card", "Carte"), from_=T("30 起", "30+", "30+"), left=T("还能用 {n} 次", "{n} uses left", "Encore {n} fois"), hot=T("偷来的", "Stolen", "Volé"))
 # 保安是画里那几只犀牛；失物台在后门
 # patrol：古董店、帽子店那层原来没有保安，从俱乐部门口再调一只来回走
-RULES = dict(guards=[[640, 1750], [1692, 1380], [2440, 1630], [4120, 1590], [4548, 1450]], patrol=[[700, 1210, 1380]], see=150, lose=3.0, blend=26, wary=90, metro=[330, 1750], lost_desk=[4060, 1590])
+RULES = dict(guards=[[640, 1750], [1692, 1380], [2440, 1630], [4120, 1590], [4548, 1450]], patrol=[[700, 1210, 1380]], see=150, lose=3.0, blend=26, wary=180, metro=[330, 1750], lost_desk=[4060, 1590])
 def md():
     o = ["# 金融街 · 店铺台词", "", "第一版，等作者改。一家一节，每句中、英、法。直接改这里的句子就行，改完我抄回数据。没标「主角」的都是店主说的。", ""]
     row = lambda k, t: o.append(f"| {k} | {t[0]} | {t[1]} | {t[2]} |")
@@ -90,6 +94,11 @@ def md():
         if "steal" in s:
             q = s["steal"]; row("看不见的时候", q["blind"]); row("发现少了东西", q["after"]); row("护着包", q["guard"]); row("偷的时候他问", q["ask"]["q"])
             for a, b, d in q["ask"]["opts"]: row("　主角答" + ("（会起疑）" if d < 0 else ""), a); row("　他说", b)
+            for t, w in q["chat"]["ask"][1:]:
+                row("偷的时候他问", t); [(row("　主角答" + ("（会起疑）" if z[2] < 0 else ""), z[0]), row("　他说", z[1])) for z in w]
+            for z in q["chat"]["topics"]: row("主角先开口" + ("（会起疑）" if z[2] < 0 else ""), z[0]); row("　他说", z[1])
+            for n, a in (("look", "低头看包"), ("feel", "摸到你的手"), ("free", "你挣脱了"), ("done", "摸完了")): [row(a, t) for t in q["chat"][n]]
+            row("抓个正着", q["chat"]["caught"]); row("觉得轻了", q["chat"]["mutter"])
         o.append("")
     o += ["## 商场保安 · 犀牛", ""]; head(); [row(a, GUARD[n]) for n, a in (("see", "看见你偷"), ("lost", "跟丢了"), ("caught", "抓到"), ("door", "送到地铁口"), ("desk", "后门的牌子"))]
     o += ["", "## 选项框", ""]; head(); [row("提示" if n == "hint" else "选项", t) for n, t in MENU.items()]
