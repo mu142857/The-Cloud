@@ -1,8 +1,11 @@
 extends CanvasLayer
 ## 奥斯卡星上随身的小栏：按 B、或者点右上角的小包打开。车站、法务部街、地铁、事务所、商业城各挂一个，挂在暂停菜单后面，它先接输入。
 ## 以后加收据、会员卡：在 _items 里照律师袍添一条，图放 art/oscar/bag/<id>.png（24×24）。没有的东西不占格子。
+## 金融街买来、偷来的东西不在 _items 里，数在 oscar_mall/shops/stash.gd，这里接在后面画；按 E 看一句关于它的话。
 ## 打开的时候场景自己别走路：在 _process 里看 shown。can 是场景给的，说现在能不能打开。
 const ROBE := preload("res://planets/scripts/oscar_robe.gd")
+const STASH := preload("res://planets/scripts/oscar_mall/shops/stash.gd")
+const BOOK := preload("res://planets/scripts/oscar_mall/shops/book.gd")
 const ART := "res://planets/art/oscar/bag/"
 const SLOTS := 6
 const CELL := 30
@@ -15,6 +18,7 @@ const DARK := Color("1c282b")
 const DIM := Color("2c3936")
 const LIT := Color("ffe1a2")
 const BRASS := Color("c79a4e")
+const HOT := Color("e0705a")           # 偷来的
 
 ## name 物品名；use / undo 是「按 E 会怎样」，没开着、开着各一句。字空着就只画 E。三个依次是 英、中、法。
 ## have 有没有；on 开着没有（穿着没有）；act 按下去。
@@ -34,6 +38,7 @@ var shown := false
 var _k := 0.0                          # 栏子落下来几成
 var _tag := 0.0                        # 右上角的小包露出几成
 var _at := 0
+var _note := ""                        # 正在看哪样东西的那句话
 var _pop := 0.0                        # 刚按过，那一格跳一下
 var _board := Control.new()
 var _voice := AudioStreamPlayer.new()
@@ -53,7 +58,17 @@ func _ready() -> void:
 
 
 func _mine() -> Array:
-	return _items.filter(func(one: Dictionary) -> bool: return one.have.call())
+	return _items.filter(func(one: Dictionary) -> bool: return one.have.call()) + STASH.rows(_tell)
+
+
+## 再按一下收起来
+func _tell(id: String) -> void:
+	_note = "" if _note == id else id
+
+
+## 超过六样：格子跟着选中的那件往左挪
+func _from() -> int:
+	return clampi(_at - SLOTS + 1, 0, maxi(0, _mine().size() - SLOTS))
 
 
 func _may() -> bool:
@@ -80,6 +95,7 @@ func _say(path: String, pitch := 1.0) -> void:
 
 func _flip() -> void:
 	shown = not shown
+	_note = ""
 	_at = mini(_at, maxi(0, _mine().size() - 1))
 	_say("res://audio/sfx/page_turn.wav", 1.15 if shown else 0.95)
 
@@ -108,6 +124,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_flip()
 		elif key.keycode in [KEY_LEFT, KEY_A, KEY_RIGHT, KEY_D]:
 			_at = posmod(_at + (1 if key.keycode in [KEY_RIGHT, KEY_D] else -1), _mine().size())
+			_note = ""
 		elif key.keycode in [KEY_E, KEY_F, KEY_ENTER, KEY_KP_ENTER, KEY_Z, KEY_SPACE]:
 			_use()
 		get_viewport().set_input_as_handled()
@@ -120,11 +137,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif not BOX.grow(4).has_point(p):
 			_flip()
 		else:
-			for i in _mine().size():
+			var from := _from()
+			for i in mini(SLOTS, _mine().size()):
 				if _slot(i).grow(2).has_point(p):
-					_at = i
+					if _at != from + i: _note = ""
+					_at = from + i
 					_use()                   # 点一下就穿上，再点一下脱下
-			if p.y > BOX.position.y + 42:
+			if p.y > BOX.position.y + 42 and not _mine().is_empty():
 				_use()
 		get_viewport().set_input_as_handled()
 
@@ -152,16 +171,24 @@ func _draw_board() -> void:
 	_board.draw_set_transform(Vector2(0, roundf((ease - 1.0) * 100.0)))      # 从屏幕上边落下来
 	_frame(BOX, EDGE, FILL)
 	var mine := _mine()
+	_at = clampi(_at, 0, maxi(0, mine.size() - 1))
+	var from := _from()
 	for i in SLOTS:
 		var r := _slot(i)
-		var here := i == _at and i < mine.size()
+		var at := from + i
+		var here := at == _at and at < mine.size()
 		if here and _pop > 0.0:
 			r.position.y += 1
 		_frame(r, LIT if here else DIM, DARK)
-		if i >= mine.size():
+		if at >= mine.size():
 			continue
-		_board.draw_texture(_pic(mine[i].id), Vector2(r.position) + Vector2(3, 3))
-		if mine[i].on.call():                                                    # 穿着：右下角别着一枚黄铜扣
+		_board.draw_texture(_pic(mine[at].id), Vector2(r.position) + Vector2(3, 3))
+		if mine[at].get("hot", false):                                            # 偷来的：左上角折一个红角
+			for k in 5:
+				_board.draw_rect(Rect2(r.position.x + 1, r.position.y + 1 + k, 5 - k, 1), HOT)
+		if int(mine[at].get("n", 1)) > 1:
+			_board.draw_string(UITheme.font(), Vector2(r.end.x - 9, r.end.y - 3), str(mine[at].n), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, LIT)
+		if mine[at].on.call():                                                    # 穿着：右下角别着一枚黄铜扣
 			_board.draw_rect(Rect2(r.end.x - 8, r.end.y - 7, 4, 4), DARK)
 			_board.draw_rect(Rect2(r.end.x - 7, r.end.y - 7, 3, 3), BRASS)
 			_board.draw_rect(Rect2(r.end.x - 7, r.end.y - 7, 1, 1), LIT)
@@ -172,4 +199,22 @@ func _draw_board() -> void:
 		_board.draw_string(font, Vector2(BOX.position.x + 12, y), I18n.row_text(one.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("d5dfd6"))
 		var does := ("E  " + I18n.row_text(one.undo if one.on.call() else one.use)).strip_edges()
 		_board.draw_string(font, Vector2(BOX.end.x - 12 - ceilf(font.get_string_size(does, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x), y), does, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, LIT)
+		if one.get("hot", false):
+			var word := BOOK.word("hot")
+			var wide := BOOK.wide(I18n.row_text(one.name)) + BOOK.wide(word) + 54.0
+			if wide <= BOX.size.x:
+				_board.draw_string(font, Vector2(BOX.end.x - 30 - BOOK.wide(word), y), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, HOT)
+		if _note != "" and _note == one.id:
+			_draw_note()
 	_board.draw_set_transform(Vector2.ZERO)
+
+
+func _draw_note() -> void:
+	var row: Array = BOOK.thing(_note).get("note", [])
+	var words := BOOK.word("left").format({"n": STASH.card}) if _note == "member" else BOOK.line(row) if row else ""
+	if words == "":
+		return
+	var lines := BOOK.fold(words, BOX.size.x - 24.0)
+	_frame(Rect2i(BOX.position.x, BOX.end.y + 3, BOX.size.x, lines.size() * 16 + 8), EDGE, FILL)
+	for i in lines.size():
+		_board.draw_string(UITheme.font(), Vector2(BOX.position.x + 12, BOX.end.y + 19 + i * 16), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("d5dfd6"))

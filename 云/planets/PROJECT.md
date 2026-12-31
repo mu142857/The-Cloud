@@ -36,6 +36,12 @@
 - 摊前按 E 说话，选买 / 偷 / 走开。偷的时候鼠标瞄准、点一下伸手，X / J / Esc 收手走人。查人的桌边按 E 拿回一件。
 - 左下角有中英法提示：平时是基本键位，站在能往下 / 能选路的地方会多出「↑ 上台阶」「↓ 下台阶」「↓ 下梯子」「↓ 跳下去」「↓ 走下面」「↑ 走上面」。
 
+### 2026-12-30 · Claude · 食堂打菜能玩了（还没接进商业城，没提交）
+- 新加 `scripts/oscar_mall/jobs/canteen.gd`，和三家共用的 `job.gd`。`open({})` 打开，`done(pay)` 给工钱，里面不碰钱。四单一分多钟。台词和每单的数在 `data/oscar_mall_jobs.json`，由 `tools/oscar_jobs/lines.py` 从 `docs/奥斯卡商业城/打工台词.md` 抄来，别手改。图在 `art/oscar/mall/jobs/`。
+- 数肉的经理从鼹鼠换成仓鼠，肉掉得越多腮帮越鼓。
+- 查了：`tools/oscar_jobs/gdrun.py` 把脚本原文翻成 Python 跑，键盘、鼠标、中途离开都走到 done，缺图缺声音会报。它不是 Godot。
+- **没查**：Godot 一次没跑（作者在用电脑），新图没导入，手感和声音没人试过。要跑 `zsh planets/tools/gt_headless.sh 400 /tmp/jobs.log -s res://planets/tools/oscar_jobs_check.gd`。
+
 ### 2026-12-30 · Claude · 金融街三家打工店，第一步只出图
 - 食堂抖勺、擦鞋、拍卖行抬价：各一屏近景和一张分步图，食堂另有一段抖勺 gif。图是离线拼的，不是游戏截图。玩法没写，没进游戏，等看过再写。
 - 图和说明在 [docs/奥斯卡商业城/打工](../docs/奥斯卡商业城/打工/说明.md)，三语台词第一版在 `docs/奥斯卡商业城/打工台词.md`。画图脚本是 `tools/oscar_jobs/`，抖勺的手感在里头的 `ladle.py`。

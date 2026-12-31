@@ -19,6 +19,8 @@ MORE = {
     "shoe": "0e0c14 17161f 22232f 323644 4a5264 6d7a8d 9fb0bd dfe9ea",       # 擦亮的黑皮
     "dull": "1d191f 2c272d 3b3539 4b4446 5c5453 6e6560 80766d",              # 没擦的，蒙着灰
     "toad": "1c1618 332a24 4c4030 675740 85714f a58e63 c4ad7e e0cd9f",
+    "ham":  "3a2119 5a3522 82522d ab7739 cd9a55 e4c084 f3dfb4",             # 仓鼠的金毛
+    "grey": "1f1d28 332f3e 4b4757 676271 868190 a9a3ac cbc5c4",             # 犀牛皮
     "pink": "3d1a24 69303a 96505012 b8706a d79a8a efc4ae".replace("5012", "50"),
 }
 for n, s in MORE.items():
@@ -127,6 +129,7 @@ class B(kit.K):
         o = np.zeros_like(a); h, w = a.shape; o[max(0, dy):h + min(0, dy), max(0, dx):w + min(0, dx)] = a[max(0, -dy):h - max(0, dy), max(0, -dx):w - max(0, dx)]
         if on is not None: o &= on
         s.shade(o, d, only=only)
+        if getattr(s, "sh", None) is not None and only is None: s.sh |= o & (s.m == 0)      # 拆层导出时，落在别的层上的影子单独记下来
 
     def text(s, t, x, y, m="cloth", l=9): im = Image.new("1", (s.w, s.h)); ImageDraw.Draw(im).text((x, y), t, font=FONT, fill=1); s.put(np.array(im), m, l)
 

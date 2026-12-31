@@ -39,6 +39,18 @@ def back(k):
     im = c.image()
     if k == "club": [(ui.text(im, 285 + i * 43, 23, n, "#ffc97a"), ui.text(im, 301 + i * 43, 23, v, "#efc98a" if v[0] == "+" else "#c1543f")) for i, (n, v) in enumerate((("金", "+3"), ("纸", "-9")))]
     a = np.array(im).astype(float); a[..., :3] = a[..., :3] * .62 + np.array([20, 14, 26]) * .38; return Image.fromarray(a.astype(np.uint8)).resize((944, 152), 0)
+SAY = {"antique": 324, "hats": 338, "club": 386, "pawn": 324}; EDGE = 466                      # 说话框从哪开始（半身像右边）；最右到哪（再过去就是外框）
+def say_box(k, busy, words):
+    """→ (x, y, 宽, 几行)。整个留在外框里头：宽最多 EDGE - x，三语都按这个折"""
+    x = SAY[k] if k != "hats" or busy else 324; L = ui.fold(words, min(EDGE - x - 14, {"hats": 124, "pawn": 116}.get(k, 140))); return x, 8 if len(L) > 1 else 14, max(map(ui.wide, L)) + 14, L
+def say_check():
+    """三家偷窃界面和柜台，会放进框里的每一句、三种语言：右边不过 EDGE，高不出这一条（最多四行）"""
+    bad = []
+    for k in SAY:
+        q = book.SHOPS[k]; st = q.get("steal", {}); A = [q["sold"], q["offer"]] if k == "pawn" else [st["blind"], st["ask"]["q"], *[o[1] for o in st["ask"]["opts"]]] if k in ("antique", "hats", "club") else []
+        for t in A:
+            for w in t: x, y, W, L = say_box(k, True, w.format(tag="9,999", pawn=300)); (x + W > EDGE or len(L) > 4 or max(map(ui.wide, L)) + 14 > EDGE - x) and bad.append((k, w, x + W, len(L)))
+    return bad
 class Screen:
     """im：960×540 的图；t：480×270 的字，最后放大两倍盖上去"""
     def __init__(s): s.im = Image.new("RGBA", (960, 540), "#0b0b0e"); s.t = Image.new("RGBA", (480, 270)); s.d = ImageDraw.Draw(s.im)
@@ -56,7 +68,7 @@ class Screen:
     def strip(s, k, who, busy, name, words, bar=None, bust=161):
         """上面一条：店、半身像、名牌、说话框"""
         s.spr(back(k), 4, 4); q = Image.new("RGBA", (944, 152)); q.alpha_composite(face(who, busy).crop((0, 0, 360, 152)), (bust * 2, 0)); s.spr(q, 4, 4); s.spr(art("frame_top"), 4, 4)
-        L = ui.fold(words, 74 if k == "club" else 124 if k == "hats" else 116 if k == "pawn" else 140); w = max(map(ui.wide, L)) + 14; x = 338 if k == "hats" and busy else 386 if k == "club" else 324; y = 8 if len(L) > 1 else 14; s.box(x, y, w, 3 + 15 * len(L)); s.words = (x, y, w)
+        x, y, w, L = say_box(k, busy, words); s.box(x, y, w, 3 + 15 * len(L)); s.words = (x, y, w)
         for i in range(12): v = y + 3 + 15 * len(L) - 1 + i * .5; u = x + 9 - i * .5; b = 6 - i * .5; s.rect(u - .5, v, b + 1, .5, "#ba8a3e"); b > .6 and s.rect(u, v, b - .5, .5, "#0a1415")
         for i, l in enumerate(L): s.text(l, x + 7, y + 1 + 15 * i)
         w = ui.wide(name) + 14; s.box(14, 58, w, 17); s.text(name, 21, 59)
@@ -109,10 +121,11 @@ def counter(c, x0, y0, x1, y1):
             c.poly([(x + 6, y - 9), (x + 12, y - 8), (x + 11, y - 1), (x + 5, y - 2)], "cloth", 6.6); c.line([(x + 4, y - 14), (x + 8, y - 9)], "wine", 5)
     c.rect(x0, y0 + 112, x1, y0 + 119, "wood", 5.6); c.rect(x0, y0 + 112, x1, y0 + 113, "wood", 8.4)
     for i, (a, b) in enumerate(((x0 + 8, x0 + 92), (x0 + 102, x0 + 194), (x0 + 204, x1 - 8))): c.rect(a, y0 + 130, b, y1 - 6, "wood", 2); c.rect(a, y0 + 130, b, y0 + 131, "wood", .6); c.rect(a, y1 - 7, b, y1 - 6, "wood", 5); m_ = (a + b) / 2; c.poly([(a + 4, y0 + 134), (a + (b - a) * .5, y0 + 134), (a + (b - a) * .3, y1 - 10), (a + 4, y1 - 10)], "wood", 3); c.rect(m_ - 9, y0 + 140, m_ + 9, y0 + 149, "copper", 4); c.rect(m_ - 9, y0 + 140, m_ + 9, y0 + 141, "copper", 7); c.rect(m_ - 7, y0 + 142, m_ + 7, y0 + 148, "cloth", 7); c.line([(m_ - 5, y0 + 145), (m_ + 3, y0 + 145)], "cloth", 3); c.oval(m_, y0 + 158, 4, 3.6, "gold", 5); c.oval(m_ - 1, y0 + 157, 2.4, 2, "gold", 8)
+def cloth(c): c.poly([(58, 100), (238, 101), (252, 117), (246, 122), (150, 119), (50, 122), (44, 117)], "wine", 3); c.poly([(58, 100), (150, 100), (130, 119), (50, 122), (44, 117)], "wine", 4.6); c.line([(44, 117), (50, 121), (150, 118), (246, 121), (252, 117)], "gold", 5); c.poly([(200, 101), (238, 101), (252, 117), (246, 121), (214, 119)], "wine", 2)
 def pawn(bag, pick, sold=False, money=300):
     """柜台：左边是你带来的（一格一样），当中是绒布上那件，标价划掉、写上他肯给的；右边是钱"""
     q = book.SHOPS["pawn"]; n = bag[pick]; t = book.THINGS[n]; s = Screen(); s.strip("pawn", "鸮", sold, q["who"][0], q["sold"][0] if sold else q["offer"][0].format(tag=f"{t['tag']:,}", pawn=t["pawn"]))
-    c = K(296, 186); counter(c, 0, 0, 296, 186); c.poly([(58, 100), (238, 101), (252, 117), (246, 122), (150, 119), (50, 122), (44, 117)], "wine", 3); c.poly([(58, 100), (150, 100), (130, 119), (50, 122), (44, 117)], "wine", 4.6); c.line([(44, 117), (50, 121), (150, 118), (246, 121), (252, 117)], "gold", 5); c.poly([(200, 101), (238, 101), (252, 117), (246, 121), (214, 119)], "wine", 2); im = c.image(); s.spr(im.resize((592, 372), 0), 92, 84); s.panel(4); s.panel(392)
+    c = K(296, 186); counter(c, 0, 0, 296, 186); cloth(c); im = c.image(); s.spr(im.resize((592, 372), 0), 92, 84); s.panel(4); s.panel(392)
     a = icon(n); a = a.resize((a.width * 2, a.height * 2), 0)
     if not sold: s.im.alpha_composite(a, (round(240 * 2 - a.width / 2), round(198 * 2 - a.height + 4)))
     # 左：带来的
@@ -123,7 +136,7 @@ def pawn(bag, pick, sold=False, money=300):
     # 当中：名字、标价、他给的
     s.box(150, 90, 180, 37); s.text(t["name"][0], 240, 92, TEXT, "c")
     if sold: s.text(f"卖了 {t['pawn']} 元", 240, 108, WARM, "c")
-    else: w1, w2 = f"标价 {t['tag']:,}", f"他给 {t['pawn']}"; W = ui.wide(w1) + 14 + ui.wide(w2); x = 240 - W / 2; s.text(w1, x, 108, DIM); s.rect(x + 28, 115.5, ui.wide(w1) - 28, .5, WARN); s.text(w2, x + ui.wide(w1) + 14, 108, WARM)
+    else: w1, w2 = f"标价  {t['tag']:,}", f"他给 {t['pawn']}"; W = ui.wide(w1) + 14 + ui.wide(w2); x = 240 - W / 2; s.text(w1, x, 108, DIM); n = ui.wide(f"{t['tag']:,}"); a = x + ui.wide(w1) - n; s.rect(a - 1, 115.5, n + 2, .5, WARN); s.text(w2, x + ui.wide(w1) + 14, 108, WARM)
     if sold: [s.mid(icon("small_change"), 226 + i * 13, 190 - (i == 1) * 3) for i in range(3)]
     s.text("钱", 434, 96, DIM, "c"); s.text(f"{money + (t['pawn'] if sold else 0):,}", 434, 110, TEXT, "c", True); sold and s.text(f"+{t['pawn']}", 434, 140, WARM, "c"); s.text("地铁", 402, 176, DIM); s.text("30 起", 466, 176, TEXT, "r"); s.text("小样", 402, 194, DIM); s.text("100", 466, 194, TEXT, "r"); s.text("会员", 402, 212, DIM); s.text("9,999", 466, 212, TEXT, "r")
     return s.out()

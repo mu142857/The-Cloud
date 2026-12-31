@@ -8,6 +8,7 @@ GRAV = 820.0
 LIP = 2.6                    # 勺边那道卷沿，肉会在上头卡一下
 WET = .17                    # 汤汁粘着，贴勺底滑的时候每一下掉多少速度
 DT = 1 / 240
+SIZE = [15, 13, 14, 13]      # 四种肉块各多大
 
 
 class Meat:
@@ -70,7 +71,7 @@ class Ladle:
             m.hang = .12
         lx += nx * gap; ly += ny * gap; m.x, m.y = lx * c - ly * k, lx * k + ly * c; wx, wy = nx * c - ny * k, nx * k + ny * c; vn = m.vx * wx + m.vy * wy
         if vn < 0: m.vx -= vn * wx; m.vy -= vn * wy
-        tx, ty = -wy, wx; vt = m.vx * tx + m.vy * ty; grip = WET * (.030 if abs(vt) > 26 else .16); m.vx -= vt * tx * grip; m.vy -= vt * ty * grip; m.w = m.w * .9 - vt / m.r * 5 * .1 * 1.0
+        tx, ty = -wy, wx; vt = m.vx * tx + m.vy * ty; grip = WET * (1 - .7 * getattr(s, "slick", 0)) * (.030 if abs(vt) > 26 else .16); m.vx -= vt * tx * grip; m.vy -= vt * ty * grip; m.w = m.w * .9 - vt / m.r * 5 * .1 * 1.0
 
 
 def play(script, seed=3, n=9, fps=30):

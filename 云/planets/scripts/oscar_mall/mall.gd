@@ -18,6 +18,7 @@ const NOISE_NODE := preload("res://planets/scripts/oscar_mall/noise.gd")
 const WET_SHADER := preload("res://planets/scripts/oscar_mall/wet.gdshader")
 const HERO_LOOK := "res://planets/scripts/oscar_mall/robe_look.gd"      # 大衣、律师袍都是它，背包里点了就换
 const BAG := preload("res://planets/scripts/oscar_bag.gd")
+const SHOPS := preload("res://planets/scripts/oscar_mall/shops/shops.gd")
 const ROBE := preload("res://planets/scripts/oscar_robe.gd")
 const RIM := preload("res://planets/scripts/oscar_mall/rim.gdshader")
 const NIGHT := Color(0.86, 0.82, 0.80)      # 夜里落在主角身上的光
@@ -62,6 +63,7 @@ var skyline: Node2D
 var _rim := ShaderMaterial.new()            # 主角朝天光那条暖边
 var _warm := 0.0
 var crowd: Node2D
+var shops: Node                             # 九家店：走到店主跟前按 E
 var stir: Node2D
 var lifts: Array[Node2D] = []
 var drizzle: Node2D
@@ -81,7 +83,8 @@ func _ready() -> void:
 	newlook = false
 	super._ready()
 	day.set_process(false)
-	bag.can = func() -> bool: return not busy and player.state == "ground" and not player.sim_on and not player.locked and not player.frozen and not player.carried and player.stun <= 0.0 and player.wind <= 0.0 and not player.look.disguised() and gaze <= 0.05
+	get_node("PlanetPause").escape_reserved = func() -> bool: return shops.open      # 店开着，Esc 是关店
+	bag.can = func() -> bool: return not busy and not shops.open and player.state == "ground" and not player.sim_on and not player.locked and not player.frozen and not player.carried and player.stun <= 0.0 and player.wind <= 0.0 and not player.look.disguised() and gaze <= 0.05
 	add_child(bag)                          # 挂在最后，按键先到它
 	if _arriving:
 		fade.modulate.a = 1.0
@@ -128,6 +131,9 @@ func _dress() -> void:
 	crowd = CROWD_NODE.new()
 	area.add_child(crowd)
 	crowd.build(facts, area.chen_z)
+	shops = SHOPS.new()
+	area.add_child(shops)
+	shops.build(self)
 	stir = STIR_NODE.new()
 	area.add_child(stir)
 	stir.build(facts, self)
@@ -180,7 +186,7 @@ func allowed(key: String) -> bool:
 
 # ---------------------------------------------------------------- 扶梯：站着不动也会被带上去
 func _physics_process(dt: float) -> void:
-	player.hands = bag.shown                # 开着背包：脚不动，左右键拿去挑东西
+	player.hands = _hands_full()
 	super._physics_process(dt)
 	if area == null or busy or player.state != "ground" or not _rides.has(player.on_path): return
 	var r: Dictionary = _rides[player.on_path]
@@ -190,9 +196,13 @@ func _physics_process(dt: float) -> void:
 	if player.look.get("b") != null: player.look.b.shift(step_by)
 
 # ---------------------------------------------------------------- 镜头
+## 开着背包、在店里说话：脚不动，左右键拿去挑东西，梯子、门、地铁都不响应
+func _hands_full() -> bool:
+	return bag.shown or shops != null and shops.open and not shops.stepping
+
 func _process(dt: float) -> void:
 	if area == null: return
-	player.hands = bag.shown
+	player.hands = _hands_full()
 	_look_up(dt)
 	# 和 main.gd 一样，只是一直用新画面那种跟法：人和镜头的间距取整，匀速走的时候不抖
 	var elapsed := _cam_elapsed
@@ -208,6 +218,10 @@ func _process(dt: float) -> void:
 		lang = (lang + 1) % 3
 		GameSettings.set_lang(LANGUAGES[lang])
 	if player.hands: return
+	var shop: String = shops.near() if Input.is_action_just_pressed("interact") else ""
+	if shop != "":                          # 店主排在机关和地铁口前面
+		shops.begin(shop)
+		return
 	var act: Dictionary = _act_here()
 	if not Input.is_action_just_pressed("interact"): return
 	if not act.is_empty(): use_action(act)
@@ -250,6 +264,7 @@ func _apply_cam(dt: float) -> void:
 	var o: Vector2 = area.origin
 	skyline.sync(o, clock)
 	crowd.sync(o, clock)
+	shops.sync(o, clock, dt)
 	_warm = move_toward(_warm, crowd.warmth(facts.glow, player.position.x, player.position.y), dt * 1.2)      # 走进屋檐慢慢没掉
 	_rim.set_shader_parameter("much", roundf(_warm * 10.0) / 10.0)
 	stir.sync(o, clock, dt)
@@ -294,12 +309,14 @@ func _update_prompt() -> void:
 	words["hint_ladder_up"] = words["mall_up"] if shaft else _ladder_words[0]
 	words["hint_ladder"] = words["mall_down"] if shaft else _ladder_words[1]
 	super._update_prompt()
+	focus.visible = not shops.open
+	if shops.open: prompt.hide()
 	if sign_tag == null: return
 	var say := ""
 	var shop := Vector2.INF
 	var stairs := false                     # 能按 E 的挂在口子底下，不跟着人
 	var over := []                          # 有的牌子不跟着人：挂在那样东西正上方，不盖住它
-	if not busy and not prompt.visible and player.state == "ground" and gaze <= 0.05 and not player.hands:
+	if not busy and not prompt.visible and player.state == "ground" and gaze <= 0.05 and not player.hands and not shops.open:
 		for q: Array in facts.signs:
 			if player.position.x >= q[0] and player.position.x <= q[1] and absf(player.position.y - q[2]) < 6.0:
 				say = "" if lang == 0 and q.size() > 5 else word("mall_" + str(q[3]))   # 第六个：墙上的中文招牌就在跟前，中文不再弹一遍
@@ -308,9 +325,15 @@ func _update_prompt() -> void:
 		stairs = say == "" and _at_stairs() and _act_here().is_empty()
 		if stairs: say = "E  " + word("mall_platform")
 		if say == "" and _gazed < 2 and _can_gaze(): say = word("mall_look")
+	var keeper: String = shops.near() if not prompt.visible and gaze <= 0.05 else ""
+	if keeper != "": say = shops.hint()     # 走到店主跟前，店名换成「说话」
 	sign_tag.visible = say != ""
 	if say == "": return
 	sign_tag.text = say
+	if keeper != "":
+		var foot: Vector2 = shops.at_foot(keeper)
+		sign_tag.under(foot.x, foot.y)
+		return
 	if stairs:
 		sign_tag.under(_stairs.x - area.origin.x, _stairs.y - area.origin.y)
 		return

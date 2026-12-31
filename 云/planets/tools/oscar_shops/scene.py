@@ -56,6 +56,8 @@ def save(im, n, big=4): OUT.mkdir(parents=True, exist_ok=True); im.save(OUT / f"
 NAME = {"antique": "古董店", "hats": "帽子店", "club": "俱乐部", "pawn": "典当行", "soap": "洗澡水", "member": "会员柜台", "canteen": "食堂", "shoes": "擦鞋", "auction": "拍卖行"}
 def opened(k): im, _, (x, y, _t) = shot(k); ui.tag(im, x, y, book.MENU["hint"][0]); return im
 def options(k, pick, lang=0): s = S[k]; im, _, (x, y, t) = shot(k, busy=0 if k != "club" else 0); ui.menu(im, x, y, [book.MENU[m][lang] for m in s["menu"]], pick); ui.bubble(im, x, t - 3, s["hello"][lang], 204); return im
+def trade(k, t, lang=0, money=300, words="hello"):
+    s = S[k]; g = book.THINGS[t]; im, _, (x, y, top) = shot(k, busy=0); W = book.WORDS; ui.goods(im, x, y, Image.open(P / f"art/oscar/bag/{t}.png"), g["name"][lang], f"{g['tag']:,}", W["buy"][lang], W["back"][lang], len(s["sell"]) > 1, money < g["tag"]); words and ui.bubble(im, x, top - 3, s[words][lang], 204); ui.purse(im, f"{W['money'][lang]}  {money:,}"); return im
 if __name__ == "__main__":
     import os
     z = sys.argv[1:] or list(SET); o = Image.new("RGB", (3 * 484, 274 * -(-len(z) // 3)))

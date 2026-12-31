@@ -8,9 +8,9 @@ BG, SHEEN, LOW, RIM, TOP, DOWN, INK, FACE, FTOP, SIDE, KEY = "#141c2c #26344c #0
 DIM = "#a98f78"
 ARROW = ["...#...", "..###..", ".#####.", "#######", "..###..", "..###..", "..###.."]
 han = lambda s: re.search("[\u3000-\u9fff\uff00-\uffef]", s) is not None
-def wide(s, f=FONT): return int(ImageDraw.Draw(Image.new("1", (1, 1))).textlength(s, font=f) + .5)
+def wide(s, f=FONT): s = latin(s); return int(ImageDraw.Draw(Image.new("1", (1, 1))).textlength(s, font=f) + .5)
 def pen(im): d = ImageDraw.Draw(im); d.fontmode = "1"; return d
-def text(im, x, base, s, c=INK, f=FONT): pen(im).text((round(x), round(base)), s, font=f, fill=c, anchor="ls")
+def text(im, x, base, s, c=INK, f=FONT): s = latin(s); pen(im).text((round(x), round(base)), s, font=f, fill=c, anchor="ls")
 def plate(im, x, y, w, h=19):
     d = pen(im); d.rectangle((x + 1, y + 1, x + w - 2, y + h - 2), fill=BG); d.line((x + 1, y, x + w - 2, y), fill=TOP); d.line((x + 1, y + 1, x + w - 2, y + 1), fill=SHEEN); d.line((x + 1, y + h - 2, x + w - 2, y + h - 2), fill=LOW); d.line((x + 1, y + h - 1, x + w - 2, y + h - 1), fill=DOWN)
     for a in (x, x + w - 1): d.line((a, y + 1, a, y + h - 2), fill=RIM)
@@ -34,7 +34,22 @@ def menu(im, x, line, words, pick=0):
         if i == pick: d.rectangle((u + 1, y + 2, u + ws[i] + 10, y + 16), fill="#5a3524"); d.line((u + 1, y + 2, u + ws[i] + 10, y + 2), fill="#8a5632"); d.line((u + 2, y + 16, u + ws[i] + 9, y + 16), fill=TOP)
         text(im, u + 6, y + (14 if han(s) else 13), s, "#fff3d2" if i == pick else "#c9ab86"); u += ws[i] + 12
     cap(im, u + 2, y + 3, "→")
+def goods(im, x, line, pic, name, price, buy, back, more=True, poor=False):
+    """一样货：左边小图，上面名字和价钱，下面按键。和 talk_box.gd 的 _good() 同一套数"""
+    w = int(46 + max(wide(name) + 14 + wide(price), 33 * more + 46 + wide(buy) + wide(back))); a = int(min(max(round(x - w / 2), 6), 474 - w)); y = min(line + 7, 230); plate(im, a, y, w, 38); notch(im, min(max(x, a + 6), a + w - 7), y); im.paste(pic, (a + 8, y + 7), pic); u = a + 38
+    text(im, u, y + (16 if han(name) else 15), name, "#fff3d2"); text(im, a + w - 8 - wide(price), y + 15, price, "#e0705a" if poor else "#e8b860"); y += 20
+    if more: u += cap(im, u, y, "←") + 2; u += cap(im, u, y, "→") + 5
+    u += cap(im, u, y, "E") + 5; text(im, u, y + (11 if han(buy) else 10), buy); u += wide(buy) + 12; u += cap(im, u, y, "X") + 5; text(im, u, y + (11 if han(back) else 10), back, "#c9ab86")
+def purse(im, s): w = wide(s) + 14; plate(im, 474 - w, 6, w); text(im, 481 - w, 20 if han(s) else 19, s)
+def latin(s):
+    """这套字里弯引号、省略号是汉字那么宽的一格，英法文里换成直的"""
+    return s if han(re.sub("[…]", "", s)) else s.replace("’", "'").replace("“", '"').replace("”", '"').replace("…", "...")
 def fold(s, w):
+    """折行。折成几行定了以后，把宽收到刚好还是这么多行：不让最后剩一两个字单独一行"""
+    s = latin(s); L = lines(s, w); n = len(L)
+    while n > 1 and w > 24 and len(q := lines(s, w - 2)) == n and max(map(wide, q)) <= w - 2: L = q; w -= 2
+    return L
+def lines(s, w):
     """按宽折行；标点不放行首，西文按词"""
     o = [""]
     for q in re.findall("(?:[\u2e80-\uffef“”’…—]|[^\u2e80-\uffef“”’…—\\s]+)[，。？！、…」”：；]*\\s*", s) if han(s) else re.findall("\\S+\\s*", s):

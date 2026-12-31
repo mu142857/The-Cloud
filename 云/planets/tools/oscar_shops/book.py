@@ -74,6 +74,9 @@ SHOPS = {
   talk=[["me", T("那幅画是谁买的？", "Who bought that painting?", "Qui a acheté ce tableau ?")], ["who", T("一位打瞌睡的先生。他点了三次头。", "A gentleman who fell asleep. He nodded three times.", "Un monsieur qui s’est endormi. Sa tête est tombée trois fois.")]], shut=T("今晚不拍了。锤子刚被拍走。", "No auction tonight. Someone bought the hammer.", "Pas de vente ce soir. On vient de vendre le marteau."))}
 GUARD = dict(see=T("哎！手里拿的什么？", "Hey! What’s that in your hand?", "Hé ! Vous avez quoi, là ?"), lost=T("刚才那个戴帽子的呢？……怎么全戴帽子。", "Where’s the one in the hat? …They’re all in hats.", "Où est passé celui au chapeau ? … Ils ont tous un chapeau."), caught=T("东西留下，我送您出去。", "Leave that here. I’ll walk you out.", "Laissez ça ici. Je vous raccompagne."), door=T("慢走。下次别偷，来花钱。", "Take care. Next time don’t steal. Spend.", "Bonne route. La prochaine fois, ne volez pas : dépensez."), desk=T("失物台", "Lost and Found", "Objets trouvés"))
 MENU = dict(talk=T("对话", "Talk", "Parler"), trade=T("交易", "Trade", "Acheter"), sell=T("卖东西", "Sell", "Vendre"), steal=T("偷窃", "Steal", "Voler"), work=T("打工", "Work", "Travailler"), leave=T("走开", "Leave", "Partir"), hint=T("说话", "Talk", "Parler"))
+# 牌子和柜台上的字
+WORDS = dict(buy=T("买", "Buy", "Acheter"), back=T("不买了", "No thanks", "Non merci"), give=T("卖", "Sell", "Vendre"), go=T("走开", "Leave", "Partir"), swap=T("换", "Next", "Autre"), money=T("钱", "Cash", "Argent"), brought=T("带来的", "Yours", "À vous"), tag=T("标价", "Tag", "Prix"), offer=T("他给", "Offer", "Offre"),
+ gone=T("卖了 {n} 元", "Sold for {n}", "Vendu {n}"), metro=T("地铁", "Metro", "Métro"), sample=T("小样", "Sample", "Essai"), card=T("会员", "Card", "Carte"), from_=T("30 起", "30+", "30+"), left=T("还能用 {n} 次", "{n} uses left", "Encore {n} fois"), hot=T("偷来的", "Stolen", "Volé"))
 # 保安是画里那几只犀牛；失物台在后门
 # patrol：古董店、帽子店那层原来没有保安，从俱乐部门口再调一只来回走
 RULES = dict(guards=[[640, 1750], [1692, 1380], [2440, 1630], [4120, 1590], [4548, 1450]], patrol=[[700, 1210, 1380]], see=150, lose=3.0, blend=26, wary=90, metro=[330, 1750], lost_desk=[4060, 1590])
@@ -90,12 +93,17 @@ def md():
         o.append("")
     o += ["## 商场保安 · 犀牛", ""]; head(); [row(a, GUARD[n]) for n, a in (("see", "看见你偷"), ("lost", "跟丢了"), ("caught", "抓到"), ("door", "送到地铁口"), ("desk", "后门的牌子"))]
     o += ["", "## 选项框", ""]; head(); [row("提示" if n == "hint" else "选项", t) for n, t in MENU.items()]
+    o += ["", "## 牌子和柜台上的字", ""]; head(); [row("", t) for t in WORDS.values()]
     o += ["", "## 东西", "", "| 东西 | 标价 | 典当行给 | 拿到手时的一句 | 英 | 法 |", "|---|---|---|---|---|---|"]
     for t in THINGS.values(): n = t.get("note", T("", "", "")); o.append(f"| {t['name'][0]} | {t.get('tag', '现钱 %d' % t['cash'] if 'cash' in t else '')} | {t.get('pawn', '')} | {n[0]} | {t['name'][1]}. {n[1]} | {t['name'][2]}. {n[2]} |")
     return "\n".join(o) + "\n"
+def write():
+    """data 里的 cast（店主那张图怎么裁）是 pack.py 量出来的，这里原样留着"""
+    f = P / "data/oscar_mall_shops.json"; was = json.loads(f.read_text()).get("cast") if f.exists() else None; d = dict(_="tools/oscar_shops/book.py 生成，别手改", rules=RULES, menu=MENU, guard=GUARD, words=WORDS, things=THINGS, shops=SHOPS)
+    if was: d["cast"] = was
+    f.write_text(json.dumps(d, ensure_ascii=False, indent=1) + "\n"); (P.parent / "docs/奥斯卡商业城/店铺台词.md").write_text(md())
 if __name__ == "__main__":
     for k, s in SHOPS.items():
         if "steal" in s: assert sorted(s["steal"]["things"]) == sorted(set(s["steal"]["things"])) and len(s["steal"]["things"]) == len(s["steal"]["spots"]) == 6 and all(t in THINGS for t in s["steal"]["things"]), k
         assert all(t in THINGS for t in s["sell"]), k
-    (P / "data/oscar_mall_shops.json").write_text(json.dumps(dict(_="tools/oscar_shops/book.py 生成，别手改", rules=RULES, menu=MENU, guard=GUARD, things=THINGS, shops=SHOPS), ensure_ascii=False, indent=1) + "\n")
-    (P.parent / "docs/奥斯卡商业城/店铺台词.md").write_text(md()); print("写好了", len(SHOPS), "家", len(THINGS), "样")
+    write(); print("写好了", len(SHOPS), "家", len(THINGS), "样")

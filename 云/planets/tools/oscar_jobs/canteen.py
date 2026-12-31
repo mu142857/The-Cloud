@@ -104,18 +104,12 @@ def hold(k, hx, hy, tr):
     k.limb([(hx + 11, 42), (hx + 2, 38), (hx - 8, 34), (hx - 13, 26), (hx - 8, 19)], 4.8, 1.8, "octo", 0, 5, cups=-1)
 
 
-def hare(k, mood, look=(.8, -.3), wink=0):
+def hare_face(k, mood, look=(.8, -.3)):
     """mood 0 满心欢喜 … 4 心死。耳朵跟着往下掉。"""
     m = mood / 4.0; hx, hy = 78, 112 + 5 * m
     for back in (1, 0):                                                                # 耳朵：越没指望越往两边耷拉
         s_ = 1 if back else -1; a0 = math.radians(-90 + s_ * (12 + 18 * m)); a1 = math.radians(-90 + s_ * (6 + 190 * m ** 1.3 * (.9 if back else 1))); p = (hx + 3 + s_ * 11, hy - 20); mid = (p[0] + 30 * math.cos(a0), p[1] + 30 * math.sin(a0) * (1 - .25 * m)); a2 = (a0 + a1) / 2; q = (mid[0] + 20 * math.cos(a2), mid[1] + 20 * math.sin(a2)); e = (q[0] + 26 * math.cos(a1), q[1] + 26 * math.sin(a1))
         k.limb([p, mid, q, e], 8.4, 5.0, "skin", 2 if back else 3, 7.4 if back else 9.4); k.limb([(p[0] + 1, p[1] - 5), (mid[0] + 1, mid[1]), (q[0] + 1, q[1])], 3.8, 2, "pink", 2.6, 7)
-    # 身子：黑裙子、白围裙
-    k.vol(k.blob([(40, 160), (54, 146), (80, 142), (106, 148), (120, 166), (126, 215), (32, 215)]), "stone", 1.4, 5.6, 16, 4); k.vol(k.blob([(62, 150), (96, 150), (102, 178), (106, 215), (54, 215), (58, 178)]), "cloth", 5, 9.6, 12, 6, .5)
-    for x0, x1 in ((72, 70), (86, 88)): k.poly([(x0, 158), (x0 + 3, 158), (x1 + 3, 214), (x1 - 1, 214)], "cloth", 6)
-    for s_ in (-1, 1): k.vol(k.blob([(79 + s_ * 2, 146), (79 + s_ * 19, 139), (79 + s_ * 22, 151), (79 + s_ * 10, 157)]), "cloth", 6, 10.6, 5, 3)
-    k.vol(k.disc(79, 150, 4, 3.4), "wine", 3, 7, 4)
-    k.vol(k.blob([(68, 128), (92, 128), (91, 146), (68, 146)]), "skin", 2.6, 6, 8, 2) if m > 1 else None
     # 头：脸朝右边那只勺子
     k.vol(k.blob([(hx - 21, hy + 2), (hx - 17, hy - 17), (hx + 2, hy - 25), (hx + 19, hy - 17), (hx + 25, hy - 2), (hx + 31, hy + 9), (hx + 26, hy + 19), (hx + 8, hy + 25), (hx - 12, hy + 20)]), "skin", 3, 9.2, 15, 8, .5)
     k.poly([(hx - 18, hy - 2), (hx - 8, hy - 9), (hx - 2, hy + 4), (hx - 9, hy + 15), (hx - 16, hy + 10)], "skin", 8.4); k.poly([(hx + 2, hy + 19), (hx + 26, hy + 17), (hx + 10, hy + 24)], "skin", 4)
@@ -133,47 +127,48 @@ def hare(k, mood, look=(.8, -.3), wink=0):
     k.vol(k.blob([(hx - 15, hy - 20), (hx - 6, hy - 28), (hx + 2, hy - 26), (hx + 9, hy - 28), (hx + 17, hy - 19), (hx + 1, hy - 21)]), "cloth", 6, 11, 5, 4)                          # 头上那圈白花边
 
 
-def tray(k, meat=0, soup=False):
-    k.under(k.box(24, 190, 138, 206), 6, 4, -1.2); k.vol(k.area([(20, 194), (142, 194), (136, 203), (26, 203)]), "stone", 4, 9.6, 5, 3); k.rect(19, 192, 143, 195, "stone", 10)
+def tray(k):
     k.vol(k.area([(48, 176), (112, 176), (104, 192), (56, 192)]), "cloth", 5, 10.4, 9, 5); k.oval(80, 176, 33, 4.6, "cloth", 10.6); k.oval(80, 176.6, 29, 3.4, "cloth", 5); k.rect(57, 184, 104, 185, "wine", 5)
-    if soup: k.oval(80, 177, 27, 2.6, "soup", 6)
-    for s_ in (-1, 1): x = 80 + s_ * 54; k.limb([(80 + s_ * 40, 160), (x + s_ * 6, 176), (x, 191)], 8.6, 6.4, "stone", 1.2, 6); k.vol(k.disc(x - s_ * 4, 187, 7.4, 4), "cloth", 6, 10.6, 4); k.vol(k.disc(x - s_ * 2, 194, 7, 5.6), "skin", 3.4, 9.4, 5); k.line([(x - s_ * 4, 196), (x - s_ * 3, 199)], "skin", 3)
 
 
-def mole(k, mood=0, point=0.0):
-    """鼹鼠经理。0 凑近数，1 皱眉，2 满意得合上眼。眼镜片里映着勺子。"""
-    x, y = 414, 150
-    k.vol(k.blob([(x - 32, 186), (x - 24, 172), (x, 166), (x + 26, 172), (x + 40, 190), (x + 44, 216), (x - 36, 216)]), "wine", 1.6, 6.4, 15, 3); k.vol(k.blob([(x - 18, 172), (x + 6, 170), (x + 10, 216), (x - 20, 216)]), "cloth", 4.6, 9, 9, 7); k.poly([(x - 9, 176), (x + 1, 176), (x - 1, 200), (x - 5, 205), (x - 9, 200)], "stone", 3); k.poly([(x - 9, 176), (x - 5, 176), (x - 6, 203), (x - 9, 200)], "stone", 5.4)
-    for q in ((x - 20, 172, x - 14, 200), (x + 8, 170, x + 14, 202)): k.poly([(q[0] - 3, q[1]), (q[0] + 7, q[1]), (q[2] + 2, q[3])], "wine", 7 if q[0] < x else 3)
-    k.line([(x + 14, 192), (x + 20, 198), (x + 30, 196), (x + 36, 190)], "gold", 8.6, 2)
-    # 头是个朝左的锥，粉鼻子伸到最前头
-    k.vol(k.blob([(x - 40, y + 3), (x - 24, y - 12), (x - 4, y - 27), (x + 18, y - 26), (x + 32, y - 9), (x + 32, y + 11), (x + 18, y + 22), (x - 8, y + 19), (x - 32, y + 11)]), "wood", 1.6, 6.6, 15, 5, .5)
-    k.poly([(x - 34, y + 1), (x - 20, y - 11), (x - 6, y - 21), (x - 10, y - 4), (x - 26, y + 6)], "wood", 7); k.poly([(x - 20, y + 13), (x + 10, y + 16), (x + 22, y + 10), (x + 14, y + 20), (x - 6, y + 18)], "wood", 1.6)
-    nose = k.blob([(x - 50, y + 1), (x - 44, y - 7), (x - 35, y - 5), (x - 33, y + 6), (x - 42, y + 9)]); k.vol(nose, "pink", 3, 10, 7, 2); k.oval(x - 46, y + 2, 1.6, 1.4, "pink", 1)
-    for a in (-5, 1, 7): k.line([(x - 31, y + 7 + a * .3), (x - 45, y + 13 + a)], "cloth", 7)
-    if mood == 2: k.line([(x - 28, y + 13), (x - 19, y + 17), (x - 10, y + 14)], "pink", 7, 2)
-    elif mood == 1: k.line([(x - 28, y + 16), (x - 20, y + 13), (x - 11, y + 15)], "pink", 7, 2)
-    else: k.line([(x - 29, y + 14), (x - 11, y + 15)], "pink", 7, 2)
-    for ex, rr in ((x - 23, 8.4), (x - 2, 10.4)):
-        k.vol(k.disc(ex, y - 6, rr + 2, rr + 2), "gold", 4, 10, 3); k.oval(ex, y - 6, rr, rr, "glass", 4.4)
-        if mood == 2: k.put(k.disc(ex, y - 3, rr * .62, rr * .56) & ~k.disc(ex, y - .6, rr * .66, rr * .56), "cloth", 0)
-        else: k.poly([(ex - rr * .5, y - 4), (ex + rr * .5, y - 4), (ex + rr * .34, y - 1), (ex - rr * .34, y - 1)], "stone", 9); k.put(k.disc(ex - 1, y - 6.4, 2.6 if mood else 3.4, 2.2) & k.disc(ex, y - 6, rr, rr), "meat", 7); k.poly([(ex - rr * .7, y - 9), (ex - rr * .1, y - 14.6 + (10 - rr)), (ex + rr * .1, y - 14 + (10 - rr)), (ex - rr * .6, y - 7)], "glass", 10)
-    k.line([(x + 9, y - 7), (x + 26, y - 9)], "gold", 5, 2)
-    if mood == 1: k.line([(x - 31, y - 19), (x - 17, y - 14)], "wood", .6, 3); k.line([(x - 9, y - 18), (x + 7, y - 22)], "wood", .6, 3)
-    k.vol(k.blob([(x - 16, y - 24), (x + 26, y - 22), (x + 30, y - 18), (x - 20, y - 20)]), "stone", 2.4, 7, 3); k.vol(k.blob([(x - 10, y - 24), (x - 7, y - 38), (x + 8, y - 42), (x + 20, y - 36), (x + 22, y - 23)]), "stone", 1.6, 7, 9, 6); k.poly([(x - 10, y - 24), (x - 9, y - 28), (x + 22, y - 27), (x + 22, y - 23)], "wine", 5)
-    # 两只挖土的大爪：一只托账本，一只掐着指头数
-    k.under(k.box(x - 4, 188, x + 34, 214), 4, 4); k.vol(k.area([(x - 8, 190), (x + 30, 186), (x + 34, 210), (x - 4, 214)]), "wine", 3, 7.4, 4, 9); k.poly([(x - 4, 193), (x + 27, 189.6), (x + 30, 206), (x - 1, 209.6)], "cloth", 9); [k.line([(x + 1, 197 + q * 4), (x + 22 - q * 4, 194.6 + q * 4)], "cloth", 4) for q in range(3)]
-    k.vol(k.disc(x + 34, 200, 9, 8), "pink", 3, 8.4, 7); [k.limb([(x + 29, 196 + q * 4), (x + 21, 196 + q * 4)], 2, 1.2, "cloth", 5, 11) for q in range(3)]
-    px, py = x - 34 - 14 * point, 190 - 24 * point; k.limb([(x - 26, 184), (x - 38, 200), (px, py + 8)], 8.6, 7, "wine", 1.6, 7); k.vol(k.disc(px, py, 8, 7), "pink", 3.4, 9.4, 7); [k.limb([(px - 5, py - 4 + q * 4), (px - (15 if q == 0 else 10), py - 6 - 5 * point + q * 4.6)], 2.2, 1.1, "cloth", 5, 11) for q in range(3)]
+# ---------------------------------------------------------------- 拆层用的：勺子按角度，触手按伸多远
+
+def part(k, what, x, y, t, soup=0.0):
+    """勺子的三层：back 柄、后半圈、里壁；soup 勺里的汤；front 前半圈。"""
+    R, D = L.RX, L.DEEP; tr = lambda p: turn(p, t, 0, 0, x, y); el = lambda rx, ry, dy=0, a0=0, a1=2 * math.pi: [(rx * math.cos(q), dy + ry * math.sin(q)) for q in np.linspace(a0, a1, 44)]; yy, xx = np.mgrid[:H, :W]; q = math.radians(t)
+    if what == "back":
+        k.limb(tr([(R - 6, 2), (R + 12, -6), (R + 26, -30), (R + 34, -62), (R + 37, -88)]), 4.6, 3.6, "stone", 2.6, 10.6); k.limb(tr([(R + 37, -88), (R + 39, -97), (R + 46, -98), (R + 48, -92)]), 3.6, 2.6, "stone", 3, 10.6)
+        k.vol(k.area(tr(el(R + 4, 9))), "stone", 5, 10.6, 3, 2); hole = k.area(tr(el(R, 6.4))); k.put(hole, "stone", 2); k.put(hole & (-(xx - x) * math.sin(q) + (yy - y) * math.cos(q) < -1), "stone", 3.2)
+    if what == "soup":
+        level = y + 1.5 + (xx - x) * math.tan(math.radians(-soup * .55 + t * .35)); brim = k.area(tr(el(R - 1.5, 6.2))) & (yy > level - 1); k.put(brim, "soup", 5.6); k.put(brim & (yy < level + .8), "soup", 9.4); k.shade(brim & (np.abs(net(H, W, 17, 4, 5 + int(soup))) > .55), 1.5)
+    if what == "front":
+        top = el(R + 4, 8.6, 0, math.pi, 0); bot = [((R + 4) * math.cos(a), 2 + (D + 13) * math.sin(a) ** .86) for a in np.linspace(0, math.pi, 40)]; shell = k.area(tr(top + bot)); u = np.clip(((xx - x) * math.cos(q) + (yy - y) * math.sin(q)) / (R + 4), -1, 1); w = (-(xx - x) * math.sin(q) + (yy - y) * math.cos(q)) / (D + 13)
+        v = np.select([u < -.86, u < -.64, u < -.36, u < .0, u < .42, u < .74], [5.4, 8.6, 7.2, 6.0, 4.8, 3.6], 2.6) - 2.0 * np.clip(w - .25, 0, 1) + .5 * net(H, W, 13, 9, 21); v = np.where((w > .70) & (u > -.5) & (u < .55), v + 1.6, v); k.put(shell, "stone", np.clip(v, 1, 10)); k.g[shell & (w > .62)] = .4
+        lip = k.area(tr(el(R + 4, 8.6, 0, math.pi, 0) + el(R + 1, 6, 0, 0, math.pi))); k.put(lip, "stone", np.clip(v + 3.4, 5, 11.4)); k.poly(tr([(-R * .78, 13), (-R * .60, 19), (-R * .36, 23), (-R * .40, 20), (-R * .60, 15)]), "stone", 11)
+
+
+def wrist(t): return turn([(L.RX + 32, -58)], t)[0]
+
+
+def grip(k, x, y, t):
+    """绕在柄上的两圈，跟着柄歪。最下头那点不歪，接着胳膊。"""
+    hx, hy = wrist(t); hx += x; hy += y; T = lambda pts: [(lambda a: (hx + a[0], hy + a[1]))(turn([p], t * min(1, max(0, (26 - p[1]) / 14)))[0]) for p in pts]
+    k.limb(T([(14, 30), (-3, 17), (-10, 8), (-2, 2)]), 8.6, 6.6, "octo", 0, 5, cups=-1); k.limb(T([(-10, 0), (0, -2), (10, -8), (11, -14)]), 6.4, 4.8, "octo", 0, 4.4); k.limb(T([(11, -12), (2, -16), (-8, -20), (-13, -28), (-8, -35)]), 4.8, 1.8, "octo", 0, 5, cups=-1)
+
+
+def arm(k, x, y, d):
+    """胳膊。(x, y) 是攥着柄的地方，d 是手比平时往右多少；根部留在画面底下原来的地方。"""
+    k.limb([(x + a + (2 - a) * 0 - d * w, y + b) for a, b, w in ((2, 300, 1), (4, 246, 1), (26, 182, .80), (34, 116, .42), (27, 64, .12), (14, 30, 0), (6, 24, 0))], 17, 8.4, "octo", 0, 5, cups=-1)
 
 
 _bg = {}
 
 
-def scene(s, mood, boss=0, point=0.0, broth=0, bowl=0, grip=None, dish=None, look=(.8, -.3)):
+def scene(s, mood, boss=0, point=0.0, broth=0, bowl=0, grip=None, dish=None, look=(.8, -.3), puff=2):
+    from . import diners as D
     if "bg" not in _bg: _bg["bg"] = room()
     k = _bg["bg"].copy(); key = ("h", mood, look)
-    hare(k, mood, look); mole(k, boss, point); counter(k); tray(k)
+    D.hare_body(k); D.hare_head(k, mood, look[0]); D.boss_body(k); D.boss_head(k, puff, boss); counter(k); D.hare_arms(k); tray(k); D.boss_book(k); D.boss_arm(k, point)
     if dish: dish(k)
     soup = pot(k, broth)
     for p in s.splash:                                                                 # 掉回锅里：一圈往外走，几滴往上溅

@@ -1,0 +1,360 @@
+{
+ "_": "tools/oscar_jobs/lines.py 从 docs/奥斯卡商业城/打工台词.md 抄来的，别手改",
+ "leave": {
+  "zh": "离开",
+  "en": "Leave",
+  "fr": "Partir"
+ },
+ "canteen": {
+  "orders": [
+   {
+    "who": "hare",
+    "meat": 5
+   },
+   {
+    "who": "rhino",
+    "meat": 7
+   },
+   {
+    "who": "penguin",
+    "meat": 8
+   },
+   {
+    "who": "snail",
+    "meat": 9
+   }
+  ],
+  "pay": [
+   85,
+   70,
+   50,
+   35,
+   25,
+   15
+  ],
+  "tip": {
+   "shake": {
+    "zh": "← → 抖勺",
+    "en": "← → Shake the ladle",
+    "fr": "← → Secouer la louche"
+   },
+   "serve": {
+    "zh": "E 倒进碗里",
+    "en": "E Serve",
+    "fr": "E Servir"
+   }
+  },
+  "boss": {
+   "open": {
+    "zh": "一人一块，多的抖回去。",
+    "en": "One piece each. Shake off the rest.",
+    "fr": "Un morceau chacun. Le reste, dans la marmite."
+   },
+   "many": {
+    "zh": "多了。",
+    "en": "Too many.",
+    "fr": "Trop."
+   },
+   "some": {
+    "zh": "还多。",
+    "en": "Still too many.",
+    "fr": "Encore trop."
+   },
+   "two": {
+    "zh": "再抖一块。",
+    "en": "One more off.",
+    "fr": "Encore un de trop."
+   },
+   "one": {
+    "zh": "行，这块切一半。",
+    "en": "Good. Now cut that in half.",
+    "fr": "Bien. Coupe-le en deux."
+   },
+   "none": {
+    "zh": "掉光了？省得切了。",
+    "en": "All gone? Saves us cutting it.",
+    "fr": "Plus rien ? Ça évite de couper."
+   },
+   "table": {
+    "zh": "这是一桌人的量。",
+    "en": "That’s enough for a whole table.",
+    "fr": "Ça, c’est pour toute une table."
+   }
+  },
+  "who": {
+   "hare": {
+    "hello": {
+     "zh": "我今天过生日。",
+     "en": "It’s my birthday today.",
+     "fr": "C’est mon anniversaire."
+    },
+    "meat": {
+     "zh": "谢谢，我分三顿吃。",
+     "en": "Thank you. I’ll make it last three meals.",
+     "fr": "Merci. J’en ferai trois repas."
+    },
+    "soup": {
+     "zh": "闻着像有肉。",
+     "en": "It smells like meat.",
+     "fr": "Ça sent la viande."
+    }
+   },
+   "rhino": {
+    "hello": {
+     "zh": "我站了十二个小时。",
+     "en": "I’ve been standing for twelve hours.",
+     "fr": "Je suis debout depuis douze heures."
+    },
+    "meat": {
+     "zh": "能坐着吃吗？",
+     "en": "Can I sit down to eat it?",
+     "fr": "Je peux m’asseoir pour manger ?"
+    },
+    "soup": {
+     "zh": "那我站着喝。",
+     "en": "Then I’ll drink it standing.",
+     "fr": "Alors je le bois debout."
+    }
+   },
+   "penguin": {
+    "hello": {
+     "zh": "我上个月的肉还没领。",
+     "en": "I never got last month’s meat.",
+     "fr": "Je n’ai pas eu ma viande du mois dernier."
+    },
+    "meat": {
+     "zh": "这块算几月的？",
+     "en": "Which month is this one for?",
+     "fr": "Celui-ci, c’est pour quel mois ?"
+    },
+    "soup": {
+     "zh": "那我下个月一起领。",
+     "en": "I’ll collect it all next month.",
+     "fr": "Je prendrai tout le mois prochain."
+    }
+   },
+   "snail": {
+    "hello": {
+     "zh": "我排了三天。",
+     "en": "I queued for three days.",
+     "fr": "J’ai fait la queue trois jours."
+    },
+    "meat": {
+     "zh": "我现在去排明天的。",
+     "en": "I’ll go and queue for tomorrow.",
+     "fr": "Je vais faire la queue pour demain."
+    },
+    "soup": {
+     "zh": "肉是另一队吗？",
+     "en": "Is meat a different queue?",
+     "fr": "La viande, c’est une autre file ?"
+    }
+   }
+  }
+ },
+ "shoes": {
+  "orders": [
+   "owl",
+   "centipede",
+   "duck",
+   "lizard"
+  ],
+  "pay": 75,
+  "tip": {
+   "rub": {
+    "zh": "← → 来回擦",
+    "en": "← → Rub",
+    "fr": "← → Frotter"
+   }
+  },
+  "who": {
+   "owl": {
+    "hello": {
+     "zh": "晚上要见人，擦亮点。",
+     "en": "I’m meeting someone tonight. Make them shine.",
+     "fr": "Je vois quelqu’un ce soir. Faites-les briller."
+    },
+    "half": {
+     "zh": "照得见我了。换一只。",
+     "en": "I can see myself. Next one.",
+     "fr": "Je me vois dedans. L’autre."
+    },
+    "done": {
+     "zh": "她要是没来，我就看鞋。",
+     "en": "If she doesn’t come, I’ll look at my shoes.",
+     "fr": "Si elle ne vient pas, je regarderai mes chaussures."
+    }
+   },
+   "centipede": {
+    "hello": {
+     "zh": "你擦，我坐一会儿。",
+     "en": "You polish. I’ll sit.",
+     "fr": "Frottez. Moi, je m’assois."
+    },
+    "half": {
+     "zh": "这只你擦过了。哦，是另一只。",
+     "en": "You did that one already. Oh, no, that’s another one.",
+     "fr": "Celle-là, c’est fait. Ah non, c’en est une autre."
+    },
+    "done": {
+     "zh": "我就一位。",
+     "en": "One customer, please.",
+     "fr": "Je suis tout seul."
+    }
+   },
+   "goat": {
+    "hello": {
+     "zh": "这不是鞋，是我的脚。",
+     "en": "Those aren’t shoes. They’re my feet.",
+     "fr": "Ce ne sont pas des chaussures. Ce sont mes pieds."
+    },
+    "half": {
+     "zh": "轻点，这双没法换。",
+     "en": "Gently. I can’t replace these.",
+     "fr": "Doucement. Je n’en ai pas d’autres."
+    },
+    "done": {
+     "zh": "都说我买了新鞋。",
+     "en": "Everyone will think I bought new shoes.",
+     "fr": "Tout le monde croira que j’ai des chaussures neuves."
+    }
+   },
+   "duck": {
+    "hello": {
+     "zh": "我没穿鞋，你照擦。",
+     "en": "I’m not wearing shoes. Polish anyway.",
+     "fr": "Je n’ai pas de chaussures. Frottez quand même."
+    },
+    "half": {
+     "zh": "痒。别停。",
+     "en": "That tickles. Don’t stop.",
+     "fr": "Ça chatouille. Continuez."
+    },
+    "done": {
+     "zh": "省了一双鞋的钱。",
+     "en": "That saved me a pair of shoes.",
+     "fr": "J’ai économisé une paire de chaussures."
+    }
+   },
+   "lizard": {
+    "hello": {
+     "zh": "新买的，不用擦，你看看就行。",
+     "en": "Brand new. No need to polish. Just look.",
+     "fr": "Elles sont neuves. Pas besoin de frotter. Regardez."
+    },
+    "half": {
+     "zh": "看见价签了吗？",
+     "en": "Did you see the price tag?",
+     "fr": "Vous avez vu le prix ?"
+    },
+    "done": {
+     "zh": "擦吧。没人问我。",
+     "en": "Fine, polish them. Nobody asked about them.",
+     "fr": "Allez, frottez. Personne ne m’en a parlé."
+    }
+   }
+  }
+ },
+ "auction": {
+  "orders": [
+   {
+    "who": "toad",
+    "lot": "toothpick"
+   },
+   {
+    "who": "giraffe",
+    "lot": "box"
+   },
+   {
+    "who": "owl",
+    "lot": "chair"
+   },
+   {
+    "who": "snail",
+    "lot": "note"
+   }
+  ],
+  "share": 2,
+  "tip": {
+   "bid": {
+    "zh": "E 举牌",
+    "en": "E Raise your paddle",
+    "fr": "E Lever la palette"
+   }
+  },
+  "heron": {
+   "open": {
+    "zh": "他想买。你举牌，让他多花点。",
+    "en": "He wants it. Bid, and make him pay more.",
+    "fr": "Il le veut. Enchérissez, qu’il paie plus."
+   },
+   "ask": {
+    "zh": "还有加的吗？",
+    "en": "Any more bids?",
+    "fr": "Qui dit mieux ?"
+   },
+   "sold": {
+    "zh": "三号，成交。",
+    "en": "Sold to number three.",
+    "fr": "Adjugé au numéro trois."
+   },
+   "back": {
+    "zh": "这件我们收回去，下一件注意点。",
+    "en": "We’ll take this one back. Be careful with the next.",
+    "fr": "On reprend celui-ci. Attention au prochain."
+   }
+  },
+  "lot": {
+   "toothpick": {
+    "zh": "大奥斯卡用过的牙签。只用过一次。",
+    "en": "A toothpick used by Big Oscar. Used only once.",
+    "fr": "Un cure-dent utilisé par le Grand Oscar. Une seule fois."
+   },
+   "box": {
+    "zh": "一只空箱子。内含奥斯卡呼吸过的空气，请勿打开。",
+    "en": "An empty box. Contains air Oscar has breathed. Do not open.",
+    "fr": "Une boîte vide. Contient de l’air respiré par Oscar. Ne pas ouvrir."
+   },
+   "chair": {
+    "zh": "奥斯卡坐过的椅子，三条腿。第四条上个月卖了。",
+    "en": "A chair Oscar sat on. Three legs. We sold the fourth last month.",
+    "fr": "Une chaise où Oscar s’est assis. Trois pieds. Le quatrième s’est vendu le mois dernier."
+   },
+   "note": {
+    "zh": "奥斯卡亲手写的欠条。钱他不还。",
+    "en": "An IOU written by Oscar himself. He won’t be paying it.",
+    "fr": "Une reconnaissance de dette écrite par Oscar. Il ne remboursera pas."
+   }
+  },
+  "who": {
+   "toad": {
+    "won": {
+     "zh": "值。我走回家。",
+     "en": "Worth it. I’ll walk home.",
+     "fr": "Ça les vaut. Je rentre à pied."
+    }
+   },
+   "giraffe": {
+    "won": {
+     "zh": "午饭我可以不吃。一年。",
+     "en": "I can skip lunch. For a year.",
+     "fr": "Je peux sauter le déjeuner. Pendant un an."
+    }
+   },
+   "owl": {
+    "won": {
+     "zh": "别告诉我太太。",
+     "en": "Don’t tell my wife.",
+     "fr": "Ne le dites pas à ma femme."
+    }
+   },
+   "snail": {
+    "won": {
+     "zh": "还好房子背在身上。",
+     "en": "Good thing I carry my house.",
+     "fr": "Heureusement, ma maison est sur mon dos."
+    }
+   }
+  }
+ }
+}

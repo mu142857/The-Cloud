@@ -261,10 +261,10 @@ def tailor(c, x0, x1, y0, y1):
         c.poly([(x - w, b - h * .74), (x - 5, b - h * .9), (x + 5, b - h * .9), (x + w, b - h * .74), (x + w - 3, b - h * .4), (x + w + 1, b), (x - w - 1, b), (x - w + 3, b - h * .4)], m, 4); c.poly([(x - w, b - h * .74), (x - 5, b - h * .9), (x - 2, b - h * .5), (x - 4, b), (x - w - 1, b), (x - w + 3, b - h * .4)], m, 5.8); c.poly([(x - 4, b - h * .9), (x + 4, b - h * .9), (x, b - h * .5)], "cloth", 9); c.line([(x, b - h * .5), (x, b)], m, 2); c.oval(x + .5, b - h * .95, 2.6, 3, "wood", 6)
     c.rect(x0, y1 - 2, x1, y1, "wood", 6.6)
 def antique(c, X0, T, F):
-    """老东西：绒布遮阳棚、一橱窗旧货（照定调二那间）"""
+    """大奥斯卡古董：绒布遮阳棚、一橱窗旧货（照定调二那间）"""
     X = lambda v: X0 + v - 178; G = F; U = F - 108; wall(c, X0, T, X(290), G, 3.6, 38, 22, 23, (0, -.4), .2)
     for x in (182, 278): pilaster(c, X(x), T + 20, G, 9, "wood", 3.8)
-    fascia(c, X(180), X(288), T, 20, "老东西")
+    fascia(c, X(180), X(288), T, 20, "大奥斯卡古董")
     x0, x1 = X(196), X(273); frame(c, X(193), U + 36, X(276), G - 14, 3); a = c.box(x0, U + 39, x1, G - 14); c.put(a, "wood", 4.4 + (yy - U - 39) / 56 * 1.6); [c.rect(x, U + 39, x + 1, G - 22, "wood", 3) for x in range(X(203), x1, 11)]; c.shade(a & c.area([(X(222), U + 39), (X(250), U + 39), (X(268), G - 14), (X(206), G - 14)]), 1.9, 0, .2); c.shade(a & c.area([(X(230), U + 39), (X(242), U + 39), (X(254), G - 14), (X(218), G - 14)]), 1.3, 0, .2); c.rect(x0, G - 22, x1, G - 14, "wood", 5); c.rect(x0, G - 22, x1, G - 21, "wood", 8)
     goods.picture(c, X(226), U + 45, 24, 18, 3); goods.gclock(c, X(212), G - 21, 50); goods.vase(c, X(230), G - 21, 20, "stone", 6); goods.horn(c, X(254), G - 21); goods.vase(c, X(268), G - 21, 13, "wine", 5.4); goods.curtain(c, x0, X(207), U + 39, G - 14, 0); goods.curtain(c, X(264), x1, U + 39, G - 14, 1); gleam(c, x0, U + 39, x1, G - 14, 9, .9); stone(c, X(191), G - 12, X(278), G, 4, 29, 12, 5, sheen=(), vein=0)
     aw = (X(190), X(279), U + 29, 13)
