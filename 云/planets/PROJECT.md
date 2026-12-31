@@ -36,96 +36,6 @@
 - 摊前按 E 说话，选买 / 偷 / 走开。偷的时候鼠标瞄准、点一下伸手，X / J / Esc 收手走人。查人的桌边按 E 拿回一件。
 - 左下角有中英法提示：平时是基本键位，站在能往下 / 能选路的地方会多出「↑ 上台阶」「↓ 下台阶」「↓ 下梯子」「↓ 跳下去」「↓ 走下面」「↑ 走上面」。
 
-### 2026-12-30 · Claude · 砂岩星晒场的折跃机：能去奥斯卡星折跃站，也能回来（无窗口真跑过，没开窗口看，没提交）
-- 晒场最西头、长斜板梯子的左边加了一台旧机器（门洞在镇坐标 985,10），牌子 r9015，和折跃站接收机是一家。画在 `art/newlook/warp/`，由 `tools/warp/make.py` 出。傍晚壁灯亮，平时每 5 秒灯缝里过一道光。
-- `scripts/warp.gd`：走近按 E，走进去，光升起来盖住人，散成光点，白屏，存档，写 `oscar_terminal_entry = "warp"`，换到折跃站。场景读不进来或档没写成就退回原地。
-- 回来：那头写 `sand_from_oscar`，这边读完就删，人从机器里往右跌出来。不看是不是调试版。
-- 被追、偷东西、端着面、变着身、被拎着时不出提示，也按不动，和客栈睡觉同一套判断。包里的东西跟存档走。不扣钱。
-- `main.gd` 只加了一行建它，提示名单里加了「折跃机」。
-- 三种语言的提示在 `data/warp.json` 的「词」：`E 折跃去奥斯卡星` / `E Warp to Planet Oscar` / `E Se téléporter vers la planète Oscar`。英法是 Claude 拟的，**等 Codex 看**。
-- 检查：`HOME=/tmp/某个空文件夹 tools/gt_headless.sh 500 日志 --script res://planets/test/warp_trip.gd`，去、回、再去、再回，另查打不开时退回来。一定要换 HOME，不然会写到作者的档。12-30 用一份傍晚、有包有钱的档跑，全对；`--towntest=zha` 2914 项全过；两份 SCRIPT ERROR 都是 0，日志和图放在一起。没看过的：主角站在光里的样子、声音大小。
-- 图在 `docs/砂岩星折跃机/`：早午傍晚整屏、机器 4 倍、接头 8 倍、旧新对比、起动逐格。是离线拼的，不是游戏截图。
-
-### 2026-12-30 · Claude · 奥斯卡地铁：开往折跃站时看得见塔了（没开 Godot，没提交）
-- 实拍打回：塔被窗间柱和扶手杆挡住。塔重画成小而远的一座（`tower.png`、`tower_halo.png`），塔头收进长椅后面那扇窗，站门口和坐最靠门的椅子都看得全；附近的楼矮一截，前面留出楼缝。
-- 数在 `tools/oscar_metro_terminal.py`；`scripts/oscar_metro/outside.gd` 加了「楼往下沉几行」，别的站没有这个数，画面不变。
-- 离线查过：站台对位六行都是 0；从折跃站开出的三趟和老三站六趟，1281 帧和改之前一样。
-- **没查**：Godot 里没跑，等实拍会话补拍。坐中间、最里的椅子，塔还是被挡，原因在 `docs/奥斯卡地铁_接线.md`。
-
-### 2026-12-30 · Claude · 奥斯卡地铁开通第四站「折跃站」（十二趟还没真跑，没提交）
-- `fare.gd` 加了折跃站，线路图上的「暂停服务」没了，四站两两十二条路都能选。票价照原来写好的 30 / 40 / 100。
-- 车窗外：换到墨绿的城，楼缝里先看见一座塔，塔顶一点青绿的光，再进隧道，进站。塔、颜色、对位检查在新的 `tools/oscar_metro_terminal.py`；窗外在 `outside.gd`、`near.gdshader`，路程在 `ride.json`。
-- 停稳那屏和站台第一屏离线逐像素比，差 0。老三站六个方向 430 帧和改之前比，一帧没变。
-- **没查**：作者在用电脑，Godot 一次都没跑。等他不在，跑 `tools/oscar_metro_rides.gd`（命令在 `docs/奥斯卡地铁_接线.md` 最后），看出错是不是 0。
-
-### 2026-12-30 · Claude · 奥斯卡星际折跃站：地铁站台、6 层回砂岩星、开发地图（还没真跑，没提交）
-- 站台：`scenes/oscar_terminal_platform.tscn`、`scripts/oscar_terminal/platform.gd`，图在 `art/oscar/terminal/platform/`，数在 `data/oscar_terminal_platform.json`，都由 `tools/oscar_terminal/stop.py` 出。墨绿拱廊，洞里看得见对面站台和隧道口；脚下 218、车门 592、宽 760，和金融街站台同一套数。左头是去大厅的门、站务室小窗、售票机；读卡器立在车门边。1 层门里那段占位换成了同一处站台（`1/room0.png`）。
-- `terminal.gd`：`PLATFORM` 填上，进出都是背过身走进门。折跃来的自动有回程票；6 层门前按 E，门里那位先散完，主角走上去散成光点，画面白掉，票用掉，写 `sand_from_oscar`，换到 `sand_town.tscn`。换不成就退回来，票还在。不扣钱，不碰存档。
-- 开发地图 `云/data/dev_warp.json`：折跃站改成能展开的区域，六层加站台两处，配了小图。`云/scripts/dev_warp.gd` 改一行，「我在哪」先问场景的 `dev_map_x()`。
-- 站台的售票机、读卡器换成墨绿壳子、铜边，屏和形状一格没动，在 `art/oscar/terminal/platform/`，`platform.gd` 照 `oscar_station.gd` 的写法换 `_tex`。
-- 台词接上以后理了提示的先后：电梯、站台、折跃门在前，说话在后；对话框指着说话的那位，6 层那两条腿指着腿，没票那句指着轿厢的按钮。接机牌写上莫里 / Maury。`--lift_check` 加了一段 `_check_talk()` 逐位逐句查，也没跑成。
-- 检查：`--terminal_trip_test`（`trip_check.gd`）换着场景真走一遍。写好了没跑成，作者在用电脑，`gt_headless.sh` 退出码 3。脚本也还没经 Godot 解析过。接头 8 倍、去色缩小是离线图看的。接线和要实拍的见 [docs/奥斯卡折跃站_接线.md](docs/奥斯卡折跃站_接线.md)。
-
-### 2026-12-30 · Claude · 星际折跃站：翻出行李山、门外旅客、提示框（只跑过无窗口，没提交）
-- `body.gd` 加了 `leap / soar / land`：一秒几百格的跳，触手跟着身子走，落点先挑好。别的场景要让主角这样跳可以照抄。
-- `rider.gd` 裁剪、位置、在不在车里一变就重画。提示框统一放在 244 行。
-- `--lift_check` 加了这三样，通过。逐帧图用 `tools/oscar_terminal/leap.py` 拼。
-
-### 2026-12-30 · Claude · 星际折跃站进游戏：六层厅和一部电梯（跑过无窗口，画面没看过）
-- 新场景 `scenes/oscar_terminal.tscn`，直接打开从 1 层走起。脚本在 `scripts/oscar_terminal/`，图在 `art/oscar/terminal/`，都由 `tools/oscar_terminal/export.py` 从离线那套画法导出来，别手改。
-- 电梯：叫梯、折门、铜门横扫换镜头、↑↓ 或数字或点按钮选层、按住空格快进、途中最多停一次换人，同车随机零到三位。6 层要回程票，先是一个开关。
-- 台词留空，不出提示不出框。站台、回砂岩星、开发地图没接，见 [接线](docs/奥斯卡折跃站_接线.md)。
-- 验证：`-- --lift_check` 通过（30 对都到，另从接收机掉一次）。请实拍六条写在接线文档末尾。
-
-### 2026-12-30 · Claude · 金融街楼板和线脚的收头，已导进游戏（标红四处已补拍通过，没提交）
-- 楼板、线脚到头的地方统一放一块端头石，全城 33 处，标红的四处都在里面；另外补了一处漏天、一处露出来的线脚。画法是 `tools/oscar_look/plane.py` 的 `butt`，位置登记在 `CAPS`。
-- 改了楼板以后跑 `tools/oscar_ends_check.py 全城图 出图文件夹`，把每条横线的头剪出来看有没有漏的。对比图在 [清单](../docs/连接处/1_金融街/清单.md)。
-- 「夜间存款」的店名位置已经登记进 `SIGNS`。墙上的中文招牌就在跟前，所以中文不再弹一遍，英文和法文照弹，挂得比招牌高（`SIGNS` 第六个数，`mall.gd` 里认）。
-- 路走到头、画面上却还能往前的两处，各拦了一下：餐厅屋顶东头是一段石栏杆，收头的石墩画在主角前面那一层，人走到头被它挡住半个身子（`ground.py` 的 `railend`），老街最西头是石墩顶一盆柏树（`stopper`）。走路的点位没动。店名和老街那盆已补拍通过，餐厅屋顶的石墩还没进游戏看过。
-
-### 2026-12-30 · Claude · 金融街楼板和线脚的收头，已导进游戏（收头还没进游戏看过，没提交）
-- 楼板、线脚到头的地方统一放一块端头石，全城 33 处，标红的四处都在里面；另外补了一处漏天、一处露出来的线脚。画法是 `tools/oscar_look/plane.py` 的 `butt`，位置登记在 `CAPS`。
-- 改了楼板以后跑 `tools/oscar_ends_check.py 全城图 出图文件夹`，把每条横线的头剪出来看有没有漏的。对比图在 [清单](../docs/连接处/1_金融街/清单.md)。
-- 「夜间存款」的店名位置已经登记进 `SIGNS` 并重出了数据。
-
-### 2026-12-30 · Claude · 金融街「夜间存款」补三语店名（没进游戏看过，没提交）
-- 牌子上的中文不改。`scripts/oscar_mall/mall.gd` 的 `NAMES` 加 `mall_deposit`：夜间存款 / Night Deposit / Dépôt de nuit，英法文等 Codex 看。
-- 位置由金融街的对话登记在 `tools/oscar_mall/mapdata.py` 的 `SIGNS`：`[2366, 2434, 1380, "deposit", 1289]`，数据已重出，走到窗前弹店名。
-- 无窗口载入 `mall.gd`、`fare.gd`、`oscar_station.gd`、`oscar_law.gd` 都通过（上次改名时没查成的也补上了）。没进游戏看过。
-
-### 2026-12-30 · Claude · 金融街接头和拼缝全部改完，已导进游戏（还没进游戏看过，没提交）
-- 接头看了 610 处，有毛病 163 处都改好了；全城石墙改成同一张石面；街上 45 套人的胳膊重画。清单、对比图、请实拍的 6 个位置在 [清单](../docs/连接处/1_金融街/清单.md)。
-- 前面几条「还没导进游戏」的打通布局、新石面也一起进来了：多一条路「穿堂东」，多一扇「夜间存款」的窗。旧的点位和坡度没动。
-- 旧版在 `art/oscar/mall/_旧版/2026-12-30_拼缝和接头前/`，要退回就把里面的文件拷回去。
-- 改墙、改楼板以后跑 `tools/oscar_face_check.py`，它查同一格石头在每张画布上颜色是不是一样。楼板悬空的端头登记在 `tools/oscar_look/plane.py` 的 `ENDS`，新画布的位置登记在 `ORG`。
-
-### 2026-12-30 · Claude · 金融街拼缝：全城石面改成一张（代码改了，图还没导进游戏）
-- `tools/oscar_look/plane.py` 的石面按整座城的坐标算，跨画布、分几块画都是同一格颜色；`tools/oscar_face_check.py` 查这件事。加新画布先在 `plane.ORG` 登记位置。
-- 12-30 晚已经导进游戏，见最上面那条。细节见 `../docs/奥斯卡商业城/打磨/记录.md` 最后一节。
-
-### 2026-12-30 · Claude · 金融街六处接头重做，剩下的空墙打通或开窗（代码改了，图还没导进游戏）
-- 接头按 `../docs/连接处/规矩.md` 重做，302、306、355 重开重改。空墙换成敞廊、橱窗、二层，新零件在 `tools/oscar_look/bays.py`。旧砖格留下的直角亮块（`ground.wall`、`ground.wash`）去掉了。
-- 走路的点和路没变，临时导出查过全对。12-30 晚已经导进游戏，见最上面那条。图和细节见 `../docs/奥斯卡商业城/打磨/记录.md` 最后一节。
-
-### 2026-12-30 · Claude · 奥斯卡地铁越开越快
-- 路程和速度改在 `tools/oscar_metro_fast.py`，写进 `ride.json` 的 `routes`。`outside.gd` 重写，`out.gdshader` 加拖影，新 `near.gdshader`（站台、隧道、洞口）、`smear.gdshaderinc`；`ride.gd`、`riders.gd`、`car.gdshaderinc` 跟着改了灯、晃动、声音。
-- 新图 `lane`、`deck`、`lut_lane_*`、`*_soft`、`tunnel_snap`，都是 `python -B tools/oscar_metro_art.py ride` 出的。原来的站台、楼、隧道图没动。`poles.png` 游戏里不再用，电杆画进 `lane` 了。
-- 不许频闪：车外灯一秒扫过三盏以前就换成稳定的光（`outside.gd` 的 `lamps()`），别改回去。
-- 验证：两个 shader 套壳当 C++ 编过，和离线版逐格比，轮廓几乎一样，颜色差在四舍五入；六个方向开车前和停稳都是 0 格不同。`gt_headless.sh` 无窗口跑过六个方向，脚本没报错。别的会话在游戏里坐过两趟，没报错。没听声音，没测手机。
-- 站台定稿后重出了 `stop_central.png`、`stop_visit.png`（只跑 `mall.platform` 和 `brick.platform`，城市和颜色表没动）。对位检查：`python -B tools/oscar_metro_trip_sheet.py 对位`。
-- 实拍后改了金楼和站牌字的软边：新 `scripts/oscar_metro/mark.gdshader`（算法同 `oscar_metro_fast.py` 的 `nearest()`）。站牌的字先写进一张 `SubViewport` 小图再糊。远楼 `MORE` 从 1.4 改 4.4。脚本无窗口跑过；这一版还没开窗口看过。逐帧拼图：`python -B tools/oscar_metro_trip_sheet.py 冲站`。
-- 实拍后改了行情板数字缺竖笔：刚起步先不糊（`ease_in()`），站台的细竖笔单独存成 `art/oscar/metro/stop_<站>_soft.png`、单独拖，路边的铁栅和电杆不糊只变细。站台图换了要重跑 `python -B tools/oscar_metro_art.py ride` 再导入。停稳对位 0 格，脚本无窗口跑过，画面没开窗口看过。
-- 整趟离线看：`python -B tools/oscar_metro_trip.py 片 central law 输出.mp4`；量频闪：`tools/oscar_metro_flicker.py`。
-
-### 2026-12-30 · Claude · 奥斯卡星折跃站的接头和拼缝（只改了画图脚本和定调图，没进游戏）
-- 看了 68 处，改好 31 处，清单在 `../docs/连接处/2_折跃站/清单.md`。旅客的胳膊和手、电梯的灯和吊挂、厅里的铜条和软管、大厅和电梯间之间那条墙缝。
-- 2、4 层的大厅和电梯间现在是同一面墙，在 `tools/oscar_terminal/walls.py` 的 `whole` 里一次画完再裁，灯也共用一份。以后改墙改这里，别分开画。
-
-### 2026-12-30 · Claude · 折跃站的墙重画（离线图）
-- 厅里的方块墙打回重画：照光分成几道大面，交界一道亮边，裂纹、水痕、返潮各几处，旧瓷砖只在门框边、墙角、墙裙上露几块。六层的厅里和栅门外、三张定调图用同一套。壁灯重画了接头，门里落在地上的光改成慢慢暗下去。轿厢、换场、旅客、走位没动。
-- 新脚本 `tools/oscar_terminal/walls.py`；`kit.py` 加了两种明暗更细的料子（抹灰、磨石），`floors.py`、`trip.py`、`shot1.py`、`shot2.py`、`shot3.py`、`preview.py` 跟着改。动图、逐帧、定调图都重出了，旧新对比在 `docs/奥斯卡折跃站/`，打磨记录加了第 21、22 遍。
-- 没进 Godot，没写脚本，没跑自测。
-
 ### 2026-12-30 · Claude · 砂岩星前景只透挡着主角的那一小块
 - 作者截图：主角变成罐子蹲在空地上，头顶的船壳圈整个变透明。两个原因：变身后还按站着的 78 像素高算，挨着了一根吊铃；碰到一角就整件淡。
 - 按作者定的三条改：按变成的东西的实际大小算；盖到身上才淡，靠近不算；只透开身上那一小块，其余是实的。警察的脸也照这样透。改了 `stream.gd`、`air.gdshader`、`look.gd`、`look_hero.gd`、`lianggou.gd`、`vines.gd`、`nook.gd`、`front_selftest.gd`。做法见 [前景](docs/大地图_边走边加载.md)。
@@ -346,6 +256,64 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 - 兜帽人：`../tools/city_art.py` 的 `person_frame` 换了腿，抬腿时大衣前襟跟着膝盖鼓，重出 `hood_*.png`；前景大黑影 `passer.png` 看不见腿，没重出。律师停下来换成站着的图 `art/oscar/law/lawyer_stand.png`，事务所见习律师第 9 格是站着。
 - 事务所窗外的路人原来每秒换 10 格、却只走十几像素，就是原地踏步；`street.gd` 改成按走过的距离换格。
 
+### 2026-12-30 · Claude · 奥斯卡地铁：开往折跃站时看得见塔了（没开 Godot，没提交）
+- 实拍打回：塔被窗间柱和扶手杆挡住。塔重画成小而远的一座（`tower.png`、`tower_halo.png`），塔头收进长椅后面那扇窗，站门口和坐最靠门的椅子都看得全；附近的楼矮一截，前面留出楼缝。
+- 数在 `tools/oscar_metro_terminal.py`；`scripts/oscar_metro/outside.gd` 加了「楼往下沉几行」，别的站没有这个数，画面不变。
+- 离线查过：站台对位六行都是 0；从折跃站开出的三趟和老三站六趟，1281 帧和改之前一样。
+- **没查**：Godot 里没跑，等实拍会话补拍。坐中间、最里的椅子，塔还是被挡，原因在 `docs/奥斯卡地铁_接线.md`。
+
+### 2026-12-30 · Claude · 奥斯卡地铁开通第四站「折跃站」（十二趟还没真跑，没提交）
+- `fare.gd` 加了折跃站，线路图上的「暂停服务」没了，四站两两十二条路都能选。票价照原来写好的 30 / 40 / 100。
+- 车窗外：换到墨绿的城，楼缝里先看见一座塔，塔顶一点青绿的光，再进隧道，进站。塔、颜色、对位检查在新的 `tools/oscar_metro_terminal.py`；窗外在 `outside.gd`、`near.gdshader`，路程在 `ride.json`。
+- 停稳那屏和站台第一屏离线逐像素比，差 0。老三站六个方向 430 帧和改之前比，一帧没变。
+- **没查**：作者在用电脑，Godot 一次都没跑。等他不在，跑 `tools/oscar_metro_rides.gd`（命令在 `docs/奥斯卡地铁_接线.md` 最后），看出错是不是 0。
+
+### 2026-12-30 · Claude · 奥斯卡星际折跃站：地铁站台、6 层回砂岩星、开发地图（还没真跑，没提交）
+- 站台：`scenes/oscar_terminal_platform.tscn`、`scripts/oscar_terminal/platform.gd`，图在 `art/oscar/terminal/platform/`，数在 `data/oscar_terminal_platform.json`，都由 `tools/oscar_terminal/stop.py` 出。墨绿拱廊，洞里看得见对面站台和隧道口；脚下 218、车门 592、宽 760，和金融街站台同一套数。左头是去大厅的门、站务室小窗、售票机；读卡器立在车门边。1 层门里那段占位换成了同一处站台（`1/room0.png`）。
+- `terminal.gd`：`PLATFORM` 填上，进出都是背过身走进门。折跃来的自动有回程票；6 层门前按 E，门里那位先散完，主角走上去散成光点，画面白掉，票用掉，写 `sand_from_oscar`，换到 `sand_town.tscn`。换不成就退回来，票还在。不扣钱，不碰存档。
+- 开发地图 `云/data/dev_warp.json`：折跃站改成能展开的区域，六层加站台两处，配了小图。`云/scripts/dev_warp.gd` 改一行，「我在哪」先问场景的 `dev_map_x()`。
+- 站台的售票机、读卡器换成墨绿壳子、铜边，屏和形状一格没动，在 `art/oscar/terminal/platform/`，`platform.gd` 照 `oscar_station.gd` 的写法换 `_tex`。
+- 台词接上以后理了提示的先后：电梯、站台、折跃门在前，说话在后；对话框指着说话的那位，6 层那两条腿指着腿，没票那句指着轿厢的按钮。接机牌写上莫里 / Maury。`--lift_check` 加了一段 `_check_talk()` 逐位逐句查，也没跑成。
+- 检查：`--terminal_trip_test`（`trip_check.gd`）换着场景真走一遍。写好了没跑成，作者在用电脑，`gt_headless.sh` 退出码 3。脚本也还没经 Godot 解析过。接头 8 倍、去色缩小是离线图看的。接线和要实拍的见 [docs/奥斯卡折跃站_接线.md](docs/奥斯卡折跃站_接线.md)。
+
+### 2026-12-30 · Claude · 砂岩星晒场的折跃机：能去奥斯卡星折跃站，也能回来（无窗口真跑过，没开窗口看，没提交）
+- 晒场最西头、长斜板梯子的左边加了一台旧机器（门洞在镇坐标 985,10），牌子 r9015，和折跃站接收机是一家。画在 `art/newlook/warp/`，由 `tools/warp/make.py` 出。傍晚壁灯亮，平时每 5 秒灯缝里过一道光。
+- `scripts/warp.gd`：走近按 E，走进去，光升起来盖住人，散成光点，白屏，存档，写 `oscar_terminal_entry = "warp"`，换到折跃站。场景读不进来或档没写成就退回原地。
+- 回来：那头写 `sand_from_oscar`，这边读完就删，人从机器里往右跌出来。不看是不是调试版。
+- 被追、偷东西、端着面、变着身、被拎着时不出提示，也按不动，和客栈睡觉同一套判断。包里的东西跟存档走。不扣钱。
+- `main.gd` 只加了一行建它，提示名单里加了「折跃机」。
+- 三种语言的提示在 `data/warp.json` 的「词」：`E 折跃去奥斯卡星` / `E Warp to Planet Oscar` / `E Se téléporter vers la planète Oscar`。英法是 Claude 拟的，**等 Codex 看**。
+- 检查：`HOME=/tmp/某个空文件夹 tools/gt_headless.sh 500 日志 --script res://planets/test/warp_trip.gd`，去、回、再去、再回，另查打不开时退回来。一定要换 HOME，不然会写到作者的档。12-30 用一份傍晚、有包有钱的档跑，全对；`--towntest=zha` 2914 项全过；两份 SCRIPT ERROR 都是 0，日志和图放在一起。没看过的：主角站在光里的样子、声音大小。
+- 图在 `docs/砂岩星折跃机/`：早午傍晚整屏、机器 4 倍、接头 8 倍、旧新对比、起动逐格。是离线拼的，不是游戏截图。
+
+### 2026-12-30 · Claude · 星际折跃站：翻出行李山、门外旅客、提示框（只跑过无窗口，没提交）
+- `body.gd` 加了 `leap / soar / land`：一秒几百格的跳，触手跟着身子走，落点先挑好。别的场景要让主角这样跳可以照抄。
+- `rider.gd` 裁剪、位置、在不在车里一变就重画。提示框统一放在 244 行。
+- `--lift_check` 加了这三样，通过。逐帧图用 `tools/oscar_terminal/leap.py` 拼。
+
+### 2026-12-30 · Claude · 星际折跃站进游戏：六层厅和一部电梯（跑过无窗口，画面没看过）
+- 新场景 `scenes/oscar_terminal.tscn`，直接打开从 1 层走起。脚本在 `scripts/oscar_terminal/`，图在 `art/oscar/terminal/`，都由 `tools/oscar_terminal/export.py` 从离线那套画法导出来，别手改。
+- 电梯：叫梯、折门、铜门横扫换镜头、↑↓ 或数字或点按钮选层、按住空格快进、途中最多停一次换人，同车随机零到三位。6 层要回程票，先是一个开关。
+- 台词留空，不出提示不出框。站台、回砂岩星、开发地图没接，见 [接线](docs/奥斯卡折跃站_接线.md)。
+- 验证：`-- --lift_check` 通过（30 对都到，另从接收机掉一次）。请实拍六条写在接线文档末尾。
+
+### 2026-12-30 · Claude · 金融街楼板和线脚的收头，已导进游戏（标红四处已补拍通过，没提交）
+- 楼板、线脚到头的地方统一放一块端头石，全城 33 处，标红的四处都在里面；另外补了一处漏天、一处露出来的线脚。画法是 `tools/oscar_look/plane.py` 的 `butt`，位置登记在 `CAPS`。
+- 改了楼板以后跑 `tools/oscar_ends_check.py 全城图 出图文件夹`，把每条横线的头剪出来看有没有漏的。对比图在 [清单](../docs/连接处/1_金融街/清单.md)。
+- 「夜间存款」的店名位置已经登记进 `SIGNS`。墙上的中文招牌就在跟前，所以中文不再弹一遍，英文和法文照弹，挂得比招牌高（`SIGNS` 第六个数，`mall.gd` 里认）。
+- 路走到头、画面上却还能往前的两处，各拦了一下：餐厅屋顶东头是一段石栏杆，收头的石墩画在主角前面那一层，人走到头被它挡住半个身子（`ground.py` 的 `railend`），老街最西头是石墩顶一盆柏树（`stopper`）。走路的点位没动。店名和老街那盆已补拍通过，餐厅屋顶的石墩还没进游戏看过。
+
+### 2026-12-30 · Claude · 金融街「夜间存款」补三语店名（没进游戏看过，没提交）
+- 牌子上的中文不改。`scripts/oscar_mall/mall.gd` 的 `NAMES` 加 `mall_deposit`：夜间存款 / Night Deposit / Dépôt de nuit，英法文等 Codex 看。
+- 位置由金融街的对话登记在 `tools/oscar_mall/mapdata.py` 的 `SIGNS`：`[2366, 2434, 1380, "deposit", 1289]`，数据已重出，走到窗前弹店名。
+- 无窗口载入 `mall.gd`、`fare.gd`、`oscar_station.gd`、`oscar_law.gd` 都通过（上次改名时没查成的也补上了）。没进游戏看过。
+
+### 2026-12-30 · Claude · 金融街接头和拼缝全部改完，已导进游戏（还没进游戏看过，没提交）
+- 接头看了 610 处，有毛病 163 处都改好了；全城石墙改成同一张石面；街上 45 套人的胳膊重画。清单、对比图、请实拍的 6 个位置在 [清单](../docs/连接处/1_金融街/清单.md)。
+- 前面几条「还没导进游戏」的打通布局、新石面也一起进来了：多一条路「穿堂东」，多一扇「夜间存款」的窗。旧的点位和坡度没动。
+- 旧版在 `art/oscar/mall/_旧版/2026-12-30_拼缝和接头前/`，要退回就把里面的文件拷回去。
+- 改墙、改楼板以后跑 `tools/oscar_face_check.py`，它查同一格石头在每张画布上颜色是不是一样。楼板悬空的端头登记在 `tools/oscar_look/plane.py` 的 `ENDS`，新画布的位置登记在 `ORG`。
+
 ### 2026-12-30 · Claude · 砂岩星的人物关节：警察、居民、主角的胳膊重画
 - 65 位里 55 位有毛病（胳膊像一根管子贴在身上、肘是圆头），都改了：肩从身子里长出来，肘有骨点，弯里有褶，手腕收细。帧数、大小、脚底、json 没变，脸和配色没动。
 - 图：`art/patrol/`、`art/hero/hero.png`、`ride.png`、`../art/characters/empire_*`。脚本：`../tools/beings/kit.py` 新增 `joint()`，`formal.py`、`tou.py`、`pai.py`、`pai3.py`、`../tools/empire_folk_art.py`，主角是 `_design/caught_sim.py`、`soot_sim.py`。
@@ -361,6 +329,20 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 - 踩上去会沉的板面图 `art/newlook/踩上去会动/集市/图.png` 是从底图切下来的，底图换了梯头，它也要换，`集市木梯.py` 里一起做了。
 - 棚架的柱子用 `../tools/sand_town/land/接头/棚柱.py` 拉直。这几个脚本跑完，要接着跑 `拼缝_集市暗渠凉沟.py`，不然会盖掉拼缝的改动。
 
+### 2026-12-30 · Claude · 奥斯卡地铁越开越快
+- 路程和速度改在 `tools/oscar_metro_fast.py`，写进 `ride.json` 的 `routes`。`outside.gd` 重写，`out.gdshader` 加拖影，新 `near.gdshader`（站台、隧道、洞口）、`smear.gdshaderinc`；`ride.gd`、`riders.gd`、`car.gdshaderinc` 跟着改了灯、晃动、声音。
+- 新图 `lane`、`deck`、`lut_lane_*`、`*_soft`、`tunnel_snap`，都是 `python -B tools/oscar_metro_art.py ride` 出的。原来的站台、楼、隧道图没动。`poles.png` 游戏里不再用，电杆画进 `lane` 了。
+- 不许频闪：车外灯一秒扫过三盏以前就换成稳定的光（`outside.gd` 的 `lamps()`），别改回去。
+- 验证：两个 shader 套壳当 C++ 编过，和离线版逐格比，轮廓几乎一样，颜色差在四舍五入；六个方向开车前和停稳都是 0 格不同。`gt_headless.sh` 无窗口跑过六个方向，脚本没报错。别的会话在游戏里坐过两趟，没报错。没听声音，没测手机。
+- 站台定稿后重出了 `stop_central.png`、`stop_visit.png`（只跑 `mall.platform` 和 `brick.platform`，城市和颜色表没动）。对位检查：`python -B tools/oscar_metro_trip_sheet.py 对位`。
+- 实拍后改了金楼和站牌字的软边：新 `scripts/oscar_metro/mark.gdshader`（算法同 `oscar_metro_fast.py` 的 `nearest()`）。站牌的字先写进一张 `SubViewport` 小图再糊。远楼 `MORE` 从 1.4 改 4.4。脚本无窗口跑过；这一版还没开窗口看过。逐帧拼图：`python -B tools/oscar_metro_trip_sheet.py 冲站`。
+- 实拍后改了行情板数字缺竖笔：刚起步先不糊（`ease_in()`），站台的细竖笔单独存成 `art/oscar/metro/stop_<站>_soft.png`、单独拖，路边的铁栅和电杆不糊只变细。站台图换了要重跑 `python -B tools/oscar_metro_art.py ride` 再导入。停稳对位 0 格，脚本无窗口跑过，画面没开窗口看过。
+- 整趟离线看：`python -B tools/oscar_metro_trip.py 片 central law 输出.mp4`；量频闪：`tools/oscar_metro_flicker.py`。
+
+### 2026-12-30 · Claude · 奥斯卡星折跃站的接头和拼缝（只改了画图脚本和定调图，没进游戏）
+- 看了 68 处，改好 31 处，清单在 `../docs/连接处/2_折跃站/清单.md`。旅客的胳膊和手、电梯的灯和吊挂、厅里的铜条和软管、大厅和电梯间之间那条墙缝。
+- 2、4 层的大厅和电梯间现在是同一面墙，在 `tools/oscar_terminal/walls.py` 的 `whole` 里一次画完再裁，灯也共用一份。以后改墙改这里，别分开画。
+
 ### 2026-12-30 · Claude · 奥斯卡星其余地方的接头和拼缝（主对话进游戏拍过）
 - 43 处改在 `oscar_station_art.py`、`oscar_central_tone.py`、`oscar_visit_*.py`、`oscar_law_gate.py`、`oscar_station_people.py`、`oscar_office_*.py`、`oscar_car/`、`oscar_court/`，图已重导出。清单在 `../docs/连接处/3_奥斯卡其余/清单.md`。
 - 探监区的底光换档线现在高低错开（`oscar_visit_brick.lightmap` 的 `drift`），别改回按行切。法院石梁盖住高窗的地方要把 `air` 还原成 1。
@@ -373,6 +355,19 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 - `jing_make.py` 重跑会自己叫 `torn_fix.py` 和 `sway_knit.py`；`拆陶瓦镇.py`、`拆桥.py` 重跑以后要手动跑 `tools/deck_ends.py` 和 `tools/bridge_gap.py`。
 - 能爬的木梯 70 架，两根长杆拉直，集市四架的左脚落地：`tools/ladder_true.py`。`拆集市`、`拆陶瓦镇`、`拆暗渠`、`拆屋里`、`拆桥`、`换短井` 重跑以后都要手动跑一次。爬的位置没变。只离线看过，还没导入。
 - 凉沟四座吊桥掉板的口子（故意的）改成断茬，各挂一截断板，`tools/bridge_gap.py` 画的。能走的范围和站高没变。只离线看过。
+
+### 2026-12-30 · Claude · 金融街拼缝：全城石面改成一张（代码改了，图还没导进游戏）
+- `tools/oscar_look/plane.py` 的石面按整座城的坐标算，跨画布、分几块画都是同一格颜色；`tools/oscar_face_check.py` 查这件事。加新画布先在 `plane.ORG` 登记位置。
+- 12-30 晚已经导进游戏，见最上面那条。细节见 `../docs/奥斯卡商业城/打磨/记录.md` 最后一节。
+
+### 2026-12-30 · Claude · 金融街六处接头重做，剩下的空墙打通或开窗（代码改了，图还没导进游戏）
+- 接头按 `../docs/连接处/规矩.md` 重做，302、306、355 重开重改。空墙换成敞廊、橱窗、二层，新零件在 `tools/oscar_look/bays.py`。旧砖格留下的直角亮块（`ground.wall`、`ground.wash`）去掉了。
+- 走路的点和路没变，临时导出查过全对。12-30 晚已经导进游戏，见最上面那条。图和细节见 `../docs/奥斯卡商业城/打磨/记录.md` 最后一节。
+
+### 2026-12-30 · Claude · 折跃站的墙重画（离线图）
+- 厅里的方块墙打回重画：照光分成几道大面，交界一道亮边，裂纹、水痕、返潮各几处，旧瓷砖只在门框边、墙角、墙裙上露几块。六层的厅里和栅门外、三张定调图用同一套。壁灯重画了接头，门里落在地上的光改成慢慢暗下去。轿厢、换场、旅客、走位没动。
+- 新脚本 `tools/oscar_terminal/walls.py`；`kit.py` 加了两种明暗更细的料子（抹灰、磨石），`floors.py`、`trip.py`、`shot1.py`、`shot2.py`、`shot3.py`、`preview.py` 跟着改。动图、逐帧、定调图都重出了，旧新对比在 `docs/奥斯卡折跃站/`，打磨记录加了第 21、22 遍。
+- 没进 Godot，没写脚本，没跑自测。
 
 ### 2026-12-30 · Codex · 龙窑和窑棚背面的影子
 - 上一轮只调整了角色自身的画层，太阳投影还和街上行人画在一起。现在 `air.gd` 把主角外观交给 `sun.gd`，走到后面时让本体和伪装的长影、脚影跟随角色画层，复用原材质。保留旧地图的窑背平台和后坡。

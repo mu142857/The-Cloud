@@ -1,0 +1,52 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+对  晒场有折跃机
+对  平常开局不在折跃机这儿 (430.0, 3850.144)
+机器在 (3045.0, 3455.0) 地面 3455.0
+对  底座在地面上
+对  站远了不出提示
+对  端着面不出提示
+对  端着面按 E 没反应，面还在
+这一带的看守、警察 1
+对  没人追的时候有提示
+对  有人在追不出提示
+对  忙着的时候不出提示
+对  被拎着不出提示
+对  打不开的那次也起动了
+WARNING: 折跃没成，人留在原地
+     at: push_warning (core/variant/variant_utility.cpp:1033)
+     GDScript backtrace (most recent call first):
+         [0] _undo (res://planets/scripts/warp.gd:159)
+         [1] _go (res://planets/scripts/warp.gd:137)
+         [2] _process (res://planets/scripts/warp.gd:99)
+对  打不开就退回来
+对  人留在原地，标记没写
+对  这份档是傍晚，包里有东西
+对  傍晚壁灯亮着
+对  第一趟：站到跟前有提示 ["E 折跃去奥斯卡星"]
+对  第一趟：按 E 开始走进去
+对  第一趟：到了折跃站 res://planets/scenes/oscar_terminal.tscn
+对  第一趟：那头读过标记了
+对  第一趟：存档里的包和钱就是走之前的
+对  第一趟回来：回到砂岩星
+对  第一趟回来：标记删了
+对  第一趟回来：人还在光里
+对  第一趟回来：走出来了
+对  第一趟回来：落在机器前 (19.58374, 0.0) ground
+对  第一趟回来：手还给玩家了
+对  第一趟回来：包和钱没变
+对  第一趟回来：时段照存档 evening
+对  第二趟：站到跟前有提示 ["E 折跃去奥斯卡星"]
+对  第二趟：按 E 开始走进去
+对  第二趟：到了折跃站 res://planets/scenes/oscar_terminal.tscn
+对  第二趟：那头读过标记了
+对  第二趟：存档里的包和钱就是走之前的
+对  第二趟回来：回到砂岩星
+对  第二趟回来：标记删了
+对  第二趟回来：人还在光里
+对  第二趟回来：走出来了
+对  第二趟回来：落在机器前 (19.58374, 0.0) ground
+对  第二趟回来：手还给玩家了
+对  第二趟回来：包和钱没变
+对  第二趟回来：时段照存档 evening
+WARP 完 错 0
