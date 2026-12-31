@@ -24,10 +24,14 @@ def keepers():
     box = [im.getbbox() for r in ims for im in r]; w = max(max(48 - b[0], b[2] - 48) for b in box) * 2; h = 99 - min(b[1] for b in box); n = len(ims[0]); o = Image.new("RGBA", (w * n, h * len(ims)))
     for j, r in enumerate(ims):
         for i, im in enumerate(r): o.paste(im.crop((48 - w // 2, 99 - h, 48 + w // 2, 99)), (i * w, j * h))
-    o.save(OUT / "店主.png"); tape(w, h); return {"cell": [w, h], "calm": CALM, "turn": len(TURN), "guard": CALM * 2 + len(TURN), "who": [{"id": q[0], "at": [q[2], q[3]], "top": 99 - min(im.getbbox()[1] for im in r)} for q, r in zip(CAST, ims)]}
+    o.save(OUT / "店主.png"); tape(w, h); return {"cell": [w, h], "calm": CALM, "turn": len(TURN), "hug": CALM * 2 + len(TURN), "who": [{"id": q[0], "at": [q[2], q[3]], "top": 99 - min(im.getbbox()[1] for im in r)} for q, r in zip(CAST, ims)]}
 def tape(w, h):
     """量头的软尺：绕过两只角，垂下来那头卷着。另一张：盖在人前面"""
     c = SC.K(80, 60); PE.tape(c, [(23, 28), (28, 22), (37, 18), (48, 18), (57, 22), (60, 29)]); PE.tape(c, [(23, 28), (22, 36), (24, 43), (22, 50)]); c.image().save(OUT / "软尺.png")
+def guards():
+    """商场保安和后门的失物台"""
+    from oscar_shops import guard
+    guard.desk().save(OUT / "失物台.png"); return guard.pack(OUT / "保安.png")
 def boards():
     """俱乐部门楣上的行情牌，翻一次换一张"""
     L = ((("金", "+3"), ("云", "-6"), ("纸", "-9")), (("金", "+4"), ("云", "-8"), ("纸", "+1")), (("金", "+2"), ("云", "+5"), ("纸", "-9")), (("金", "+9"), ("云", "-6"), ("纸", "-2")))
@@ -60,5 +64,8 @@ def one(k):
             L = FA.parts(KIND[k], p, m); o.paste(L[1], (720 + m * 360, j * 160)); m or [o.paste(L[a], (b * 360, j * 160)) for a, b in ((0, 0), (2, 1))]
     o.save(D / "半身像.png"); grab.sheet(k).save(D / "手.png"); bags.BAG[k]().out().save(D / "包.png"); SS.back(k).convert("RGB").save(D / "店里.png")
 def main():
-    OUT.mkdir(parents=True, exist_ok=True); cast = keepers(); boards(); goods(); counter(); p = P / "data/oscar_mall_shops.json"; book.write(); d = json.loads(p.read_text()); cast["shops"] = {k: {"stand": q["hero"][0], "top": q.get("top") or SC.TOPS[q["add"][q["who"]][0]]} for k, q in SC.SET.items()}; d["cast"] = cast; p.write_text(json.dumps(d, ensure_ascii=False, indent=1) + "\n"); print("ok", cast["cell"], [(q["id"], q["top"]) for q in cast["who"]])
-if __name__ == "__main__": "steal" in sys.argv or main(); steal()
+    OUT.mkdir(parents=True, exist_ok=True); cast = keepers(); boards(); goods(); counter(); cast["guard"] = guards(); p = P / "data/oscar_mall_shops.json"; book.write(); d = json.loads(p.read_text()); cast["shops"] = {k: {"stand": q["hero"][0], "top": q.get("top") or SC.TOPS[q["add"][q["who"]][0]]} for k, q in SC.SET.items()}; d["cast"] = cast; p.write_text(json.dumps(d, ensure_ascii=False, indent=1) + "\n"); print("ok", cast["cell"], [(q["id"], q["top"]) for q in cast["who"]])
+def only_guards():
+    """只重出保安：python3 -B oscar_shops/pack.py guard"""
+    p = P / "data/oscar_mall_shops.json"; g = guards(); book.write(); d = json.loads(p.read_text()); d["cast"]["guard"] = g; p.write_text(json.dumps(d, ensure_ascii=False, indent=1) + "\n"); print(g)
+if __name__ == "__main__": only_guards() if "guard" in sys.argv else ("steal" in sys.argv or main(), steal())

@@ -80,10 +80,11 @@ from oscar_shops.chat import CHAT
 for _k, _c in CHAT.items():      # 原来那道题排第一，后面是 chat.py 里的
     _q = SHOPS[_k]["steal"]; _q["chat"] = {**_c, "ask": [[_q["ask"]["q"], _q["ask"]["opts"]]] + _c["ask"]}
 WORDS = dict(buy=T("买", "Buy", "Acheter"), back=T("不买了", "No thanks", "Non merci"), give=T("卖", "Sell", "Vendre"), go=T("走开", "Leave", "Partir"), swap=T("换", "Next", "Autre"), money=T("钱", "Cash", "Argent"), brought=T("带来的", "Yours", "À vous"), tag=T("标价", "Tag", "Prix"), offer=T("他给", "Offer", "Offre"),
- gone=T("卖了 {n} 元", "Sold for {n}", "Vendu {n}"), metro=T("地铁", "Metro", "Métro"), sample=T("小样", "Sample", "Essai"), card=T("会员", "Card", "Carte"), from_=T("30 起", "30+", "30+"), left=T("还能用 {n} 次", "{n} uses left", "Encore {n} fois"), hot=T("偷来的", "Stolen", "Volé"))
+ gone=T("卖了 {n} 元", "Sold for {n}", "Vendu {n}"), metro=T("地铁", "Metro", "Métro"), sample=T("小样", "Sample", "Essai"), card=T("会员", "Card", "Carte"), from_=T("30 起", "30+", "30+"), left=T("还能用 {n} 次", "{n} uses left", "Encore {n} fois"), hot=T("偷来的", "Stolen", "Volé"), again=T("偷回来", "Steal back", "Reprendre"))
 # 保安是画里那几只犀牛；失物台在后门
 # patrol：古董店、帽子店那层原来没有保安，从俱乐部门口再调一只来回走
-RULES = dict(guards=[[640, 1750], [1692, 1380], [2440, 1630], [4120, 1590], [4548, 1450]], patrol=[[700, 1210, 1380]], see=150, lose=3.0, blend=26, wary=180, metro=[330, 1750], lost_desk=[4060, 1590])
+# beats：站岗的那五只各自最远追到哪儿，都是一整条平地，照 oscar_mall/layout.py；他们不上梯子和扶梯
+RULES = dict(guards=[[640, 1750], [1692, 1380], [2440, 1630], [4120, 1590], [4548, 1450]], beats=[[346, 756], [748, 3060], [1824, 2786], [2894, 4198], [4364, 4636]], patrol=[[748, 1200, 1380]], see=150, lose=3.0, blend=26, wary=180, metro=[330, 1750], lost_desk=[4060, 1590])
 def md():
     o = ["# 金融街 · 店铺台词", "", "第一版，等作者改。一家一节，每句中、英、法。直接改这里的句子就行，改完我抄回数据。没标「主角」的都是店主说的。", ""]
     row = lambda k, t: o.append(f"| {k} | {t[0]} | {t[1]} | {t[2]} |")

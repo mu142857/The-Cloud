@@ -9,15 +9,18 @@ const STASH := preload("res://planets/scripts/oscar_mall/shops/stash.gd")
 const BOX := preload("res://planets/scripts/oscar_mall/shops/talk_box.gd")
 const COUNTER := preload("res://planets/scripts/oscar_mall/shops/counter.gd")
 const KEEPERS := preload("res://planets/scripts/oscar_mall/shops/keepers.gd")
+const GUARDS := preload("res://planets/scripts/oscar_mall/shops/guards.gd")
 const STEAL := preload("res://planets/scripts/oscar_mall/shops/steal.gd")
 const FARE := preload("res://planets/scripts/oscar_metro/fare.gd")
 const JOBS := "res://planets/scripts/oscar_mall/jobs/%s.gd"
 const REACH := 32.0                          # 离店主多近能说话
 const BESIDE := 22.0                         # 说话时站开多远，不和店主叠在一起
+const DESK := "desk"                          # 后门的失物台：不是店，和店用同一个 E
 const READY := ["talk", "trade", "sell", "steal", "work", "leave"]      # 接好了的选项
 
 var mall: Node2D
 var keepers: Node2D
+var guards: Node2D                           # 商场保安、失物台、刚偷来抱在手里的那样
 var box: Control
 var open := false
 var stepping := false                        # 正在挪开半步
@@ -47,6 +50,9 @@ func build(m: Node2D) -> void:
 	keepers.build(m.area.chen_z)
 	box = BOX.new()
 	_on_top(box)
+	guards = GUARDS.new()
+	m.area.add_child(guards)
+	guards.build(m, self)
 	_voice.bus = "SFX"
 	add_child(_voice)
 
@@ -76,6 +82,10 @@ func near() -> String:
 	var p: Node2D = mall.player
 	if open or mall.busy or p.state != "ground" or p.locked or p.frozen or p.hands or p.carried or p.sim_on or p.stun > 0.0 or p.look.disguised():
 		return ""
+	if guards.hunting():                     # 后头有人追，没空说话
+		return ""
+	if guards.at_desk():
+		return DESK
 	var best := ""
 	var far := REACH
 	for k: String in BOOK.all().shops:
@@ -88,16 +98,21 @@ func near() -> String:
 
 
 func at_foot(k := "") -> Vector2:
-	var at: Array = BOOK.shop(k if k != "" else id).at
+	var at: Array = BOOK.all().rules.lost_desk if k == DESK else BOOK.shop(k if k != "" else id).at
 	return Vector2(at[0], at[1]) - mall.area.origin
 
 
 func hint() -> String:
+	if near() == DESK:
+		return BOOK.line(BOOK.all().guard.desk) if STASH.lost.is_empty() else "E  " + BOOK.word("again")
 	return "E  " + BOOK.line(BOOK.all().menu.hint)
 
 
 # ---------------------------------------------------------------- 开、关
 func begin(k: String) -> void:
+	if k == DESK:
+		guards.take()
+		return
 	id = k
 	open = true
 	keepers.held = k
@@ -155,6 +170,7 @@ func close() -> void:
 	keepers.held = ""
 	box.speak("")
 	box.hide()
+	guards.rest()                            # 店关上，保安愣一下再接着动
 	mall.player.consume_interaction()        # 收掉的这一下 E，不能又开一次、又进门
 
 
@@ -350,6 +366,7 @@ func _stolen(how: String, took: Array, felt: int) -> void:
 	STASH.alarm(id)
 	if took.any(func(t: String) -> bool: return BOOK.thing(t).has("cash")):
 		_sound("res://planets/art/oscar/metro/sfx/coin.wav")
+	guards.hold(took)
 	var say: Array = q.chat.caught if how == "caught" else q.guard if took.is_empty() else q.after if (q.things as Array)[-1] in took else q.chat.mutter
 	_speak("who", say, func() -> void: _to_menu([], "leave"))
 
@@ -377,6 +394,7 @@ func sync(o: Vector2, t: float, dt: float) -> void:
 	STASH.cool(dt)
 	keepers.held = id if open and (mode != "menu" or box.typing() and not _dreamy) else ""
 	keepers.sync(o, t, dt)
+	guards.sync(o, t, dt)
 	_dream()
 	if not open or stepping:
 		return

@@ -8,6 +8,8 @@ static var stolen := {}               # 同一样东西，买的和偷的分开�
 static var taken := {}                # 只有一件的东西，已经到过手
 static var card := 0                  # 会员卡还能用几次
 static var wary := {}                 # 刚丢过东西的店 → 还护着包几秒
+static var lost := {}                 # 被保安收走的，摆在后门失物台上
+static var _punched := 0              # 收走的会员卡还能用几次
 static var _gone := {}                # 那家包里已经被拿走的，他松下来才补上
 
 
@@ -62,6 +64,40 @@ static func drop(id: String) -> bool:
 	return false
 
 
+## 保安把偷来的全收走。买的、钱都不动。返回收了几样。
+static func seize() -> int:
+	var n := 0
+	for id: String in stolen:
+		n += int(stolen[id])
+		lost[id] = int(lost.get(id, 0)) + int(stolen[id])
+	if stolen.has("member") and not bought.has("member"):
+		_punched = card
+		card = 0
+	stolen.clear()
+	return n
+
+
+## 从失物台拿回来一样，还算偷来的。
+static func reclaim(id: String) -> void:
+	if not lost.has(id):
+		return
+	lost[id] = int(lost[id]) - 1
+	if int(lost[id]) <= 0:
+		lost.erase(id)
+	stolen[id] = int(stolen.get(id, 0)) + 1
+	if id == "member" and card <= 0:
+		card = _punched
+
+
+## 一堆东西里标价最高的那样，空的就是 ""
+static func dearest(from: Array) -> String:
+	var best := ""
+	for id: String in from:
+		if not BOOK.thing(id).has("cash") and (best == "" or int(BOOK.thing(id).get("tag", 0)) > int(BOOK.thing(best).get("tag", 0))):
+			best = id
+	return best
+
+
 static func count(id: String) -> int:
 	return int(bought.get(id, 0)) + int(stolen.get(id, 0))
 
@@ -114,6 +150,7 @@ static func rows(look: Callable) -> Array:
 static func clear() -> void:
 	bought.clear()
 	stolen.clear()
+	lost.clear()
 	taken.clear()
 	wary.clear()
 	_gone.clear()

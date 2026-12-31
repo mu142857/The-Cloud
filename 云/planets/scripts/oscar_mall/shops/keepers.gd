@@ -76,7 +76,7 @@ func _draw() -> void:
 		var breath := int(fposmod(clock * BREATH * (1.0 + fposmod(at.x * 0.13, 0.4)) + at.x * 0.37, 1.0) * calm)
 		var n := breath if u <= 0.0 else calm + int(cast.turn) + breath if u >= 1.0 else calm + int(u >= 0.5)
 		if guards(one.id):
-			n = int(cast.guard) + breath
+			n = int(cast.hug) + breath
 		draw_texture_rect_region(_sheet, Rect2(Vector2(at.x - size.x / 2.0, at.y + 1.0 - size.y), size), Rect2(Vector2(n, i) * size, size))
 		if one.id == "hats_客" and not guards("hats"):      # 护着包的时候他把软尺收起来了
 			draw_texture(_tape, TAPE)
