@@ -13,6 +13,11 @@ const READER := preload("res://planets/scripts/oscar_metro/reader.gd")
 ## 街上的行人，每 960 格后排、中排各多少个。想疏一点密一点就改这两个数。
 const BACK_ROW := 16
 const MID_ROW := 12
+## 往西多出来的 960：公正雕像、星球最高法院（oscar_court/front.gd）。走上台阶以后 up 是真的，tread 是站在第几级。
+const COURT := preload("res://planets/scripts/oscar_court/front.gd")
+const WALKERS := preload("res://planets/scripts/oscar_court/walkers.gd")
+const HALL := "res://planets/scenes/oscar_court.tscn"
+const CLIMB := 0.32                  # 法院台阶一级多久
 const LAW := "res://planets/art/oscar/law/"
 const OFFICE := "res://planets/scenes/oscar_office.tscn"
 const NOTICE := 508.0          # 事务所窗台底下贴的招聘启事，点了才看
@@ -38,6 +43,7 @@ const READERS := [36.0,1426.0]
 ## 地铁口的台阶：两级，再上平台，每个数是那一级第一格实地。平台往街的尽头那边接着一道往下的楼梯。
 const TREADS := [219.0,209.0,195.0]
 const STEP_TIME := 0.46
+const STREET := Vector2(-922,1402)   # 街上左右能走到哪
 const FOOT := 10.0                   # 起步在中线往街心多少格：门洞那一边没有挡脚的矮墙，上三级一共再挪 4 格
 const STAIR := 14.0                  # 楼梯从中线往外多少格开始，每 8 格降 6 格
 const PIT := 32.0                    # 走到这里人已经淡掉了
@@ -94,6 +100,15 @@ var printer: Texture2D
 var office_open := false
 var notice := Label.new()
 var notice_t := 0.0
+var notice_x := NOTICE               # 小框挂在哪样东西旁边
+var notice_off := 0.0
+var court := COURT.new()
+var up := false                      # 站在法院的台阶上
+var climbing := false
+var holding := false                 # 从西口出来：镜头先停在原来的地方，人走开了再跟
+var hold_x := NAN                    # 出来以后站在哪
+var held := 0.0
+var lift_v := 0.0
 
 func _enter_tree() -> void:
 	# 行人在自己的 _ready 里就排好了，得赶在那之前写。
@@ -106,12 +121,14 @@ func _ready() -> void:
 		if arg.begins_with("--lang="): I18n.lang = I18n.match_locale(arg.trim_prefix("--lang="))
 	var menu := preload("res://planets/scripts/planet_pause.gd").new()
 	menu.escape_reserved = func(): return casebook.visible or buying or boarding
-	menu.language_changed.connect(func(_code): wall.queue_redraw())
+	menu.language_changed.connect(func(_code):
+		wall.queue_redraw()
+		court.write())
 	add_child(menu)
 	# 雨城场景自带的晨撤掉，章鱼站在同一层：路灯的光柱前面，湿地倒影后面。
 	$Chen.hide()
 	$Chen.queue_free()
-	hero.bounds = Vector2(38,1402)
+	hero.bounds = STREET
 	hero.solid_fn = func(p: Vector2) -> bool: return p.y >= _floor(p.x)
 	var warp := OS.is_debug_build() and get_tree().has_meta("dev_warp_x")
 	var spawn_x := EAST
@@ -122,8 +139,8 @@ func _ready() -> void:
 	hero.facing = -1
 	add_child(hero)
 	move_child(hero,$Shafts.get_index()+1)
-	hero.set_light(Hero.light_for("city"))
-	cam.position = Vector2(clampf(spawn_x, 240, 1200),175)
+	hero.set_light(_lamps())
+	cam.position = Vector2(clampf(spawn_x, -720 if spawn_x < 0.0 else 240, 1200),175.0-_rise(spawn_x,GROUND-1.0))
 	office_open = ResourceLoader.exists(OFFICE)
 	for one: String in ["gate_west_in","gate_east_in","office_in","office_door","gate_west","gate_east","office_front"]: pieces[one] = _art(LAW+one+".png")
 	printer = _art(LAW+"dispenser_wall.png")
@@ -150,18 +167,28 @@ func _ready() -> void:
 		reader.position = Vector2(READERS[i],186)
 		reader.modulate = DIM
 		readers.append(reader)
-	var row: Array = [rooms,leaf,wall]
+	court.build()
+	var lines: Array = []                                             # 三排行人，街上的和门洞里的
+	for one: Array in [[$Main/CrowdBack,8],[$Main/CrowdMid,6],[$MainNear/Crowd,0]]:
+		for inside: bool in [true,false]:
+			var line := WALKERS.new()
+			line.setup(one[0],one[1],inside,cam,TREADS)
+			lines.append(line)
+	var row: Array = [rooms,leaf,court.door,lines[0],lines[2],lines[4],wall,court.way,court.base,court.behind,court.ahead]
 	row.append_array(readers)
 	row.append(desk)
 	row.append_array(kiosks)
+	row.append(lines[1])
+	row.append(lines[3])
 	row.append(crowds)
+	row.append(lines[5])                                              # 最近那排从律师后面过，读档案时不会挡住皮包
 	row.append(counsel)
 	for node: Node in row:
 		add_child(node)
 		move_child(node,$Shafts.get_index())
 	for kiosk in kiosks: kiosk._tex = _art(LAW+"kiosk_wall.png")      # 嵌墙的那台，格子和 kiosk_law 一样
 	for one: String in ["CrowdBack","CrowdMid","Rain","LampRain"]: $Main.get_node(one).reparent(crowds,false)
-	move_child($MainNear,counsel.get_index())                         # 最近那排从律师后面过，读档案时不会挡住皮包
+	_only_once()
 	counsel.position = Vector2(lawyer_x,227)
 	feet.draw.connect(_shade)
 	counsel.add_child(feet)
@@ -223,7 +250,11 @@ func _ready() -> void:
 		get_tree().remove_meta(&"oscar_by_train")
 		fade.modulate.a = 1.0
 		create_tween().tween_property(fade,"modulate:a",0.0,0.32)
-	if get_tree().has_meta(&"oscar_from_office"):
+	if warp and absf(spawn_x-COURT.C) < 60.0: _on_deck()
+	if get_tree().has_meta(&"oscar_from_court"):
+		get_tree().remove_meta(&"oscar_from_court")
+		_back_at_court()
+	elif get_tree().has_meta(&"oscar_from_office"):
 		get_tree().remove_meta(&"oscar_from_office")
 		_back_on_street()
 	elif not warp: _arrive()
@@ -236,6 +267,38 @@ func _ready() -> void:
 	rain.volume_db = -20
 	add_child(rain)
 	rain.play()
+
+## 灯：路灯隔 240 一盏，雕像那里换成它自己的泛光灯（照得宽），台阶上是柱脚的地灯，从下往上照。走进走出慢慢变，hero.gd 管。
+func _lamps() -> Dictionary:
+	var light := Hero.light_for("city").duplicate()
+	light.repeat = 0
+	light.lamps = []
+	for i in range(-4,6):
+		if i != -1: light.lamps.append([130+240*i,160,76])
+	for x: float in [-149.0,-104.0,-59.0]: light.lamps.append([x,160,76])
+	for x: float in COURT.FEET_LAMPS: light.lamps.append([x,178,62])
+	light.lamps.append([COURT.C-7.0,112,56,"#d6dcb4"])
+	return light
+
+## 作者的灯光每 960 格重复一次。西头那一屏多出来的那盏（正好在雕像身上）和售货机的光不要：不重复的单放一层。
+func _only_once() -> void:
+	for one: Array in [[$Shafts,["Cone3"]],[$Glow,["G6","G7","G8","G9"]]]:
+		var alone := Node2D.new()
+		add_child(alone)
+		move_child(alone,one[0].get_index())
+		for name_: String in one[1]: one[0].get_node(name_).reparent(alone,false)
+	for name_: String in ["Rain","LampRain"]: (crowds.get_node(name_).material as ShaderMaterial).shader = preload("res://planets/scripts/oscar_court/rain.gdshader")
+	# 上台阶时镜头抬过了远处那几层的上沿，把最上面一行接着往上铺
+	for name_: String in ["Ridge","Far","MidFar","Mid"]:
+		var top := Sprite2D.new()
+		top.texture = (get_node(name_+"/Sprite") as Sprite2D).texture
+		top.centered = false
+		top.region_enabled = true
+		top.region_rect = Rect2(0,0,960,1)
+		top.position.y = -20
+		top.scale.y = 20
+		get_node(name_).add_child(top)
+		get_node(name_).move_child(top,1)
 
 func _exit_tree() -> void:
 	fx.stop()
@@ -300,18 +363,33 @@ func _shade() -> void:
 func _process(dt: float) -> void:
 	# 镜头只在这三屏里跟人。碰到街口不许从另一边绕回来。
 	var x := hero.position.x
-	var target := clampf(x+hero.facing*36.0,240,1200)
+	var target := clampf(x+hero.facing*36.0,-720,1200)
+	if holding and not boarding:
+		if is_nan(hold_x): hold_x = x
+		elif absf(x-hold_x) > 8.0: holding = false
+	held = move_toward(held,1.0 if holding else 0.0,0.9*dt)
+	if held > 0.0: target = lerpf(target,clampf(target,240,1200),smoothstep(0.0,1.0,held))
 	cam.position.x = lerpf(cam.position.x,target,1-exp(-4.0*dt))
+	_lift(dt)
+	court.tick(dt)
 	_hold_notice(dt)
 	var wet: ShaderMaterial = $Wet/Rect.material
 	wet.set_shader_parameter("cam_left",cam.position.x-240)
 	wet.set_shader_parameter("chen_x",x-cam.position.x+240)
+	# 镜头抬起来，湿地的镜轴跟着往下走
+	var edge := GROUND-1.0-cam.position.y+135.0
+	wet.set_shader_parameter("ground",edge)
+	$Wet/Rect.offset_top = edge+5.0
+	for one: String in ["Rain","LampRain"]: (crowds.get_node(one).material as ShaderMaterial).set_shader_parameter("cam_left",cam.position.x-240)
 	for kiosk in kiosks: kiosk.look(x)
 	hero.dir = 0 if is_nan(walk_to) else signi(int(walk_to-x))
 	if hero.puppet: _tidy(dt)
 	if not is_nan(walk_to): return
-	if boarding or buying or DevWarp.visible or casebook.visible or pocket.shown:
+	if boarding or buying or climbing or DevWarp.visible or casebook.visible or pocket.shown:
 		hero.vel = 0.0
+		return
+	if _way_up() != 0:
+		_climb(_way_up())
 		return
 	var left := Input.is_action_pressed("ui_left") or Input.is_key_pressed(KEY_A)
 	var right := Input.is_action_pressed("ui_right") or Input.is_key_pressed(KEY_D)
@@ -358,18 +436,29 @@ func _near_notice() -> bool:
 
 # 招聘启事：看一会儿自己收，走开也收。
 func _read_notice() -> void:
-	notice.text = I18n.row_text(["Qualified lawyers wanted.\nNo degree required.\nNo experience required.\nReading an advantage.","诚聘专业律师\n无学历要求\n无经验要求\n识字优先","Recherche avocats qualifiés.\nSans diplôme.\nSans expérience.\nSavoir lire est un plus."])
+	notice_x = NOTICE
+	notice_off = 0.0
+	_read(I18n.row_text(["Qualified lawyers wanted.\nNo degree required.\nNo experience required.\nReading an advantage.","诚聘专业律师\n无学历要求\n无经验要求\n识字优先","Recherche avocats qualifiés.\nSans diplôme.\nSans expérience.\nSavoir lire est un plus."]))
+
+func _read(words: String) -> void:
+	notice.text = words
 	var wide := 0.0
 	for line: String in notice.text.split("\n"):
 		wide = maxf(wide,UITheme.font().get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)
-	notice.size = Vector2(ceilf(wide)+26,88)
+	notice.size = Vector2(ceilf(wide)+26,20+17*notice.text.count("\n")+17)
 	notice_t = 5.0
+	_hold_notice(0.0)
+
+func _read_statue() -> void:
+	notice_x = COURT.STATUE
+	_read(I18n.row_text(["Statue of Justice.\nGift of Oscar.\nScales calibrated by Oscar.","公正女神像。\n奥斯卡捐赠。\n秤由奥斯卡校准。","Statue de la Justice.\nDon d’Oscar.\nBalance étalonnée par Oscar."]))
+	notice_off = 52.0+notice.size.x*0.5                               # 摆在像的旁边，不挡着它
 	_hold_notice(0.0)
 
 func _hold_notice(dt: float) -> void:
 	notice_t = maxf(0,notice_t-dt)
-	notice.visible = notice_t > 0.0 and absf(hero.position.x-NOTICE) <= 60 and not casebook.visible and not DevWarp.visible
-	notice.position = Vector2(roundf(clampf(NOTICE-cam.position.x+240-notice.size.x*0.5,8,472-notice.size.x)),30)
+	notice.visible = notice_t > 0.0 and absf(hero.position.x-notice_x) <= 60 and not casebook.visible and not DevWarp.visible
+	notice.position = Vector2(roundf(clampf(notice_x+notice_off-cam.position.x+240-notice.size.x*0.5,8,472-notice.size.x)),30)
 
 func _near_office() -> bool:
 	return absf(hero.position.x-DOOR) <= 32
@@ -386,7 +475,9 @@ func _prompt() -> void:
 	focus = ""
 	# 几样挨在一起时认最近的。
 	var best := INF
-	for spot: Array in [["file",_near_case(),lawyer_x],["ticket",_near_printer(),PRINT],["kiosk",_near_kiosk(),KIOSKS[_side()]],["gate",_near_gate(),_gate()],["office",_near_office(),DOOR],["notice",_near_notice(),NOTICE]]:
+	for spot: Array in [["file",_near_case(),lawyer_x],["ticket",_near_printer(),PRINT],["kiosk",_near_kiosk(),KIOSKS[_side()]],["gate",_near_gate(),_gate()],["office",_near_office(),DOOR],["notice",_near_notice(),NOTICE],
+			["statue",not up and absf(x-COURT.STATUE) <= 44,COURT.STATUE],["side",not up and absf(x-COURT.SIDE) <= 26,COURT.SIDE],
+			["steps",not up and _at_steps(),COURT.C],["court",_at_door(),COURT.C],["down",up and tread == 7 and not _at_door(),COURT.C]]:
 		if spot[1] and absf(x-spot[2]) < best:
 			best = absf(x-spot[2])
 			focus = spot[0]
@@ -402,11 +493,16 @@ func _prompt() -> void:
 		"office": words = I18n.row_text(["Trainee law office","见习律师事务所","Cabinet des stagiaires"] if office_open else ["Office closed","事务所没开门","Cabinet fermé"])
 		"notice": words = I18n.row_text(["Job notice","招聘启事","Offre d'emploi"])
 		"ticket": words = I18n.row_text(["Arrival receipt","到站收据","Reçu d'arrivée"])
+		"statue": words = I18n.row_text(["Statue of Justice","公正女神像","Statue de la Justice"])
+		"side": words = I18n.row_text(["Side door  Locked","侧门  锁着","Porte latérale  Fermée"])
+		"court": words = I18n.row_text(COURT.NAME)
+		"steps": words = I18n.row_text(["Up the steps","上台阶","Monter"])
+		"down": words = I18n.row_text(["Down the steps","下台阶","Descendre"])
 		"file": words = I18n.row_text(["Copy R-07","存根 R-07","Souche R-07"] if casebook.locked else ["Case file","查看案卷","Voir le dossier"])
-	label.text = "E  " + words
+	label.text = {"steps":"↑  ","down":"↓  "}.get(focus,"E  ") + words
 	# 挂在那样东西正下方，不跟着主角。
-	var at: float = {"file":lawyer_x,"ticket":PRINT,"kiosk":KIOSKS[_side()],"gate":_gate(),"office":DOOR,"notice":NOTICE}[focus]
-	label.under(at-cam.position.x+240.0,GROUND-cam.position.y+135.0)
+	var at: float = {"file":lawyer_x,"ticket":PRINT,"kiosk":KIOSKS[_side()],"gate":_gate(),"office":DOOR,"notice":NOTICE,"statue":COURT.STATUE,"side":COURT.SIDE,"steps":COURT.C,"court":COURT.C,"down":COURT.C}[focus]
+	label.under(at-cam.position.x+240.0,(COURT.DECK+6.0 if up else GROUND)-cam.position.y+135.0)
 
 func _sound(clip: AudioStream) -> void:
 	fx.stream = clip
@@ -430,14 +526,14 @@ func _notification(what: int) -> void:
 		casebook.grip = INF
 
 func _unhandled_input(event: InputEvent) -> void:
-	if boarding or buying or DevWarp.visible: return
+	if boarding or buying or climbing or DevWarp.visible: return
 	if casebook.visible:
 		casebook.handle(event)
 		get_viewport().set_input_as_handled()
 		return
 	var spot := focus
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var at: Vector2 = event.position + Vector2(cam.position.x-240,40)
+		var at: Vector2 = event.position + cam.position - Vector2(240,135)
 		if not label.visible or not label.get_rect().has_point(event.position):
 			spot = ""
 			if _near_case() and Rect2(lawyer_x-38,123,69,107).has_point(at): spot = "file"
@@ -446,12 +542,24 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif _near_gate() and Rect2(_gate()-46,78,92,150).has_point(at): spot = "gate"
 			elif _near_office() and Rect2(DOOR-25,82,50,146).has_point(at): spot = "office"
 			elif _near_notice() and Rect2(NOTICE-18.0,162,36,44).has_point(at): spot = "notice"
+			elif focus == "statue" and Rect2(-180,24,130,194).has_point(at): spot = "statue"
+			elif focus == "side" and Rect2(COURT.SIDE-25,120,50,98).has_point(at): spot = "side"
+			elif focus == "steps" and Rect2(COURT.C-165,COURT.DECK,330,48).has_point(at): spot = "steps"
+			elif focus == "court" and Rect2(COURT.C-26,62,52,108).has_point(at): spot = "court"
+			elif focus == "down" and Rect2(COURT.C-165,COURT.DECK,330,48).has_point(at): spot = "down"
 	elif not (event is InputEventKey and event.pressed and not event.echo and event.keycode in ACT): return
 	if spot == "": return
 	get_viewport().set_input_as_handled()
 	if spot == "notice":
 		_sound(OPEN)
 		_read_notice()
+		return
+	if spot == "statue":
+		_sound(OPEN)
+		_read_statue()
+		return
+	if spot == "side":
+		_sound(LATCH)
 		return
 	hero.dir = 0
 	hero.vel = 0.0
@@ -460,6 +568,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		"gate": _board()
 		"kiosk": _buy()
 		"office": _enter_office()
+		"court": _enter_court()
+		"steps": _climb(1,true)
+		"down": _climb(-1,true)
 		_:
 			_sound(OPEN)
 			casebook.unfold(spot=="ticket")
@@ -473,6 +584,7 @@ func _buy() -> void:
 # x 那里脚下的地有多高。台阶正对着镜头，每一级横着一样高，一起换；平台外头那道楼梯是侧着的，跟着 x 往下。
 func _floor(x: float) -> float:
 	if tread < 0: return GROUND
+	if up: return float(steps[tread])
 	var out := (x-spot_x)*_far()-STAIR
 	return float(steps[tread])+(6.0*mini(int(out/8.0),3) if tread == 2 and out > 0.0 else 0.0)
 
@@ -506,19 +618,21 @@ func _lead(x: float, seconds: float, face: int) -> void:
 	await tween.finished
 
 func _deck(x: float) -> float:
+	if steps.size() != TREADS.size(): return float(steps[tread])-1.0
 	return float(steps[tread])-1.0+0.75*maxf(0.0,(x-spot_x)*_far()-STAIR-2.0)
 
 # 上或者下一级，六条触手分两拨换过去。往上是身子先提起来，脚再落到那一级；往下是脚先够到，身子再沉。
-func _step(to: int, x: float) -> void:
-	var up := to > tread
+func _step(to: int, x: float, time := STEP_TIME) -> void:
+	var rise := to > tread
+	var quick := time/STEP_TIME
 	var y := (GROUND if to < 0 else float(steps[to]))-1.0
 	var tween := create_tween().set_parallel()
-	tween.tween_property(self,"led:x",x,STEP_TIME)
-	tween.tween_property(self,"led:y",y-6.0 if up else y,0.3).set_delay(0.0 if up else 0.12).set_trans(Tween.TRANS_SINE)
-	if up: await get_tree().create_timer(0.12).timeout
+	tween.tween_property(self,"led:x",x,time)
+	tween.tween_property(self,"led:y",y-(2.0 if up else 6.0) if rise else y,0.3*quick).set_delay(0.0 if rise else 0.12*quick).set_trans(Tween.TRANS_SINE)
+	if rise: await get_tree().create_timer(0.12*quick).timeout
 	tread = to
 	_reach(0)
-	await get_tree().create_timer(0.13).timeout
+	await get_tree().create_timer(0.13*quick).timeout
 	_reach(1)
 	await tween.finished
 
@@ -570,7 +684,7 @@ func _settle() -> void:
 
 # 从街上被领进门：先原地把触手收拢，再排到墙后面。
 func _hold() -> void:
-	led = Vector2(hero.position.x,GROUND-1.0)
+	led = Vector2(hero.position.x,_floor(hero.position.x)-1.0)
 	led_face = hero.facing
 	hero.puppet = true                    # 先标上，触手从现在扒着的地方接着走，不重新摆
 	hero.lead = func() -> Array: return [led,led_face,false,0.0,NAN]
@@ -627,6 +741,7 @@ func _come_out() -> void:
 
 func _arrive() -> void:
 	boarding = true
+	_stay()
 	label.hide()
 	await _come_out()
 	boarding = false
@@ -719,3 +834,159 @@ func _board() -> void:
 	FARE.ticket = ticket                                          # 没走成，票还在手里，人从里面走出来
 	create_tween().tween_property(fade,"modulate:a",0.0,0.32)
 	_arrive()
+
+# ---------------------------------------------------------------- 往西：雕像、台阶、法院的门
+
+# 从西口出来时镜头停在原来的地方，等人自己走开了再往西跟。
+func _stay() -> void:
+	if _side() == 0:
+		holding = true
+		hold_x = NAN
+		if hero.modulate.a <= 0.0 or fade.modulate.a >= 1.0: held = 1.0
+
+# 镜头抬多高，只看人在哪：走近雕像抬 26，走开放下；上台阶再抬，到门前一共 52。中间过一道弹簧，两段接成一条，起头和收尾都是慢的。
+func _rise(x: float, feet: float) -> float:
+	var near := smoothstep(20.0,-84.0,x)*(1.0-smoothstep(-124.0,-230.0,x))
+	return 26.0*near+52.0*smoothstep(0.0,1.0,(GROUND-1.0-feet)/(GROUND-COURT.DECK)) if x < 60.0 else 0.0
+
+func _lift(dt: float) -> void:
+	var sole := GROUND-1.0
+	if up or climbing: sole = led.y if hero.puppet else float(steps[tread])-1.0
+	var to := 175.0-_rise(hero.position.x,sole)
+	dt = minf(dt,0.05)
+	lift_v += ((to-cam.position.y)*81.0-lift_v*18.0)*dt
+	cam.position.y += lift_v*dt
+	if absf(to-cam.position.y) < 0.05 and absf(lift_v) < 0.5:
+		cam.position.y = to
+		lift_v = 0.0
+
+func _at_steps() -> bool:
+	return hero.position.x >= COURT.STAIR.x and hero.position.x <= COURT.STAIR.y
+
+func _at_door() -> bool:
+	return up and tread == 7 and absf(hero.position.x-COURT.C) <= 30.0
+
+# 按着上下：1 往上，-1 往下，0 没有台阶可走。
+func _way_up() -> int:
+	if Input.is_action_pressed("ui_up") or Input.is_key_pressed(KEY_W): return 1 if (up and tread < 7) or (not up and _at_steps()) else 0
+	if Input.is_action_pressed("ui_down") or Input.is_key_pressed(KEY_S): return -1 if up else 0
+	return 0
+
+# 一级一级走，按着就接着走，松手就停在那一级上，左右照样能走。all：一口气走到头。脚踩的高度就是那一级的踏口。
+func _climb(way: int, all := false) -> void:
+	climbing = true
+	label.hide()
+	hero.dir = 0
+	hero.vel = 0.0
+	if not up:
+		tread = -1
+		steps = court.treads
+		move_child(hero,court.ahead.get_index()-(1 if hero.get_index() < court.ahead.get_index() else 0))
+	led = Vector2(hero.position.x,_floor(hero.position.x)-1.0)
+	up = true
+	led_face = hero.facing
+	hero.puppet = true
+	hero.lead = func() -> Array: return [led,led_face,false,0.0,NAN]
+	while true:
+		var to := tread+way
+		var side := int(Input.is_action_pressed("ui_right") or Input.is_key_pressed(KEY_D))-int(Input.is_action_pressed("ui_left") or Input.is_key_pressed(KEY_A))
+		var x := led.x+side*14.0
+		if all: x = move_toward(led.x,COURT.C,18.0) if way > 0 else led.x
+		if absf(x-led.x) > 1.0: _turn(signi(int(signf(x-led.x))))
+		if way > 0: court.sort(float(steps[to]))
+		await _step(to,clampf(x,COURT.STAIR.x,COURT.STAIR.y),CLIMB)
+		court.sort(float(steps[to]) if to >= 0 else INF)
+		if to < 0 or to == 7: break
+		if not all and _way_up() != way: break
+	if all and way > 0 and absf(led.x-COURT.C) > 2.0: await _lead(COURT.C,absf(led.x-COURT.C)/70.0,signi(int(COURT.C-led.x)))
+	_let_go()
+	climbing = false
+	_prompt()
+
+# 松开主角，让他自己站着走。
+func _let_go() -> void:
+	up = tread >= 0
+	hero.bounds = COURT.STAIR if up else STREET
+	if up:
+		move_child(hero,court.ahead.get_index()-(1 if hero.get_index() < court.ahead.get_index() else 0))
+		court.sort(float(steps[tread]))
+	else: move_child(hero,$Shafts.get_index()+(0 if hero.get_index() < $Shafts.get_index() else 1))
+	hero.lead = Callable()
+	hero.puppet = false
+	hero.dir = 0
+	hero.vel = 0.0
+
+# 直接站到门前平台上。
+func _on_deck() -> void:
+	steps = court.treads
+	tread = 7
+	led = Vector2(COURT.C,COURT.DECK-1.0)
+	hero.position = led
+	_let_go()
+	hero.place(led)
+	cam.position = Vector2(COURT.C,175.0-_rise(led.x,led.y))
+	heading_out = true
+	tick = 1.0
+
+# 两扇门往里开，台阶上的光跟着铺宽。闸杆先落下去。
+func _gate_open(open: bool) -> void:
+	if open:
+		_sound(STAMP)
+		court.arms.frame = 1
+		await get_tree().create_timer(0.16).timeout
+	_sound(LATCH)
+	create_tween().tween_property(court.spill,"modulate:a",1.0 if open else 0.0,0.32)
+	for f: int in ([1,2,3,4] if open else [3,2,1,0]):
+		await get_tree().create_timer(0.08).timeout
+		court.door.frame = f
+	if not open: court.arms.frame = 0
+
+func _enter_court() -> void:
+	boarding = true
+	if not ResourceLoader.exists(HALL):
+		_sound(LATCH)
+		boarding = false
+		_prompt()
+		return
+	await _walk(COURT.C)
+	await _gate_open(true)
+	await _hold()
+	var tween := create_tween()
+	tween.tween_property(hero,"modulate:a",0.0,0.34)
+	tween.parallel().tween_property(fade,"modulate:a",1.0,0.4).set_delay(0.1)
+	await tween.finished
+	get_tree().set_meta(PLACE,[lawyer_x,passed_lamp])
+	if get_tree().change_scene_to_file(HALL) == OK: return
+	get_tree().remove_meta(PLACE)
+	await _leave_court()
+
+# 从法院出来：门开着，人从里头走到平台上，门在身后合上。
+func _back_at_court() -> void:
+	if get_tree().has_meta(PLACE):
+		var was: Array = get_tree().get_meta(PLACE)
+		lawyer_x = was[0]
+		passed_lamp = was[1]
+		counsel.position.x = roundf(lawyer_x)
+	_on_deck()
+	fade.modulate.a = 1.0
+	court.door.frame = 4
+	court.arms.frame = 1
+	court.spill.modulate.a = 1.0
+	_leave_court()
+
+func _leave_court() -> void:
+	boarding = true
+	label.hide()
+	led = Vector2(COURT.C,COURT.DECK-1.0)
+	led_face = hero.facing
+	hero.puppet = true
+	hero.modulate.a = 0.0
+	_go_inside(true)
+	var tween := create_tween()
+	tween.tween_property(fade,"modulate:a",0.0,0.32)
+	tween.parallel().tween_property(hero,"modulate:a",1.0,0.3)
+	await tween.finished
+	_let_go()
+	await _gate_open(false)
+	boarding = false
+	_prompt()

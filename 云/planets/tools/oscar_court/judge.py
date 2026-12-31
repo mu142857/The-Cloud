@@ -9,6 +9,17 @@ FRAMES = (
  dict(neck=[(8, 23), (17, 21), (27, 20.5), (36, 24), (42, 32), (46, 41)], r=(9.8, 5.6), head=(0, 0), sag=0, rolls=[(36, 41, 4.4), (33, 36, 4.2), (28.6, 32.6, 4), (23.6, 31.6, 3.5)]),
  dict(neck=[(5, 23), (12, 21.5), (19, 21), (25, 24), (29, 30), (31, 36)], r=(10.2, 6.8), head=(-15, -6), sag=2, rolls=[(20.6, 35.6, 4.4), (17, 33, 4.2), (12.4, 34.4, 3.8), (8.4, 37.6, 3.3)]),
  dict(neck=[(0, 23), (5, 22.4), (10, 22), (15, 22), (19, 22)], r=(10.8, 10), head=(-28, -14.6), sag=4, rolls=[(9.4, 30.6, 4.2), (10.4, 24.8, 4.1), (13.8, 19.6, 4), (19, 16.6, 3.8)], hid=True))
+def between(t):
+    """第 t 格，可以不是整数：0 伸着，1 缩一半，2 全缩进去。脖子重新均分成六点再插，头进了壳口才换成 hid 那副样子"""
+    if t in (0, 1, 2): return FRAMES[int(t)]
+    i = int(t); f = t - i; a, b = FRAMES[i], FRAMES[i + 1]; g = lambda p, q: (np.array(p) * (1 - f) + np.array(q) * f)
+    def six(p): q = np.array(curve(p, False, 16)); s = np.r_[0, np.hypot(*np.diff(q, axis=0).T).cumsum()]; u = np.linspace(0, s[-1], 6); return np.c_[np.interp(u, s, q[:, 0]), np.interp(u, s, q[:, 1])]
+    return dict(neck=[tuple(q) for q in g(six(a["neck"]), six(b["neck"]))], r=tuple(g(a["r"], b["r"])), head=tuple(g(a["head"], b["head"])), sag=float(g(a["sag"], b["sag"])), rolls=[tuple(q) for q in g(a["rolls"], b["rolls"])], hid=t > 1.8)
+def pose(t, up=0.):
+    """up：喘气时头和假发抬起来多少"""
+    a = dict(between(t)); n = [list(q) for q in a["neck"]]
+    for i, q in enumerate(n): q[1] += up * i / (len(n) - 1)
+    a["neck"] = [tuple(q) for q in n]; a["head"] = (a["head"][0], a["head"][1] + up); a["rolls"] = [(x, y + up * .7, r) for x, y, r in a["rolls"]]; a["sag"] = a["sag"] - up * .8; return a
 LEN = 58.; CREASE = (7, 11.6, 18, 27.5)                       # 褶子在皮上的位置：近壳的密，近头的疏。皮一共这么长
 def strip(c, p, r0, r1):
     """沿中线的一条皮：每个格子在第几寸（0 到 1）、离中线多远（-1 上沿到 1 下沿）"""
@@ -83,7 +94,7 @@ def hand(f):
     f.T([(33, 8), (37, 9), (40, 11)], 3.4, 2.8, "cloth", 2.6, 3); f.R([(37.4, 9.4), (37.6, 14), (41, 16.4), (45, 15), (46, 11.6), (43, 9)], SKIN, 4.6, 3)
     for x, y in ((41, 11.4), (43.6, 10.8), (46, 11)): f.O(x, y, 1.6, 2.4, SKIN, 5, 2)
 def tortoise(o=None):
-    a = FRAMES[(o or {}).get("frame", 0)]; f = F(); f.c = K(150, 112); c = f.c; shell(f); rim, hole = mouth(f); hid = a.get("hid", False); L = lambda n: c.m == M[n]
+    a = pose((o or {}).get("frame", 0), (o or {}).get("up", 0.)); f = F(); f.c = K(150, 112); c = f.c; shell(f); rim, hole = mouth(f); hid = a.get("hid", False); L = lambda n: c.m == M[n]
     neck(f, a, hole)
     if not hid: wattle(f, a); face = head(f, *a["head"])
     q = collar(f, a); cast(f, q, L("wood"), 1, 1, -.5); jabot(f, a); wig(f, a, L(SKIN) | (L("wood") if hid else False)); near = lambda ax: np.any([np.roll(c.m > 0, k, ax) for k in (1, 2)], 0) & np.any([np.roll(c.m > 0, -k, ax) for k in (1, 2)], 0); c.put((c.m == 0) & near(0) & near(1) & c.box(0, 0, 150, FY - 12), SKIN, 2.4, .5); q = L(SKIN); q &= ~face if not hid else True; c.l[q] = np.maximum(c.l[q], 1.9 - .9 * hid); gavel(f); hand(f); return f

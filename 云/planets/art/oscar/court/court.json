@@ -1,0 +1,222 @@
+{
+ "court_judge": {
+  "at": [
+   172,
+   0
+  ],
+  "cell": [
+   134,
+   82
+  ]
+ },
+ "court": {
+  "wide": 660,
+  "floor": 230,
+  "pit": [
+   352,
+   438,
+   238
+  ],
+  "dock": 394
+ },
+ "court_defence": {
+  "at": [
+   0,
+   29
+  ]
+ },
+ "court_dock": {
+  "at": [
+   368,
+   198
+  ]
+ },
+ "court_rail": {
+  "at": [
+   448,
+   192
+  ]
+ },
+ "court_stilt": {
+  "at": [
+   444,
+   124
+  ],
+  "cell": [
+   50,
+   107
+  ],
+  "lamp": -1
+ },
+ "court_puff": {
+  "at": [
+   480,
+   141
+  ],
+  "cell": [
+   55,
+   90
+  ],
+  "lamp": -1
+ },
+ "court_mossling": {
+  "at": [
+   512,
+   134
+  ],
+  "cell": [
+   48,
+   73
+  ],
+  "lamp": -1
+ },
+ "court_folk": [
+  "court_stilt",
+  "court_puff",
+  "court_mossling"
+ ],
+ "court_door": {
+  "at": [
+   594,
+   142
+  ],
+  "cell": [
+   36,
+   88
+  ]
+ },
+ "where": {
+  "gate": 905,
+  "small": 66,
+  "court_door": 612
+ },
+ "hall": {
+  "wide": 960,
+  "floor": 226
+ },
+ "hall_lamp_0": {
+  "at": [
+   0,
+   0
+  ],
+  "x": 236,
+  "y": 86,
+  "on": true
+ },
+ "hall_lamp_1": {
+  "at": [
+   0,
+   0
+  ],
+  "x": 516,
+  "y": 96,
+  "on": true
+ },
+ "hall_lamp_2": {
+  "at": [
+   0,
+   0
+  ],
+  "x": 376,
+  "y": 90,
+  "on": false
+ },
+ "hall_lamp_3": {
+  "at": [
+   0,
+   0
+  ],
+  "x": 656,
+  "y": 92,
+  "on": false
+ },
+ "hall_mossling": {
+  "at": [
+   179,
+   139
+  ],
+  "cell": [
+   48,
+   73
+  ],
+  "lamp": 0
+ },
+ "hall_sleeper": {
+  "at": [
+   300,
+   175
+  ],
+  "cell": [
+   106,
+   30
+  ],
+  "lamp": 2
+ },
+ "hall_toad": {
+  "at": [
+   431,
+   172
+  ],
+  "cell": [
+   59,
+   56
+  ],
+  "lamp": 1
+ },
+ "hall_trio": {
+  "at": [
+   493,
+   131
+  ],
+  "cell": [
+   73,
+   97
+  ],
+  "lamp": 1
+ },
+ "hall_baby": {
+  "at": [
+   546,
+   192
+  ],
+  "cell": [
+   24,
+   35
+  ],
+  "lamp": 1
+ },
+ "hall_folk": [
+  "hall_mossling",
+  "hall_sleeper",
+  "hall_toad",
+  "hall_trio",
+  "hall_baby"
+ ],
+ "hall_files": {
+  "at": [
+   149,
+   185
+  ]
+ },
+ "hall_gate": {
+  "at": [
+   881,
+   118
+  ],
+  "cell": [
+   48,
+   108
+  ]
+ },
+ "hall_door": {
+  "at": [
+   48,
+   138
+  ],
+  "cell": [
+   36,
+   88
+  ]
+ },
+ "near": {}
+}

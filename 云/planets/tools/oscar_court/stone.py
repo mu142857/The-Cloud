@@ -80,7 +80,8 @@ def pier(c, x, y0, y1, w, l, seed=0, bev=6, foot=16, cuts=(), over=3):
     """壁柱：正面一个大面，两边各斜进去一条。棱磨圆了，缺几个口。脚上坐一块墩子"""
     b = face(c, x - w, y0, x + w, y1, l, seed, 200, .06, (-.45, .2), .55); r = rng(seed, 6); c.nx[b & (c.X < x - w + bev)] = -.55; c.nx[b & (c.X >= x + w - bev)] = .55; e = noise(c.h, 3, 9, 13, seed + 3)[:, 1]
     for y in range(max(0, y0), y1):
-        for s, q in ((1, x - w + bev), (-1, x + w - bev - 1)): c.l[y, q] += .4 * (e[y] * s > -.3)
+        for s, q in ((1, x - w + bev), (-1, x + w - bev - 1)):
+            if 0 <= q < c.w: c.l[y, q] += .4 * (e[y] * s > -.3)
     for y in cuts:                                                                                    # 石料接头：只有半截看得见
         a = int(r.integers(x - w, x)); n = int(w * r.uniform(.8, 1.4)); c.l[y, a:min(x + w, a + n)] -= .7; c.l[y + 1, a:min(x + w, a + n)] += .35
     for _ in range(5): v = int(r.integers(y0 + 6, y1 - foot - 6)); s = r.choice((x - w, x + w - 1)); m = c.disc(s, v, r.uniform(1.6, 3), r.uniform(2, 4)) & b; c.nx[m] = 0; c.ny[m] = .15; c.l[m] -= .15

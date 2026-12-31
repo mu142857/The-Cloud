@@ -3,13 +3,18 @@
 import numpy as np
 from PIL import Image
 import oscar_law_gate as g, oscar_metro_preview as mp
-from . import wall as V, people as P
-LAMPS = [130.5 + 240 * i for i in range(-4, 6)]; UP = 80                     # 缓冲区的第 0 行是世界 y = -80
+from . import wall as V, people as P, statue as ST
+LAMPS = [130.5 + 240 * i for i in range(-4, 6) if i != -1]; UP = 80                     # 缓冲区的第 0 行是世界 y = -80
 _c = {}
+def statue():
+    if "statue" not in _c: _c["statue"] = ST.image()
+    return _c["statue"]
+def beam(cam, wide, HB):
+    """泛光灯在雨雾里打出来的一片：灯口最亮，往外散掉，两条边是直的；落到旁边墙上的只剩一点"""
+    yy, xx = np.mgrid[:HB, :wide]; dx, dy = xx + cam - ST.LAMP[0] + .5, yy - UP - ST.LAMP[1] + .5; d = np.hypot(dx, dy); t = np.degrees(np.arctan2(dy, -dx)); k = (t > -28) & (t < 84) & (yy - UP < 219); v = np.clip(1 - d / 190, 0, 1) ** 1.2 * np.where((t > -12) & (t < 72), 1, .55); return np.where(k, np.floor(v * 16 + .5) / 16, 0) * np.where((xx + cam > -150) & (xx + cam < -58), 1, .3 * np.clip(1 - (-150 - xx - cam) / 70, 0, 1))
 def layer():
     """外墙两张：后面是墙，前面没有。铁箱和鸟画在像上"""
-    if "wall" not in _c:
-        s = P.statue(V.AT["东座"], 150); a = Image.fromarray(V.paint(s)); e = P.extras(); e.cx += s[2]; e.cy += s[3]; P.light(e, P.lamps(V.AT["东座"]), .42, 1.5, 0, .55); q = Image.fromarray(P.tone(e, sat=.6)); a.alpha_composite(q, (s[2] + V.OX, s[3] + V.OY)); _c["wall"] = np.array(a)
+    if "wall" not in _c: _c["wall"] = V.paint()
     return _c["wall"]
 # 台阶上等着的人：谁、站在哪一级、朝哪边。级数从平台往下数
 def crowd_steps():
@@ -18,7 +23,7 @@ def crowd_steps():
     add(P.who("mossling", sit=(4, 9)), -630, 182); add(P.sprite(P.sleeper), -585, 194); add(P.who("snail"), -624, 212)
     add(P.who("stilt", True), -424, 176); add(P.sprite(P.toad, True), -376, 188); add(P.who("hermit_sit", True), -346, 206); add(P.sprite(P.files, n=6, seed=8), -408, 206)
     _c["steps"] = sorted(o, key=lambda q: q[0]); return _c["steps"]
-# 楼角以西的行人三个里只走一个，别的都进了西口地铁
+# 楼角以西的行人：后排八个里走一个，中排六个里走一个，最近那排一个不走，像和路牌前面是空的；别的都进了西口地铁
 def street(cam, top=40, wide=480, look=None, hero=None, clock=0., crowd=True, near=True, vig=True, folks=True, court=True, text=True):
     """cam 左沿的世界 x；top 上沿的世界 y；hero：(Hero, 在不在台阶上)"""
     look = cam if look is None else look; HB = UP + 310 + 40; o = np.zeros((HB, wide, 3)); C_ = "art/city/"; L = "planets/art/oscar/law/"
@@ -36,7 +41,7 @@ def street(cam, top=40, wide=480, look=None, hero=None, clock=0., crowd=True, ne
             else: lo_, hi_, rm = (np.array(v) * 255 for v in (lo, hi, rim)); c = np.where(e > 248, rm, np.where(e > 190, (hi_ + rm) / 2, lo_ + (hi_ - lo_) * np.clip((e - 30) / 146, 0, 1)))
             for j in range(-3, 3):
                 X = x + 960 * j
-                if k == 1.0 and court and X < V.AT["楼角"] and (i * 7 + num) % 3: continue                      # 往西走的，三个里只有一个走到法院
+                if k == 1.0 and court and X < V.AT["楼角"] and (num < 6 or i % (8 if num > 14 else 6) != 1): continue                      # 往西走的，只有零星几个走到法院
                 blit(np.dstack([c, cell[..., 3]]), X - off - w / 2, feet - h + 1)
     def rain(n, seed, bottom, length, al, boost, foot=228):
         r = np.random.default_rng(seed)
@@ -55,7 +60,8 @@ def street(cam, top=40, wide=480, look=None, hero=None, clock=0., crowd=True, ne
     for n, x0 in (("gate_west_in", g.span(g.WEST, -1)[0]), ("gate_east_in", g.span(g.EAST, 1)[0])): put(mp.pic(L + n + ".png"), x0, 36)
     put(mp.pic(L + "office_in.png"), g.DOOR[0], g.DOOR[1]); put(mp.pic(L + "office_door.png")[:, :50], g.DOOR[0], g.DOOR[1])
     for n, (x0, _) in g.PIECES.items(): put(mp.pic(L + n + ".png"), x0, 36)
-    if court: put(layer(), -V.OX, -V.OY)
+    if court:
+        put(layer(), -V.OX, -V.OY); o += np.array((58, 70, 74)) * beam(cam, wide, HB)[..., None]; s_, (sx, sy) = statue(); put(s_, sx, sy)
     if text:
         for gx in (g.WEST, g.EAST): words("法务街地铁", gx - 45, 80, 90, "#857249")
         g.plate(put)
@@ -63,10 +69,11 @@ def street(cam, top=40, wide=480, look=None, hero=None, clock=0., crowd=True, ne
     put(mp.pic(L + "dispenser_wall.png"), g.PRINT - 19, 148)
     for x in g.KIOSKS: put(mp.pic(L + "kiosk_wall.png")[:, 52:104], x - 26, 141)
     if court and text:
-        for i, q in enumerate("星球最高法院"): words(q, V.C - 65 + i * 22, 4, 20, "#5f6a66", "#07090b")                 # 凿在石梁上，待定；暗的一边在下，像凹进去的
+        for i, q in enumerate("星球最高法院"): words(q, V.C - 65 + i * 22, 4, 20, "#93a09a", "#07090b")                 # 凿在石梁上，待定；暗的一边在下，像凹进去的
+        for i, (q, cl) in enumerate((("星球最高法院", "#7c867a"), ("Supreme Court", "#5e6860"), ("Cour suprême", "#5e6860"))): words(q, V.SIGN[0] - 45, V.SIGN[1] + 3 + i * 13, 90, cl)
         for i, q in enumerate("0017"): words(q, V.C - 21 + 11 * i, 39, 10, "#a8905c")
     def me(h, sc=1):
-        d = min(abs(h.x - q) for q in LAMPS); k = min(1, max(0, 1 - np.hypot(d, 38) / 76) * 2); from_ = np.array((.50, .55, .55)) + .22 * k
+        d = min([abs(h.x - q) for q in LAMPS] + [max(0, abs(h.x + 104) - 45)]); k = min(1, max(0, 1 - np.hypot(d, 38) / 76) * 2); from_ = np.array((.50, .55, .55)) + .22 * k
         from oscar_terminal import hero as HE
         a, (X, Y) = (h.im, h.at) if hasattr(h, "im") else HE.pose(h); a = np.array(a).astype(float); a[..., :3] *= from_ * (1.0 + .16 * (h.y < 216)); put(a, X, Y)
     if court and folks:

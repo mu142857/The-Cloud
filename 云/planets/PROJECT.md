@@ -36,6 +36,18 @@
 - 摊前按 E 说话，选买 / 偷 / 走开。偷的时候鼠标瞄准、点一下伸手，X / J / Esc 收手走人。查人的桌边按 E 拿回一件。
 - 左下角有中英法提示：平时是基本键位，站在能往下 / 能选路的地方会多出「↑ 上台阶」「↓ 下台阶」「↓ 下梯子」「↓ 跳下去」「↓ 走下面」「↑ 走上面」。
 
+### 2026-12-30 · Claude · 公正雕像、星球最高法院接进法务街，里头两间能走
+- 法务街往西多两屏：雕像、台阶、法院门口。走到雕像跟前镜头自己抬 26 格，上台阶再抬。按住 ↑ 一级一级上，按 E 一口气到门口，再按 E 进门。
+- 里头新场景 `scenes/oscar_court.tscn`：候审长廊、法庭。能走、看、开关灯，陆龟会缩头。打官司没做，侧门锁着，投币灯还不收钱。
+- 改了 `scripts/oscar_law.gd`；`data/dev_warp.json` 加「公正雕像」「最高法院门口」两行，配两张小图。新加 `scripts/oscar_court/`、`art/oscar/court/`、`art/oscar/law/court_*`、`tools/oscar_court/` 里的 export、rooms、preview、`tools/oscar_court_check.gd`。
+- **Godot 一次没跑**：闸说作者在用电脑。脚本没编译过。要先跑 `zsh planets/tools/gt_headless.sh 500 /tmp/court.log -s res://planets/tools/oscar_court_check.gd -- --board_test`，看最后一行是不是「COURT 完，出错 0」。它也查两个地铁口上车和事务所进门。
+- 图和接法在 `docs/奥斯卡最高法院/说明.md`。
+
+### 2026-12-30 · Claude · 法务街西头立公正雕像，法院门面提亮（只有离线图，没接线，没提交）
+- 雕像单独站在雾口（x = -104），自己的石座和灯；原来法院东座那尊去掉，剩两只石头脚。台阶口加三语路牌。
+- 六根柱子脚下加地灯，外墙的方格磨掉。x = 0 有一条直缝，交界处立壁柱。
+- 图和做法见 `docs/奥斯卡最高法院/说明.md`，查了什么见同目录 `打磨记录.md`；脚本在 `tools/oscar_court/`，雕像是 `statue.py`。等主对话看过图再接进 `oscar_law.gd`。
+
 ### 2026-12-30 · Claude · 金融街：前景重画，金库的圆门关上，账房的账本重画（没提交，没导入）
 - 前景十一样重画（`tools/oscar_look/fore.py`），另加灯架；位置挪到两家店中间。`scripts/oscar_mall/fore.gd` 小改：只有叶子会歪，只埋住脚的不变淡。
 - 金库门在 `oscar_look/strong.py`，账本在 `oscar_look/ledger.py`。走路数据没动。

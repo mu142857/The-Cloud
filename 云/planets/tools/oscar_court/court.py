@@ -31,21 +31,21 @@ def tower(L):
     [c.round(c.tube([(X + 80.5, 184), (X + 80.5 + s, 197)], 1, 1), "bone", 4.6, 1) for s in (-9, 9)]; c.round(c.area([(X + 63, 218), (X + 72, 218), (X + 70, FL), (X + 65, FL)]), "iron", 3.6, 2); c.rect(X + 62, 220, X + 73, 223, "bone", 4)
     k = c.area([(X + 70, 196), (X + 92, 196), (X + 89, 210), (X + 73, 210)]); c.round(k, "ochre", 3.6, 3); [c.shade(c.box(X + 70, y, X + 93, y + 1) & k, -1.1) for y in (200, 204, 207)]; c.rect(X + 69, 195, X + 93, 197, "ochre", 4.8); c.rect(X + 75, 190, X + 84, 196, "bone", 6.4); c.rect(X + 78, 188, X + 87, 196, "bone", 7.4); c.rect(X + 80, 191, X + 85, 192, "bone", 4)
     light(c, L, .5, 1.35, .45); return c
-def seat(L, who="陆龟", frame=0):
+def seat(L, who="陆龟", frame=0, up=0.):
     """顶上那一截：高背椅、法官、一盏小灯。桌面以下看不见"""
     c = K(); X = JX - 4; c.round(c.blob([(X - 30, TOP), (X - 32, 30), (X - 24, 8), (X, 0), (X + 24, 8), (X + 32, 30), (X + 30, TOP)]), "wood", 2.2, 5); c.round(c.blob([(X - 23, TOP), (X - 25, 32), (X - 18, 14), (X, 8), (X + 18, 14), (X + 25, 32), (X + 23, TOP)]), "olive", 1.1, 5); light(c, L, .4, 1.3, .3)
-    if who: person(c, P.sprite(P.JUDGES[who], **(dict(frame=frame) if who == "陆龟" else {})), X + 2, TOP + 2, L)
+    if who: person(c, P.sprite(P.JUDGES[who], **(dict(frame=frame, up=up) if who == "陆龟" else {})), X + 2, TOP + 2, L)
     d = K(); x = JX - 48; d.rect(x - 6, TOP - 3, x + 7, TOP, "brass", 5); d.rect(x, TOP - 17, x + 1, TOP - 3, "brass", 5.4); d.round(d.area([(x - 5, TOP - 22), (x + 5, TOP - 22), (x + 9, TOP - 16), (x - 9, TOP - 16)]), "iron", 4.4, 2); d.rect(x - 7, TOP - 16, x + 8, TOP - 15, "lamp", 9.6, 0)
     for i, (w, h) in enumerate(((20, 5), (17, 4), (19, 4))): d.rect(JX - 26 - w // 2 + i, TOP - 4 * i - 5, JX - 26 + w // 2 + i, TOP - 4 * i, ("bone", "hide", "bone")[i], 4.6)
     light(d, L, .5, 1.3, .4); c.over(d); return c
 ROWS = [(196, 172, 110, 40, 1.0), (169, 162, 100, 37, .80), (144, 152, 100, 34, .62), (121, 142, 90, 31, .47), (100, 132, 90, 28, .35), (81, 122, 90, 25, .25), (64, 112, 90, 22, .17), (49, 102, 90, 19, .11)]
-def defence(im, R, L):
+def defence(im, R, L, lift=0):
     """被告席：一排比一排高，一排比一排暗。人用作者那几张兜帽律师，全都朝着原告"""
     A = {"甲": ((9, 13, 11), (62, 70, 60), (150, 156, 132)), "乙": ((10, 9, 15), (62, 62, 80), (140, 148, 178))}[R]; lo, hi, rm = (np.array(v, float) for v in A); C = Image.open(P.g.ROOT / "art/city/hood_110.png"); S = {h: np.array(Image.open(P.g.ROOT / f"art/city/hood_{h}.png").convert("RGBA")) for h in (90, 100, 110)}; WD = {90: 66, 100: 72, 110: 79}; r = rng(21)
     for i, (y, x1, h, show, k) in list(enumerate(ROWS))[::-1]:
         o = np.array(im).astype(float); w = WD[h]; step = 21 - i * .7; x = x1 - 20 + 0.
         while x > -20:
-            t = int(r.choice([0, 1, 2, 3, 5, 7], p=[.24, .22, .16, .16, .06, .16])); fr = int(r.integers(8)); s = S[h][t * h:t * h + h, fr * w:fr * w + w].astype(float); X0 = round(x - w / 2 + r.integers(-1, 2)); Y0 = y - show + int(r.integers(0, 3)) - np.nonzero(s[..., 3].any(1))[0][0]; near = np.clip(1.12 - (x1 - x) / 230, .5, 1.1)
+            t = int(r.choice([0, 1, 2, 3, 5, 7], p=[.24, .22, .16, .16, .06, .16])); fr = int(r.integers(8)); s = S[h][t * h:t * h + h, fr * w:fr * w + w].astype(float); X0 = round(x - w / 2 + r.integers(-1, 2)); Y0 = y - show - lift + int(r.integers(0, 3)) - np.nonzero(s[..., 3].any(1))[0][0]; near = np.clip(1.12 - (x1 - x) / 230, .5, 1.1)
             for yy in range(max(0, Y0), min(270, y + 2)):
                 q = s[yy - Y0] if yy - Y0 < h else None
                 if q is None: break
