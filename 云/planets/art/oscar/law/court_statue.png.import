@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bml4uy5yselob"
-path="res://.godot/imported/sky.png-49a2c819a49a4f13f7588ccaa0cc9b57.ctex"
+uid="uid://b6fpurks4a8ss"
+path="res://.godot/imported/court_statue.png-016954e83fd8baa53fc9249ffd3db9ab.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://planets/art/oscar/terminal/4/sky.png"
-dest_files=["res://.godot/imported/sky.png-49a2c819a49a4f13f7588ccaa0cc9b57.ctex"]
+source_file="res://planets/art/oscar/law/court_statue.png"
+dest_files=["res://.godot/imported/court_statue.png-016954e83fd8baa53fc9249ffd3db9ab.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cr4i0ng6yrdn2"
-path="res://.godot/imported/p2_cairn.png-bbf26753aaa68e48cd9436748661fac2.ctex"
+uid="uid://fsv4cvqf1gel"
+path="res://.godot/imported/court_spill.png-2a3ce9fbab02a7e66942e12a19286604.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://planets/art/oscar/terminal/5/p2_cairn.png"
-dest_files=["res://.godot/imported/p2_cairn.png-bbf26753aaa68e48cd9436748661fac2.ctex"]
+source_file="res://planets/art/oscar/law/court_spill.png"
+dest_files=["res://.godot/imported/court_spill.png-2a3ce9fbab02a7e66942e12a19286604.ctex"]
 
 [params]
 

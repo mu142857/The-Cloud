@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://benm4jd1s5ryc"
-path="res://.godot/imported/sky.png-ec8c031ec68b2cacb3243863a191e4d7.ctex"
+uid="uid://cexgcilmupmy2"
+path="res://.godot/imported/live_river.png-80473a16e729923b664f88a34c6b8cce.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://planets/art/oscar/terminal/5/sky.png"
-dest_files=["res://.godot/imported/sky.png-ec8c031ec68b2cacb3243863a191e4d7.ctex"]
+source_file="res://planets/art/oscar/terminal/3/live_river.png"
+dest_files=["res://.godot/imported/live_river.png-80473a16e729923b664f88a34c6b8cce.ctex"]
 
 [params]
 

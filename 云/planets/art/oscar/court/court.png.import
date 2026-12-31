@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ckulaaxw81qqe"
-path="res://.godot/imported/far.png-dfbbd030e8c2f9620d1c2e0ffcba8821.ctex"
+uid="uid://bw84v3ia73nrk"
+path="res://.godot/imported/court.png-9e2949cdd82eed579fdb1b4672b630c6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://planets/art/oscar/terminal/5/far.png"
-dest_files=["res://.godot/imported/far.png-dfbbd030e8c2f9620d1c2e0ffcba8821.ctex"]
+source_file="res://planets/art/oscar/court/court.png"
+dest_files=["res://.godot/imported/court.png-9e2949cdd82eed579fdb1b4672b630c6.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ddrb3okt6vgov"
-path="res://.godot/imported/p1_stilt.png-7423b236d21337d07ea3186deb0c5c73.ctex"
+uid="uid://d23ff32d3ilp7"
+path="res://.godot/imported/hole1.png-25f4128a1287a2ac07d40f48c68856b2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://planets/art/oscar/terminal/5/p1_stilt.png"
-dest_files=["res://.godot/imported/p1_stilt.png-7423b236d21337d07ea3186deb0c5c73.ctex"]
+source_file="res://planets/art/oscar/terminal/3/hole1.png"
+dest_files=["res://.godot/imported/hole1.png-25f4128a1287a2ac07d40f48c68856b2.ctex"]
 
 [params]
 

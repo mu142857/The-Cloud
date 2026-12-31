@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://sc6nkiiqe8hu"
-path="res://.godot/imported/p1_trio.png-85f1687a715eaa809a44d8020c79dca6.ctex"
+uid="uid://cx8tv8bj5queg"
+path="res://.godot/imported/lip.png-72969597d689211e80164b58bf4ebb7e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://planets/art/oscar/terminal/6/p1_trio.png"
-dest_files=["res://.godot/imported/p1_trio.png-85f1687a715eaa809a44d8020c79dca6.ctex"]
+source_file="res://planets/art/oscar/terminal/6/lip.png"
+dest_files=["res://.godot/imported/lip.png-72969597d689211e80164b58bf4ebb7e.ctex"]
 
 [params]
 

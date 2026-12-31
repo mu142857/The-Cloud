@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://drrta330hysts"
-path="res://.godot/imported/p0_stilt.png-cde2154a7a2372952c94f50ca94d5af2.ctex"
+uid="uid://boal76ccseeph"
+path="res://.godot/imported/court_folk_sleeper.png-dc8749ffe21a04b1a9ad6c905c0bd393.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://planets/art/oscar/terminal/6/p0_stilt.png"
-dest_files=["res://.godot/imported/p0_stilt.png-cde2154a7a2372952c94f50ca94d5af2.ctex"]
+source_file="res://planets/art/oscar/law/court_folk_sleeper.png"
+dest_files=["res://.godot/imported/court_folk_sleeper.png-dc8749ffe21a04b1a9ad6c905c0bd393.ctex"]
 
 [params]
 

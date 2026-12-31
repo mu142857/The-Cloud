@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://tndb41wv76da"
-path="res://.godot/imported/sky.png-8766c47c9afa721bc9ccbd62de9b6fbf.ctex"
+uid="uid://b4a27faucenc4"
+path="res://.godot/imported/hall_lamp_1.png-a570778dedcc87c837394b80972d2a9f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://planets/art/oscar/terminal/6/sky.png"
-dest_files=["res://.godot/imported/sky.png-8766c47c9afa721bc9ccbd62de9b6fbf.ctex"]
+source_file="res://planets/art/oscar/court/hall_lamp_1.png"
+dest_files=["res://.godot/imported/hall_lamp_1.png-a570778dedcc87c837394b80972d2a9f.ctex"]
 
 [params]
 

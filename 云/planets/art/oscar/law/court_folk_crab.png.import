@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://rpu3c1ald2fp"
-path="res://.godot/imported/p3_yak.png-4e674baac69cf74856b7091f1cc9c413.ctex"
+uid="uid://cwst7pc7g5p8y"
+path="res://.godot/imported/court_folk_crab.png-5deedbf2b7d2ccb3d6e40b6c7607946c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://planets/art/oscar/terminal/5/p3_yak.png"
-dest_files=["res://.godot/imported/p3_yak.png-4e674baac69cf74856b7091f1cc9c413.ctex"]
+source_file="res://planets/art/oscar/law/court_folk_crab.png"
+dest_files=["res://.godot/imported/court_folk_crab.png-5deedbf2b7d2ccb3d6e40b6c7607946c.ctex"]
 
 [params]
 
