@@ -1,8 +1,8 @@
 extends SceneTree
 ## 折跃站去别的星球，每颗真的走一趟：过去、落稳、走两步、折跃点退得回来、再真的回来。
 ## 一次跑一颗，都要换 HOME，不然写到作者的档上：
-##   HOME=/tmp/far_home planets/tools/gt_headless.sh 90 /tmp/far_forest.log --script res://planets/test/far_trip.gd -- --planet=forest
-## --planet= 后面写 forest river cloud snow fungal reed canyon；写 odd 是查去不了的和半路换场景的。
+##   HOME=/tmp/far_home planets/tools/gt_headless.sh 90 /tmp/far_forest.log --script res://planets/test/far_trip.gd -- --far=forest
+## --far= 后面写 forest river cloud snow fungal reed canyon；写 odd 是查去不了的和半路换场景的。
 const FAR := "res://planets/scripts/oscar_terminal/far.gd"
 const STATION := "res://planets/scenes/oscar_terminal.tscn"
 const ENTRY := &"oscar_terminal_entry"
@@ -94,8 +94,8 @@ func run() -> void:
 	far_gd = load(FAR)
 	var planet := "forest"
 	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--planet="):
-			planet = arg.trim_prefix("--planet=")
+		if arg.begins_with("--far="):
+			planet = arg.trim_prefix("--far=")
 	change_scene_to_file(STATION)
 	ok(await until(func() -> bool: return here() == STATION, 20.0), "站里打得开")
 	await f(60)

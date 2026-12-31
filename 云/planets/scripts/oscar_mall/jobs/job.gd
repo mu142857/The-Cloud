@@ -340,8 +340,8 @@ static func _fold(words: String, limit: float) -> PackedStringArray:
 ## 画第 i 帧。(x, y) 是那一层的原点；clip 那一行往下不画。
 func put(what: String, i: int, x: float, y: float, clip := 999.0, tint := Color.WHITE) -> void:
 	var f: Array = info[what][i]
-	var top := y + f[5]
-	var tall := minf(f[3], clip - top)
+	var top: float = y + f[5]
+	var tall: float = minf(f[3], clip - top)
 	if tall > 0.0 and f[2] > 0.0:
 		draw_texture_rect_region(_sheet(what), Rect2(x + f[4], top, f[2], tall), Rect2(f[0], f[1], f[2], tall), tint)
 

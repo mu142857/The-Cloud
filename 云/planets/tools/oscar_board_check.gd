@@ -69,7 +69,7 @@ func _one(id: String, side: int) -> void:
 	var left := 12.0
 	while left > 0.0 and is_instance_valid(here) and here.is_inside_tree() and fare.trip.is_empty():
 		var hero: Node2D = here.hero
-		last = hero.position.y
+		last = hero.ground                                     # 脚踩的那一行。position.y 是身子，走路时上下起伏一格
 		if last < 217.5:
 			wide = maxf(wide, absf(hero.position.x - stop[1]))
 		if here.veil.modulate.a > 0.02 and dark == 218.0:

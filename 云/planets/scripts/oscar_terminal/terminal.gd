@@ -560,6 +560,7 @@ func _come_out(door: Dictionary) -> void:
 	await _cross(door, false)
 	_behind(false)
 	hero.ground = FEET
+	hero.perch()
 	await _wait(0.12)
 	hero.view = BODY.SIDE
 	hero.facing = 1

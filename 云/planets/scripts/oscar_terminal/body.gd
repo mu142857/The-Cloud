@@ -57,6 +57,19 @@ func rise(y: float) -> void:
 	_place_node()
 
 
+## 从平地踏上坡：还按平地踩着的触手抬到坡面上，不陷在雪里、沙里。
+func perch() -> void:
+	if not slope.is_valid():
+		return
+	for l in legs:
+		var up := maxf(0.0, l.tip.y - (minf(ground, slope.call(l.tip.x)) - 1.0))
+		l.tip.y -= up
+		for i in l.nodes.size():
+			l.nodes[i].y -= up * i / float(l.nodes.size() - 1)
+		l.goal.y = minf(l.goal.y, minf(ground, slope.call(l.goal.x)) - 1.0)
+		l.probe.y = minf(l.probe.y, minf(ground, slope.call(l.probe.x)) - 1.0)
+
+
 ## 门洞窄，摊开的触手往身子底下收，离正中不超过 wide 格。
 func gather(wide: float, delta: float) -> void:
 	for l in legs:

@@ -327,6 +327,7 @@ func _rob(id: String) -> void:
 	var had: int = game._took.size()
 	await _shoot(game, false)
 	await _until(func() -> bool: return game._hook == "out", 1.0)
+	game._reach_in()                         # 他的手先伸进来，才攥得住人
 	game._catch()
 	await _until(func() -> bool: return shops.mode != "steal")
 	await _wait(2)

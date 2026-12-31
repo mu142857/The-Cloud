@@ -260,7 +260,7 @@ func _hand(dt: float, axis: float, keys: bool, f: Foot) -> void:
 		pos = pos.lerp(to, 1.0 - exp(-dt * HAND_FAST))
 	vel = (pos - was) / dt
 	var top: Array = info.foot[f.kind].top
-	var from := home.x + box[0]
+	var from: float = home.x + box[0]
 	var a: float = top[clampi(int(pos.x - from) - 28, 0, top.size() - 1)]
 	var b: float = top[clampi(int(pos.x - from) + 28, 0, top.size() - 1)]
 	var mid: float = top[clampi(int(pos.x - from), 0, top.size() - 1)]
